@@ -1,0 +1,37 @@
+.hero{position:relative;height:100vh;height:100svh;min-height:620px;overflow:hidden;background:#d3c6b2;font-family:var(--font-aljazeera),sans-serif}
+.frame{display:block;position:absolute;inset:0;width:100%;height:100%;border:0;outline:0}
+.canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.inner{position:relative;z-index:2;height:100%;display:grid;grid-template-columns:1fr;align-items:center;justify-items:center;gap:0;padding:6rem 1.25rem 7rem;color:#2a231e}
+.content{display:flex;flex-direction:column;align-items:center;text-align:center;width:100%}
+.heroLogoWrap{display:flex;align-items:center;justify-content:center;width:100%;order:-1}
+.heroLogo{width:clamp(360px,84vw,600px);max-width:92vw;height:auto;object-fit:contain;filter:drop-shadow(0 16px 34px rgba(42,35,30,.24))}
+@media (min-width:900px){.inner{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:3rem;padding-inline:clamp(2rem,6vw,6rem);justify-items:stretch}.content{align-items:flex-start;text-align:right}.heroLogoWrap{order:0}.heroLogo{width:clamp(260px,28vw,460px)}}
+.logo{height:64px;max-width:72vw;width:auto;object-fit:contain;margin-bottom:1.1rem;filter:drop-shadow(0 8px 20px rgba(42,35,30,.22))}
+.chip{display:inline-flex;align-items:center;gap:.5rem;border-radius:999px;background:rgba(255,253,249,.62);backdrop-filter:blur(8px);border:1px solid rgba(201,169,98,.4);color:#6c6054;font-size:.8rem;font-weight:700;padding:.35rem 1rem;margin-bottom:1.5rem}
+.chip i{width:7px;height:7px;border-radius:99px;background:#3b4729;display:block}
+.title{margin:0 0 1rem;max-width:60rem;font-family:var(--font-aljazeera),sans-serif;font-size:clamp(2.5rem,5.6vw,4.6rem);line-height:1.2;font-weight:700;color:#2a231e;text-shadow:0 2px 20px rgba(255,244,222,.8)}
+.lede{margin:0 0 2.2rem;max-width:36rem;font-size:clamp(1rem,1.6vw,1.2rem);line-height:1.85;color:#6c6054}
+.actions{display:flex;flex-wrap:wrap;gap:.9rem;justify-content:center;align-items:center}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:.7rem;padding:1rem 2.2rem;border-radius:999px;background:linear-gradient(120deg,#3b4729,#2e3820);color:#f7f0e2;text-decoration:none;font-weight:800;border:1px solid rgba(201,169,98,.45);box-shadow:0 14px 36px rgba(59,71,41,.28);transition:transform .3s}
+.shine{position:absolute;inset:-40% -60%;pointer-events:none;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.35) 50%,transparent 58%)}
+.check{width:18px;height:18px;display:none;stroke:#f7f0e2;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.check path{stroke-dasharray:1;stroke-dashoffset:1}
+.btn:hover{transform:translateY(-3px)}
+.ghost{display:inline-flex;align-items:center;gap:.55rem;padding:.95rem 1.8rem;border-radius:999px;text-decoration:none;color:#2a231e;border:1px solid rgba(42,35,30,.25);background:rgba(255,255,255,.5);font-weight:700;backdrop-filter:blur(8px)}
+.note{margin:1.4rem 0 0;font-size:.82rem;color:#6c6054}
+.arrows{position:absolute;z-index:5;top:50%;inset-inline:1.25rem;display:flex;justify-content:space-between;transform:translateY(-50%)}
+.arrows button{width:44px;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.22);color:#3d3021;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center}
+.dots{position:absolute;z-index:5;bottom:2.4rem;left:50%;transform:translateX(-50%);display:flex;gap:.6rem}
+.dots button{width:8px;height:8px;border-radius:999px;background:rgba(42,35,30,.32);transition:all .5s}
+.on{width:34px;background:#3b4729}
+@media (max-width:640px){.arrows button{width:36px;height:36px}.dots{bottom:1.8rem}.logo{height:50px}}
+@media (max-width:899px){
+  .inner{padding:5rem 1rem 5rem;gap:0;align-content:center}
+  .heroLogo{width:clamp(240px,72vw,320px);max-width:88vw}
+  .chip{margin-bottom:.85rem;font-size:.75rem;padding:.3rem .85rem}
+  .title{font-size:clamp(2rem,9vw,2.75rem);margin:0 0 .7rem;line-height:1.12}
+  .lede{font-size:clamp(.95rem,4vw,1.05rem);margin:0 0 1.25rem;line-height:1.65;max-width:30rem}
+  .actions{gap:.65rem;width:100%;justify-content:center}
+  .btn,.ghost{min-height:44px;padding:.8rem 1.4rem;font-size:.92rem}
+  .note{margin-top:.85rem;font-size:.78rem;line-height:1.5}
+}

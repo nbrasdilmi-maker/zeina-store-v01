@@ -1,0 +1,211 @@
+/* ==========================================================
+ * زينة ستور — نظام الإشعارات العائم (Luxury Toast)
+ * توست احترافي فاخر: زجاجية، تدرّج ذهبي، متجاوب، RTL
+ * ========================================================== */
+
+.ztoast-layer {
+  position: fixed;
+  z-index: 120;
+  inset-block-end: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 1rem;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .ztoast-layer {
+    inset-block-start: 1.25rem;
+    inset-block-end: auto;
+    align-items: flex-start;
+    padding-inline-start: 1.5rem;
+  }
+}
+
+.ztoast {
+  --zt-tone: var(--z-accent, #c9a962);
+  --zt-tone-soft: color-mix(in srgb, var(--zt-tone) 14%, transparent);
+
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 26rem;
+  overflow: hidden;
+  padding: 0.875rem 1rem;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--zt-tone) 28%, transparent);
+  background:
+    linear-gradient(
+      180deg,
+      var(--z-glass-strong, rgba(255, 255, 255, 0.97)),
+      var(--z-glass, rgba(250, 247, 242, 0.94))
+    );
+  backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow:
+    0 1px 0 var(--z-highlight, rgba(255, 255, 255, 0.9)) inset,
+    0 18px 44px -26px rgba(61, 48, 33, 0.55);
+  color: var(--z-text, #2f271d);
+  animation: ztoast-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ztoast[data-leaving="true"] {
+  animation: ztoast-out 220ms ease-in both;
+}
+
+/* شريط التدرّج العلوي */
+.ztoast::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--zt-tone),
+    transparent
+  );
+  opacity: 0.85;
+}
+
+.ztoast-success {
+  --zt-tone: var(--z-success, #1f7a4d);
+  --zt-tone-soft: color-mix(in srgb, var(--zt-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--zt-tone) 26%, transparent);
+}
+
+.ztoast-error {
+  --zt-tone: var(--z-danger, #b42318);
+  --zt-tone-soft: color-mix(in srgb, var(--zt-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--zt-tone) 26%, transparent);
+}
+
+.ztoast-warning {
+  --zt-tone: var(--z-warning, #b45309);
+  --zt-tone-soft: color-mix(in srgb, var(--zt-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--zt-tone) 26%, transparent);
+}
+
+.ztoast-info {
+  --zt-tone: #4d92b5;
+  --zt-tone-soft: color-mix(in srgb, var(--zt-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--zt-tone) 26%, transparent);
+}
+
+.ztoast-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 12px;
+  background: var(--zt-tone-soft);
+  color: var(--zt-tone);
+  border: 1px solid color-mix(in srgb, var(--zt-tone) 26%, transparent);
+}
+
+.ztoast-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.ztoast-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--z-primary, #3d3021);
+}
+
+.ztoast-description {
+  margin: 0.1875rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--z-text-muted, #6f6355);
+}
+
+.ztoast-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline-start: auto;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--z-text-subtle, #9a8f80);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.ztoast-close:hover {
+  background: color-mix(in srgb, var(--zt-tone) 12%, transparent);
+  border-color: color-mix(in srgb, var(--zt-tone) 30%, transparent);
+  color: var(--z-primary, #3d3021);
+}
+
+.ztoast-close:focus-visible {
+  outline: 2px solid #b8956e;
+  outline-offset: 2px;
+}
+
+/* شريط تقدّم الإغلاق التلقائي */
+.ztoast-progress {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  height: 2px;
+  background: var(--zt-tone);
+  opacity: 0.5;
+  transform-origin: right center;
+  animation: ztoast-progress linear forwards;
+}
+
+@keyframes ztoast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ztoast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+@keyframes ztoast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ztoast,
+  .ztoast[data-leaving="true"] {
+    animation: none;
+  }
+  .ztoast-progress {
+    animation: none;
+  }
+}

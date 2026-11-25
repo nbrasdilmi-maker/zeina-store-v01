@@ -1,0 +1,147 @@
+/* زينة ستور — فوتر فاخر ومضغوط */
+.footer {
+  position: relative;
+  background: #1C1C1C;
+  color: #fff;
+  font-family: var(--font-aljazeera), system-ui, sans-serif;
+  overflow: hidden;
+  border-top: 1px solid rgba(201, 169, 98, 0.35);
+}
+
+.footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(201, 169, 98, 0.85), transparent);
+}
+
+.inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 0; /* تم تقليل الحشوة العلوية */
+}
+
+/* التخطيط الرئيسي: عمودان (النشرة البريدية + الأعمدة الثلاثة) */
+.top {
+  display: grid;
+  grid-template-columns: 1.2fr 1.5fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+/* النشرة البريدية */
+.eyebrow { display: block; margin-bottom: 1rem; }
+.footerLogo { display: block; width: 200px; height: auto; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(201, 169, 98, 0.18)); }
+.title { font-size: 1.5rem; font-weight: 800; margin: 0 0 0.5rem; color: #fff; }
+.lede { max-width: 30rem; color: rgba(255, 255, 255, 0.62); line-height: 1.6; font-size: 0.85rem; margin: 0 0 1rem; }
+.field { display: flex; gap: 0.55rem; max-width: 30rem; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; padding: 0.3rem 0.3rem 0.3rem 1rem; transition: border-color 0.3s, box-shadow 0.3s; }
+.field:focus-within { border-color: #C9A962; box-shadow: 0 0 0 4px rgba(201, 169, 98, 0.12); }
+.input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; font: inherit; font-size: 0.85rem; }
+.input::placeholder { color: rgba(255, 255, 255, 0.38); }
+.send { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 0.6rem 1.2rem; cursor: pointer; background: linear-gradient(120deg, #C9A962, #B8956E); color: #1C1C1C; font-weight: 800; font: inherit; font-size: 0.8rem; transition: transform 0.3s, box-shadow 0.3s; }
+.send:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(201, 169, 98, 0.3); }
+.note { font-size: 0.75rem; color: rgba(255, 255, 255, 0.45); margin: 0.7rem 0 0; min-height: 1.2rem; }
+.noteError { color: #ffb4a2; }
+.noteOk { color: #a9d8b4; }
+
+/* أيقونات السوشيال ميديا تحت النشرة */
+.socialIcons {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.socialIcons a {
+  color: #C9A962;
+  transition: color 0.3s, transform 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+.socialIcons a:hover {
+  color: #fff;
+  transform: translateY(-2px);
+}
+.socialIcons svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+/* ===== الأعمدة الثلاثة ===== */
+.cols {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr); /* 3 أعمدة على الكمبيوتر */
+  gap: 1.5rem;
+  align-items: start;
+}
+
+/* على الجوال: نحافظ على 3 أعمدة لكن بحجم خط أصغر */
+@media (max-width: 900px) {
+  .top {
+    grid-template-columns: 1fr; /* النشرة فوق، الأعمدة تحت */
+    gap: 2rem;
+  }
+  .cols {
+    gap: 1rem; /* تقليل المسافة بين الأعمدة */
+  }
+  .head {
+    font-size: 0.75rem; /* تصغير الخط */
+    margin-bottom: 0.5rem;
+  }
+  .link {
+    font-size: 0.7rem; /* تصغير الخط */
+  }
+  .contactLabel {
+    font-size: 0.6rem;
+  }
+  .contactValue {
+    font-size: 0.7rem;
+  }
+  .contactIcon {
+    width: 24px;
+    height: 24px;
+  }
+  .contactIcon svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.head {
+  font-size: 0.85rem;
+  color: #C9A962;
+  margin: 0 0 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.link { color: rgba(255, 255, 255, 0.62); text-decoration: none; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.4rem; transition: color 0.3s, transform 0.3s; }
+.link::before { content: ""; width: 4px; height: 4px; border-radius: 99px; background: rgba(201, 169, 98, 0.55); flex: none; }
+.link:hover { color: #e8d5a3; transform: translateX(-3px); }
+
+.contact { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.contactItem { display: flex; align-items: flex-start; gap: 0.5rem; }
+.contactIcon { flex: none; width: 26px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: rgba(201, 169, 98, 0.12); color: #C9A962; }
+.contactIcon svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.contactLabel { display: block; font-size: 0.65rem; color: rgba(255, 255, 255, 0.42); margin-bottom: 0.1rem; }
+.contactValue { display: block; font-size: 0.75rem; color: rgba(255, 255, 255, 0.82); text-decoration: none; transition: color 0.3s; word-break: break-all; }
+.contactValue:hover { color: #e8d5a3; }
+
+.developer { color: rgba(255, 255, 255, 0.42); font-size: 0.7rem; }
+
+/* الشريط السفلي */
+.legal { margin-top: 2rem; border-top: 1px solid rgba(255, 255, 255, 0.1); padding: 1rem 0 1.5rem; display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; justify-content: space-between; }
+.brandline { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; color: #fff; }
+.brandline svg { width: 18px; height: 18px; stroke: #C9A962; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.copy { color: rgba(255, 255, 255, 0.45); font-size: 0.7rem; }
+.small { display: flex; flex-wrap: wrap; gap: 1rem; }
+.smallLink { color: rgba(255, 255, 255, 0.5); text-decoration: none; font-size: 0.7rem; transition: color 0.3s; }
+.smallLink:hover { color: #e8d5a3; }

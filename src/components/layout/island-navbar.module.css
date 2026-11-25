@@ -1,0 +1,133 @@
+/* زينة ستور — شريط ديناميكي فاخر (مطابق للمرجع، بألوان المتجر) */
+.top{
+  position:fixed;top:0;left:0;right:0;z-index:60;
+  display:flex;justify-content:center;pointer-events:none;
+}
+.shape{
+  pointer-events:auto;
+  height:60px;width:min(1080px,calc(100% - 24px));
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+  background:rgba(28,28,28,.96);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 24px 70px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter:blur(20px);
+  font-family:var(--font-aljazeera),system-ui,sans-serif;
+  color:#fff;
+}
+.wide{
+  width:100%;height:100%;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:1.25rem;padding:0 1.5rem;
+}
+.brand{display:flex;align-items:center;flex-shrink:0}
+.logo{height:60px;width:auto;object-fit:contain}
+.links{display:flex;align-items:center;gap:1.5rem}
+.link{
+  display:inline-flex;align-items:center;gap:.45rem;
+  color:#fff;text-decoration:none;font-weight:700;font-size:.9rem;white-space:nowrap;
+  transition:color .3s ease;
+}
+.link svg{color:#e8d5a3;flex-shrink:0}
+.link:hover{color:#e8d5a3}
+.actions{display:flex;align-items:center;gap:.45rem}
+.iconBtn{
+  width:34px;height:34px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);
+  color:#fff;transition:all .3s ease;
+}
+.iconBtn:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.45);transform:translateY(-1px)}
+.authText{color:#fff;background:transparent;border:0;cursor:pointer;font:700 .85rem var(--font-aljazeera),system-ui,sans-serif;padding:.35rem .5rem}
+.authText:hover{color:#e8d5a3}
+.compactBtn{
+  display:inline-flex;align-items:center;gap:.7rem;
+  color:#fff;background:transparent;border:0;cursor:pointer;
+  font:700 .92rem var(--font-aljazeera),system-ui,sans-serif;
+}
+.compactBtn svg{color:#e8d5a3}
+.compactRow{display:flex;align-items:center;gap:.55rem}
+.compactSearch{
+  width:30px;height:30px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);
+  color:#fff;cursor:pointer;transition:all .3s ease;flex-shrink:0;
+}
+.compactSearch:hover{background:rgba(255,255,255,.16);border-color:rgba(201,169,98,.5);color:#e8d5a3}
+
+/* صف البحث داخل اللوحة المفتوحة */
+.openSearchRow{
+  display:flex;align-items:center;gap:.6rem;
+  padding:.5rem .7rem;border-radius:14px;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(201,169,98,.35);
+  transition:border-color .3s ease,background .3s ease;
+  width:100%;
+}
+.openSearchRow:hover{background:rgba(255,255,255,.1);border-color:rgba(201,169,98,.6)}
+.openSearch{
+  width:100%;height:38px;border-radius:12px;flex:1;
+  display:inline-flex;align-items:center;justify-content:flex-start;gap:.6rem;
+  border:0;background:transparent;
+  color:#e8d5a3;cursor:pointer;transition:all .3s ease;
+  padding:0 .15rem;
+}
+.openSearch:hover{color:#fff}
+.openSearch svg{color:#c9a962;flex-shrink:0}
+.openSearchLabel{
+  font:700 .88rem var(--font-aljazeera),system-ui,sans-serif;
+  color:rgba(255,255,255,.55);
+}
+
+/* اللوحة المفتوحة: شبكة عمودين + صف سفلي مفصول */
+.openPanel{
+  direction:rtl;text-align:right;
+  width:100%;height:100%;
+  display:flex;flex-direction:column;justify-content:center;
+  gap:1.1rem;padding:1.5rem 1.7rem;
+  overflow:hidden;
+}
+.openGrid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:.85rem 1.4rem;
+  align-items:center;
+}
+.openLink{
+  display:flex;align-items:center;justify-content:flex-start;
+  gap:.5rem;color:#fff;text-decoration:none;
+  font-weight:700;font-size:.92rem;white-space:nowrap;
+  transition:color .3s ease;
+}
+.openLink svg{color:#e8d5a3;flex-shrink:0}
+.openLink:hover{color:#e8d5a3}
+.openFoot{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:.6rem;padding-top:.9rem;
+  border-top:1px solid rgba(255,255,255,.16);
+}
+.openSignin{
+  color:#fff;text-decoration:none;font-weight:700;font-size:.88rem;
+  background:transparent;border:0;padding:0;cursor:pointer;
+  font-family:var(--font-aljazeera),system-ui,sans-serif;
+  transition:color .3s ease;
+}
+.openSignin:hover{color:#e8d5a3}
+.openCta{
+  padding:.5rem 1.3rem;border-radius:999px;text-decoration:none;
+  background:linear-gradient(120deg,#3b4729,#2e3820);
+  border:1px solid rgba(201,169,98,.55);color:#f7f0e2;
+  font-weight:800;font-size:.85rem;
+  transition:background .3s ease,transform .3s ease;
+}
+.openCta:hover{background:linear-gradient(120deg,#4a5931,#3b4729);transform:translateY(-1px)}
+
+@media (max-width:1023px){
+  .links{display:none}
+  .wide{justify-content:space-between}
+}
+@media (max-width:640px){
+  .openPanel{padding:1.2rem 1.3rem;gap:.9rem}
+  .openGrid{gap:.7rem 1rem}
+  .openLink{font-size:.86rem}
+}

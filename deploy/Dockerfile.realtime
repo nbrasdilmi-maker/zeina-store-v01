@@ -1,0 +1,7 @@
+# صورة realtime نظيفة وخفيفة — لا تُعيد npm install ولا next build.
+# تُبنى من صورة web الحالية (التي نفّذت prisma generate مع أحدث مخطط)
+# مع نسخ ملف الخادم المحدّث فقط، وتتجنّب labels المنافذ التي يضيفها docker commit.
+FROM zeina-store-web:latest
+COPY deploy/realtime-server.mjs /app/realtime-server.mjs
+# فحص بناء إلزامي: يمنع صورة بـ Prisma Client قديم (كان سبب رفض كل اتصالات Socket.io).
+RUN node -e 'const {PrismaClient}=require("@prisma/client");const d=new PrismaClient();if(!d.session){console.error("STALE_PRISMA_CLIENT: Session model missing");process.exit(1)};d.$disconnect();console.log("PRISMA_CLIENT_OK")'

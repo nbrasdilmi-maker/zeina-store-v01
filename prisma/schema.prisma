@@ -1,0 +1,734 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ==================== Demo Session (عزل بيانات التجربة) ====================
+
+// ==================== Users ====================
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  name        String
+  password    String
+  phone       String
+  address     String?
+  role        UserRole @default(CUSTOMER)
+  isVerified  Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  permissions String? // JSON: صلاحيات خاصة للنظام المحاسبي
+
+  // Relations
+  products            Product[]
+  orders              Order[]                  @relation("CustomerOrders")
+  agentOrders         Order[]                  @relation("AgentOrders")
+  verificationCodes   VerificationCode[]
+  merchant            Merchant?
+  notifications       Notification[]
+  reviews             Review[]
+  pushSubscriptions   PushSubscription[]
+  uploadedMedia       MediaAsset[]
+  deliveryOrders      Order[]                  @relation("DeliveryAgentOrders")
+  assignedOrders      Order[]                  @relation("DeliveryAssignerOrders")
+  expenses            Expense[]                @relation("ExpenseAuthor")
+  returns             OrderReturn[]            @relation("ReturnAuthor")
+  invoices            Invoice[]                @relation("InvoiceIssuer")
+  paymentAccounts     PaymentAccount[]         @relation("PaymentAccountAuthor")
+  sessions            Session[]
+  functionalRoles     UserFunctionalRole[]
+  permissionOverrides UserPermissionOverride[]
+
+  @@map("users")
+}
+
+// ==================== Sessions / Refresh Tokens (SEC-019/020/021/028/029) ====================
+model Session {
+  id            String    @id @default(cuid())
+  userId        String
+  /**
+   * SHA-256 of the *current* refresh token — raw tokens are never stored.
+   */
+  refreshHash   String    @unique
+  /**
+   * All sessions issued from the same login share a family (reuse detection).
+   */
+  familyId      String
+  /**
+   * jti embedded in the access token; used to bind access tokens to a session.
+   */
+  sessionId     String    @unique
+  userAgent     String?
+  ipAddress     String?
+  deviceLabel   String?
+  lastUsedAt    DateTime  @default(now())
+  /**
+   * SEC-029: absolute session ceiling — set at creation, never extended.
+   */
+  expiresAt     DateTime
+  /**
+   * SEC-029: inactivity deadline — refreshed on each authenticated request.
+   */
+  idleExpiresAt DateTime?
+  /**
+   * SEC-029: last successful step-up (password/OTP) for sensitive operations.
+   */
+  stepUpAt      DateTime?
+  revokedAt     DateTime?
+  revokedReason String?
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+enum UserRole {
+  ADMIN // الإدارة
+  AGENT // المندوبة
+  MERCHANT // التاجر جديد
+  CUSTOMER // العميلة
+  GUEST // زائر
+  DELIVERY_AGENT // مندوب التوصيل
+}
+
+// ==================== Merchants (التجار) ====================
+
+model Merchant {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  storeName         String // اسم المحل
+  storeType         String // نوع المنتجات
+  fullName          String // الاسم الكامل
+  phone             String // رقم الجوال
+  email             String // البريد الإلكتروني
+  address           String // عنوان المحل
+  identityCardImage String // صورة البطاقة الشخصية
+  // بيانات الدفع
+  jeibWallet        String? // محفظة جيب
+  kashWallet        String? // محفظة كاش
+  jawaliWallet      String? // محفظة جوالي
+  transferInfo      String? // معلومات الحوالة
+  // الحالة
+  isApproved        Boolean  @default(false) // موافقة الإدارة
+  isActive          Boolean  @default(true)
+  commissionAmount  Float    @default(0) // مبلغ العمولة
+  totalSales        Float    @default(0) // إجمالي المبيعات
+  totalCommission   Float    @default(0) // إجمالي العمولات
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id])
+  products Product[]
+
+  @@map("merchants")
+}
+
+// ==================== Products ====================
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  nameAr    String
+  slug      String   @unique
+  image     String?
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent      Category?    @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[]   @relation("CategoryHierarchy")
+  products    Product[]
+  mediaAssets MediaAsset[]
+
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Product {
+  id            String  @id @default(cuid())
+  name          String
+  nameAr        String
+  description   String?
+  descriptionAr String?
+  price         Float
+  originalPrice Float?
+  images        String // JSON array of image URLs
+  mainImage     String
+  stock         Int     @default(0)
+  sku           String?
+  isActive      Boolean @default(true)
+  isFeatured    Boolean @default(false)
+
+  // ==================== حقول الخطة الفخمة للتطوير ====================
+  colors   String? // JSON: سيحفظ الاسم وكود اللون [{name: "أحمر", hex: "#FF0000"}]
+  sizes    String? // JSON: سيحفظ المقاسات أو الأحجام ["S", "M", "L"] أو ["50ml", "100ml"]
+  videoUrl String? // رابط فيديو ريلز انستقرام أو يوتيوب (اختياري)
+
+  // حقول الأكورديون (المحتوى الفخم)
+  featuresAr    String? // المميزات
+  usageAr       String? // طريقة الاستخدام
+  ingredientsAr String? // المكونات
+
+  inStock       Boolean @default(true) // متوفر في المخزن؟
+  estimatedDays Int? // أيام التوصيل المتوقعة
+  costPrice     Float? // سعر التكلفة (لأغراض المحاسبة والمخازن)
+  merchantId    String? // معرف التاجر (إن وجد)
+  // =================================================================
+
+  categoryId String?
+  agentId    String? // المندوبة التي أضافت المنتج (اختياري)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  agent          User?           @relation(fields: [agentId], references: [id])
+  merchant       Merchant?       @relation(fields: [merchantId], references: [id])
+  orderItems     OrderItem[]
+  reviews        Review[]
+  mediaAssets    MediaAsset[]
+  advertisements Advertisement[]
+  banners        BannerImage[]
+
+  @@map("products")
+}
+
+// ==================== إدارة تخزين الوسائط (داخلي) ====================
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+model MediaAsset {
+  id           String    @id @default(cuid())
+  url          String
+  absolutePath String?
+  name         String?
+  mimeType     String?
+  size         Int       @default(0)
+  kind         MediaKind @default(IMAGE)
+  folder       String?
+  categoryId   String?
+  productId    String?
+  uploadedById String?
+  lastSeenAt   DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  product    Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  uploadedBy User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([kind])
+  @@index([productId])
+  @@index([categoryId])
+  @@index([folder])
+  @@map("media_assets")
+}
+
+// سجل تدقيق عمليات حذف الوسائط
+model MediaAudit {
+  id         String   @id @default(cuid())
+  assetIds   String[]
+  urls       String[]
+  freedBytes Int      @default(0)
+  adminId    String
+  adminName  String?
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("media_audits")
+}
+
+// ==================== Governorates (المحافظات) ====================
+
+model Governorate {
+  id          String   @id @default(cuid())
+  name        String   @unique // اسم المحافظة بالإنجليزي
+  nameAr      String // اسم المحافظة بالعربية
+  deliveryFee Float    @default(0) // رسوم التوصيل
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orders Order[]
+
+  @@map("governorates")
+}
+
+// ==================== Orders ====================
+
+model Order {
+  id             String      @id @default(cuid())
+  customerId     String
+  agentId        String?
+  status         OrderStatus @default(PENDING)
+  totalAmount    Float
+  notes          String?
+  address        String?
+  phone          String?
+  governorate    String? // المحافظة للتوصيل
+  paymentMethod  String? // transfer / wallet
+  paymentDetails String? // JSON: transferNumber or wallet+proofImage
+
+  // ==================== حقول جديدة ====================
+  governorateId      String? // ربط بالمحافظة
+  deliveryFee        Float         @default(0) // رسوم التوصيل
+  locationUrl        String? // رابط الموقع
+  paymentStatus      PaymentStatus @default(PENDING)
+  paymentConfirmedBy String? // من أكد الدفع
+  paymentConfirmedAt DateTime?
+  source             OrderSource   @default(ONLINE) // مصدر الطلب: أونلاين أو بيع مباشر
+  posUserId          String? // المستخدم الذي أنشأ الطلب في نقطة البيع (إن وجد)
+
+  // ==================== منظومة التوصيل ====================
+  deliveryAgentId      String? // مندوب التوصيل المسؤول عن الطلب
+  deliveryStatus       DeliveryStatus @default(NONE)
+  deliveryFeeToCollect Float          @default(0) // المبلغ المطلوب تحصيله من العميل عند التسليم
+  deliveryFeePaid      Boolean        @default(false) // هل رسوم التوصيل مدفوعة مسبقاً؟
+  deliveryAssignedById String? // من قام بتحويل الطلب
+  deliveryAssignedAt   DateTime?
+  deliveredAt          DateTime?
+  deliveryNote         String?
+  paymentAccountId     String? // المحفظة/البنك الذي اختاره العميل للدفع
+  // ====================================================
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  customer           User            @relation("CustomerOrders", fields: [customerId], references: [id])
+  agent              User?           @relation("AgentOrders", fields: [agentId], references: [id], onDelete: SetNull)
+  deliveryAgent      User?           @relation("DeliveryAgentOrders", fields: [deliveryAgentId], references: [id], onDelete: SetNull)
+  deliveryAssignedBy User?           @relation("DeliveryAssignerOrders", fields: [deliveryAssignedById], references: [id], onDelete: SetNull)
+  paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: SetNull)
+  governorateRel     Governorate?    @relation(fields: [governorateId], references: [id])
+  items              OrderItem[]
+  returns            OrderReturn[]
+  invoice            Invoice?
+
+  @@map("orders")
+}
+
+enum OrderSource {
+  ONLINE // طلب من المتجر الإلكتروني
+  POS // بيع مباشر من نقطة البيع
+}
+
+enum OrderStatus {
+  PENDING // قيد الانتظار
+  PROCESSING // قيد التجهيز
+  SHIPPED // تم الشحن
+  DELIVERED // تم التسليم
+  COMPLETED // منجز
+  CANCELLED // ملغي
+}
+
+enum PaymentStatus {
+  PENDING // قيد الانتظار
+  CONFIRMED // مؤكد
+  REJECTED // مرفوض
+}
+
+enum DeliveryStatus {
+  NONE // لم يُحوَّل بعد
+  ASSIGNED // تم التحويل إلى مندوب التوصيل
+  PICKED_UP // استلمه مندوب التوصيل من المحل
+  DELIVERED // تم التسليم
+  FAILED // تعذّر التسليم
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int      @default(1)
+  price     Float
+  color     String? // اللون المختار
+  createdAt DateTime @default(now())
+
+  // Relations
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("order_items")
+}
+
+// ==================== Chat System ====================
+
+// ==================== Verification ====================
+
+model VerificationCode {
+  id        String           @id @default(cuid())
+  userId    String
+  code      String
+  type      VerificationType
+  expiresAt DateTime
+  used      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("verification_codes")
+}
+
+enum VerificationType {
+  EMAIL_VERIFICATION // تأكيد البريد
+  PASSWORD_RESET // إعادة تعيين كلمة المرور
+  SENSITIVE_ACTION // تأكيد إجراء حساس (بيانات مالية)
+}
+
+// ==================== Notifications (الإشعارات) ====================
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String // المستلم
+  type      NotificationType
+  title     String
+  message   String
+  data      String? // JSON بيانات إضافية
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+enum NotificationType {
+  // --- إشعارات الطلبات والدفع (Orders & Payments) ---
+  ORDER_NEW // طلب جديد (للأدمن/التاجر)
+  ORDER_CONFIRMED // تم تأكيد الطلب (للزبون)
+  ORDER_CLAIMED // مندوب استلم الطلب لتجهيزه 👈 أضف هذا السطر
+  ORDER_SHIPPED // تم الشحن (للزبون)
+  ORDER_DELIVERED // تم التسليم (للزبون)
+  ORDER_CANCELLED // طلب ملغي
+  PAYMENT_SUBMITTED // الزبون رفع إثبات الدفع (للأدمن)
+  PAYMENT_CONFIRMED // تم تأكيد الدفع (للزبون)
+  PAYMENT_REJECTED // تم رفض الدفع (للزبون)
+
+  // --- إشعارات المنتجات والتجار (Products & Merchants) ---
+  MERCHANT_REGISTERED // تاجر جديد سجل (للأدمن)
+  MERCHANT_APPROVED // تم تفعيل حساب التاجر (للتاجر)
+  PRODUCT_NEW // تاجر أضاف منتجاً جديداً (للأدمن)
+  PRODUCT_APPROVED // تم الموافقة على المنتج (للتاجر)
+  PRODUCT_REJECTED // تم رفض المنتج (للتاجر)
+
+  // --- إشعارات التفاعل (Interactions) ---
+  NEW_COMMENT // تعليق جديد
+  NEW_RATING // تقييم جديد
+
+  // --- إشعارات التوصيل (Delivery) ---
+  DELIVERY_ASSIGNED // تم تحويل الطلب إلى مندوب التوصيل
+  DELIVERY_PICKED_UP // استلم مندوب التوصيل الطلب
+  DELIVERY_COMPLETED // تم التسليم — تأكيد من مندوب التوصيل
+  DELIVERY_FEE_DUE // يجب تحصيل رسوم التوصيل من العميل
+
+  // --- إشعارات عامة (General) ---
+  SYSTEM // إشعار نظام عام
+}
+
+// ==================== Reviews (التقييمات والتعليقات) ====================
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  userId    String
+  rating    Int // 1-5 نجوم
+  comment   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([userId, productId])
+  @@map("reviews")
+}
+
+// ==================== Advertisements (الإعلانات) ====================
+
+model Advertisement {
+  id            String    @id @default(cuid())
+  title         String
+  titleAr       String
+  description   String?
+  descriptionAr String?
+  price         Float? // 👈 جديد: حقل السعر لإظهاره بشكل فخم
+  image         String
+  link          String?
+  ctaAr         String? // 👈 جديد: نص الزر للإعلان
+  isActive      Boolean   @default(true)
+  startDate     DateTime?
+  endDate       DateTime?
+  // ==================== حقول النظام الجديد ====================
+  slot          Int       @default(1) // القسم في الصفحة الرئيسية (1..5)
+  text          String? // نص واحد يظهر مع العرض
+  videoUrl      String? // فيديو اختياري
+  images        String? // JSON: صور متعددة
+  productId     String? // ربط الإعلان بمنتج
+  durationType  String? // DAILY | WEEKLY | MONTHLY | CUSTOM | ONCE
+  durationValue Int? // المدة بالساعات/الأيام حسب النوع
+  // =========================================================
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([slot])
+  @@index([isActive])
+  @@map("advertisements")
+}
+
+// ==================== Settings ====================
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
+// ==================== Hero Banners (بنرات الواجهة المتحركة) ====================
+
+model HeroBanner {
+  id            String   @id @default(cuid())
+  title         String // العنوان بالإنجليزية
+  titleAr       String // العنوان بالعربية
+  subtitleAr    String? // 👈 جديد: العنوان الفرعي (مثل: زينة)
+  description   String?
+  descriptionAr String?
+  image         String
+  link          String?
+  ctaAr         String? // 👈 جديد: نص الزر (مثل: تسوق الآن)
+  order         Int      @default(0)
+  maxImages     Int      @default(1) // عدد الصور المعروضة في البنر
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  images BannerImage[]
+
+  @@map("hero_banners")
+}
+
+// ==================== اشتراكات الإشعارات اللحظية ====================
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String? // اختياري لربط الجهاز بمستخدم معين
+  endpoint  String   @unique // الرابط الفريد للجهاز
+  p256dh    String // مفتاح التشفير الأول
+  auth      String // مفتاح التشفير الثاني
+  createdAt DateTime @default(now())
+
+  // العلاقات
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("push_subscriptions")
+}
+
+// ==================== الموردين (التجار والمناديب والإدارة) ====================
+
+// ==================== الحركات المالية (القيود اليومية) ====================
+
+// ==================== حركات المخزون ====================
+
+// ==================== استوديو صور البنرات ====================
+
+model BannerImage {
+  id        String   @id @default(cuid())
+  url       String
+  mark      Int? // ترتيب العرض (1 = الصورة الأولى)
+  bannerId  String?
+  productId String?
+  createdAt DateTime @default(now())
+
+  banner  HeroBanner? @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+  product Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([bannerId])
+  @@map("banner_images")
+}
+
+// ==================== شريط الأخبار ====================
+
+model NewsTicker {
+  id         String   @id @default(cuid())
+  text       String
+  targetType String? // PRODUCT | AD | CATEGORY | URL | NONE
+  targetId   String?
+  isActive   Boolean  @default(true)
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([isActive])
+  @@map("news_tickers")
+}
+
+// ==================== النظام المحاسبي (خفيف) ====================
+
+enum ExpenseCategory {
+  SHIPPING // شحن وتوصيل
+  MARKETING // تسويق وإعلان
+  RENT // إيجار
+  SUPPLIES // مستلزمات
+  MAINTENANCE // صيانة وتشغيل
+  SALARY // رواتب
+  OTHER // أخرى
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  title       String
+  amount      Float
+  category    ExpenseCategory @default(OTHER)
+  note        String?
+  spentAt     DateTime        @default(now())
+  createdById String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  createdBy User? @relation("ExpenseAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([spentAt])
+  @@index([category])
+  @@map("expenses")
+}
+
+model OrderReturn {
+  id          String   @id @default(cuid())
+  orderId     String
+  amount      Float
+  reason      String?
+  status      String   @default("RECORDED") // RECORDED | REFUNDED
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("ReturnAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_returns")
+}
+
+model Invoice {
+  id         String   @id @default(cuid())
+  number     String   @unique
+  orderId    String   @unique
+  issuedById String?
+  issuedAt   DateTime @default(now())
+
+  order    Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  issuedBy User? @relation("InvoiceIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("invoices")
+}
+
+// ==================== الحسابات المالية (محافظ وبنوك) ====================
+
+enum PaymentAccountType {
+  WALLET // محفظة إلكترونية
+  BANK // حساب بنكي
+  TRANSFER // حوالة مالية
+}
+
+model PaymentAccount {
+  id            String             @id @default(cuid())
+  title         String // اسم المحفظة أو البنك
+  type          PaymentAccountType
+  accountNumber String // رقم المحفظة أو رقم الحساب
+  accountName   String? // اسم صاحب الحساب
+  bankName      String?
+  instructions  String? // تعليمات التحويل
+  isActive      Boolean            @default(true)
+  order         Int                @default(0)
+  createdById   String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  createdBy User?   @relation("PaymentAccountAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  orders    Order[]
+
+  @@index([isActive])
+  @@map("payment_accounts")
+}
+
+// ==================== Functional Roles والأدوار الوظيفية ====================
+
+model FunctionalRole {
+  id          String   @id @default(cuid())
+  name        String // اسم الدور الوظيفي (مثال: "مشرف الطلبات")
+  nameAr      String // الاسم العربي
+  description String?
+  isActive    Boolean  @default(true) // عند التعطل يفقد جميع المستخدمين المرتبطين صلاحيات الدور
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions FunctionalRolePermission[] // الصلاحيات الممنوحة لهذا الدور
+  users       UserFunctionalRole[] // المستخدمون المرتبطون بهذا الدور
+
+  @@map("functional_roles")
+}
+
+model FunctionalRolePermission {
+  id               String @id @default(cuid())
+  functionalRoleId String
+  permissionKey    String // مفتاح الصلاحية من PERMISSION_CATALOG
+
+  functionalRole FunctionalRole @relation(fields: [functionalRoleId], references: [id], onDelete: Cascade)
+
+  @@unique([functionalRoleId, permissionKey])
+  @@map("functional_role_permissions")
+}
+
+model UserFunctionalRole {
+  id               String   @id @default(cuid())
+  userId           String   @unique // مستخدم واحد له دور وظيفي واحد فقط
+  functionalRoleId String
+  assignedAt       DateTime @default(now())
+  assignedById     String? // من قام بالتعيين (ADMIN)
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  functionalRole FunctionalRole @relation(fields: [functionalRoleId], references: [id], onDelete: Cascade)
+
+  @@map("user_functional_roles")
+}
+
+model UserPermissionOverride {
+  id            String @id @default(cuid())
+  userId        String // الاستثناء الفردي لمستخدم معين
+  permissionKey String // مفتاح الصلاحية من PERMISSION_CATALOG
+  value         String // "allow" أو "deny" فقط
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionKey])
+  @@map("user_permission_overrides")
+}

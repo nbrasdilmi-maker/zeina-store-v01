@@ -1,0 +1,841 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-aljazeera);
+  /* خط واحد فقط في المتجر: الجزيرة 360 — لا يوجد خط Serif منفصل */
+  --font-serif: var(--font-aljazeera);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Tarifa Brand Colors */
+  --color-gold: var(--gold);
+  --color-gold-light: var(--gold-light);
+  --color-gold-dark: var(--gold-dark);
+  --color-rose: var(--rose);
+  --color-rose-light: var(--rose-light);
+
+  /* هوية زينة الموسّعة — CTA دافئ + عاجي/فحمي */
+  --color-cta: var(--z-accent-cta);
+  --color-cream: var(--z-cream);
+  --color-charcoal: var(--z-charcoal);
+  --color-gold-ink: var(--z-gold-ink);
+}
+
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+
+  /* Tarifa Luxury Theme */
+  --background: #fffbf7;
+  --foreground: #1a1a1a;
+  --card: #ffffff;
+  --card-foreground: #1a1a1a;
+  --popover: #ffffff;
+  --popover-foreground: #1a1a1a;
+
+  /* Gold/Champagne Primary */
+  --gold: #c9a962;
+  --gold-light: #e8d5a3;
+  --gold-dark: #9a7b3c;
+  --primary: #c9a962;
+  --primary-foreground: #ffffff;
+
+  /* Rose Accent */
+  --rose: #d4a5a5;
+  --rose-light: #f0d9d9;
+  --secondary: #f5ebe0;
+  --secondary-foreground: #1a1a1a;
+
+  /* Neutrals */
+  --muted: #f5f0eb;
+  --muted-foreground: #6b6b6b;
+  --accent: #f5ebe0;
+  --accent-foreground: #1a1a1a;
+  --destructive: #c75050;
+  --border: #e8e0d8;
+  --input: #e8e0d8;
+  --ring: #c9a962;
+
+  /* ====== هوية زينة — فحمي / شامبين / عاجي (الوضع النهاري) ====== */
+  --z-charcoal: #1c1c1c;
+  --z-charcoal-soft: #2a2a2a;
+  --z-cream: #faf7f2;
+  --z-cream-warm: #f3d8b6;
+  --z-gold-ink: #6e5324;
+  --z-accent-cta: #d9831e;
+  --z-accent-cta-hover: #b96a12;
+  --z-on-cta: #1c1c1c;
+
+  /* Charts */
+  --chart-1: #c9a962;
+  --chart-2: #d4a5a5;
+  --chart-3: #9a7b3c;
+  --chart-4: #e8d5a3;
+  --chart-5: #f0d9d9;
+
+  /* Sidebar */
+  --sidebar: #fffbf7;
+  --sidebar-foreground: #1a1a1a;
+  --sidebar-primary: #c9a962;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f5ebe0;
+  --sidebar-accent-foreground: #1a1a1a;
+  --sidebar-border: #e8e0d8;
+  --sidebar-ring: #c9a962;
+
+  /* ====== زينة ستور — الرموز الدلالية (لوحة الإدارة) — الوضع النهاري ====== */
+  --z-primary: #3d3021;
+  --z-primary-soft: #4a3d2e;
+  --z-accent: #c9a962;
+  --z-accent-strong: #b8956e;
+  --z-accent-soft: #f4ecdc;
+  --z-bg: #faf7f2;
+  --z-surface: #ffffff;
+  --z-surface-muted: #f6f1e8;
+  --z-surface-elevated: #ffffff;
+  --z-text: #2f271d;
+  --z-text-muted: #6f6355;
+  --z-text-soft: #8b7355;
+  --z-text-subtle: #9a8f80;
+  --z-border: #e7dfd2;
+  --z-border-strong: #d8cdb9;
+  --z-danger: #b42318;
+  --z-danger-soft: #fdeceb;
+  --z-on-danger: #ffffff;
+  --z-success: #1f7a4d;
+  --z-success-soft: #e6f4ec;
+  --z-warning: #b45309;
+  --z-warning-soft: #fdf3e3;
+  --z-violet: #8f7bd8;
+  --z-violet-soft: #efeafc;
+
+  /* أسطح زجاجية */
+  --z-glass: rgba(255, 255, 255, 0.88);
+  --z-glass-soft: rgba(255, 255, 255, 0.72);
+  --z-glass-strong: rgba(255, 255, 255, 0.94);
+  --z-glass-border: rgba(255, 255, 255, 0.75);
+
+  /* ====== ظلال متعدّدة الطبقات (Shadow Layering) ====== */
+  --z-shadow-xs: 0 1px 1px rgba(61, 48, 33, 0.04);
+  --z-shadow-sm: 0 1px 2px rgba(61, 48, 33, 0.05),
+    0 2px 6px -2px rgba(61, 48, 33, 0.08);
+  --z-shadow-md: 0 1px 2px rgba(61, 48, 33, 0.05),
+    0 4px 12px -4px rgba(61, 48, 33, 0.12),
+    0 12px 28px -12px rgba(61, 48, 33, 0.16);
+  --z-shadow-lg: 0 1px 2px rgba(61, 48, 33, 0.05),
+    0 6px 18px -6px rgba(61, 48, 33, 0.14),
+    0 24px 48px -20px rgba(61, 48, 33, 0.22);
+  --z-shadow-xl: 0 2px 4px rgba(61, 48, 33, 0.05),
+    0 12px 32px -12px rgba(61, 48, 33, 0.16),
+    0 40px 80px -32px rgba(61, 48, 33, 0.28);
+  --z-shadow-gold: 0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 0 0 1px rgba(201, 169, 98, 0.22),
+    0 12px 32px -12px rgba(184, 149, 110, 0.5);
+  --z-shadow-lift: 0 1px 2px rgba(61, 48, 33, 0.05),
+    0 10px 24px -10px rgba(61, 48, 33, 0.18),
+    0 28px 56px -24px rgba(61, 48, 33, 0.22);
+  --z-highlight: rgba(255, 255, 255, 0.8);
+
+  /* ====== سلّم تايبوغرافي (Typography Scale) ====== */
+  /* خط واحد — العناوين تستخدم الوزن 700، النصوص العادية 400 */
+  --z-font-display: var(--font-aljazeera), sans-serif;
+  --z-font-body: var(--font-aljazeera), system-ui, sans-serif;
+  --z-text-2xs: 0.625rem;
+  --z-text-xs: 0.6875rem;
+  --z-text-sm: 0.8125rem;
+  --z-text-base: 0.9375rem;
+  --z-text-md: 1.0625rem;
+  --z-text-lg: 1.25rem;
+  --z-text-xl: 1.5rem;
+  --z-text-2xl: 1.875rem;
+  --z-text-3xl: 2.25rem;
+  --z-leading-tight: 1.3;
+  --z-leading-snug: 1.45;
+  --z-leading-normal: 1.65;
+  --z-tracking-tight: -0.015em;
+  --z-tracking-normal: 0;
+  --z-tracking-wide: 0.06em;
+  --z-tracking-wider: 0.14em;
+
+  /* ====== شبكة التدرّج الذهبي (Gradient Mesh) ====== */
+  --z-mesh-gold:
+    radial-gradient(
+      at 12% 18%,
+      rgba(201, 169, 98, 0.26) 0px,
+      transparent 55%
+    ),
+    radial-gradient(
+      at 86% 6%,
+      rgba(212, 179, 106, 0.2) 0px,
+      transparent 50%
+    ),
+    radial-gradient(
+      at 74% 82%,
+      rgba(184, 149, 110, 0.16) 0px,
+      transparent 55%
+    ),
+    radial-gradient(
+      at 22% 88%,
+      rgba(61, 48, 33, 0.1) 0px,
+      transparent 50%
+    );
+  --z-mesh-gold-strong:
+    radial-gradient(
+      at 18% 22%,
+      rgba(226, 198, 136, 0.42) 0px,
+      transparent 58%
+    ),
+    radial-gradient(
+      at 82% 14%,
+      rgba(201, 169, 98, 0.34) 0px,
+      transparent 52%
+    ),
+    radial-gradient(
+      at 68% 86%,
+      rgba(184, 149, 110, 0.26) 0px,
+      transparent 55%
+    );
+  --z-mesh-sheen:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.9) 0%,
+      rgba(255, 255, 255, 0.35) 34%,
+      rgba(201, 169, 98, 0.16) 64%,
+      rgba(184, 149, 110, 0.28) 100%
+    );
+  --z-border-gold: rgba(201, 169, 98, 0.26);
+  --z-border-gold-soft: rgba(201, 169, 98, 0.14);
+
+  /* ====== تدرّجات أيقونات KPI ====== */
+  --z-kpi-gold-1: #f7efdf;
+  --z-kpi-gold-2: #ecd9b4;
+  --z-kpi-gold-3: #e2c894;
+  --z-kpi-gold-fg: #8a6a2f;
+  --z-kpi-emerald-1: #e6f5ec;
+  --z-kpi-emerald-2: #cfeadd;
+  --z-kpi-emerald-3: #b9ddc9;
+  --z-kpi-emerald-fg: #14603c;
+  --z-kpi-amber-1: #fdf1de;
+  --z-kpi-amber-2: #f7dfba;
+  --z-kpi-amber-3: #efcb9b;
+  --z-kpi-amber-fg: #9a5b06;
+  --z-kpi-slate-1: #f1f3f5;
+  --z-kpi-slate-2: #e3e7ea;
+  --z-kpi-slate-3: #d5dade;
+  --z-kpi-slate-fg: #4b5563;
+
+  /* لمعان زجاجي */
+  --z-icon-sheen: rgba(255, 255, 255, 0.92);
+  --z-text-on-accent: rgba(255, 255, 255, 0.65);
+  --z-on-accent: #ffffff;
+  --z-vignette: rgba(61, 48, 33, 0.08);
+  --z-skeleton-shine: #efe8db;
+
+
+}
+
+.dark {
+  --background: #0f0f0f;
+  --foreground: #fafafa;
+  --card: #1a1a1a;
+  --card-foreground: #fafafa;
+  --popover: #1a1a1a;
+  --popover-foreground: #fafafa;
+
+  /* Gold/Champagne Primary - Darker for dark mode */
+  --gold: #d4b36a;
+  --gold-light: #e8d5a3;
+  --gold-dark: #c9a962;
+  --primary: #d4b36a;
+  --primary-foreground: #0f0f0f;
+
+  /* Rose Accent */
+  --rose: #d4a5a5;
+  --rose-light: #8a6a6a;
+  --secondary: #2a2520;
+  --secondary-foreground: #fafafa;
+
+  /* Neutrals */
+  --muted: #252525;
+  --muted-foreground: #a0a0a0;
+  --accent: #2a2520;
+  --accent-foreground: #fafafa;
+  --destructive: #e05050;
+  --border: #333333;
+  --input: #333333;
+  --ring: #d4b36a;
+
+  /* CTA دافئ أكثر إشراقاً على الفحمي */
+  --z-accent-cta: #e68a00;
+  --z-accent-cta-hover: #c97505;
+  --z-gold-ink: #e8c887;
+  --z-on-cta: #1a1611;
+
+  /* Charts */
+  --chart-1: #d4b36a;
+  --chart-2: #d4a5a5;
+  --chart-3: #c9a962;
+  --chart-4: #e8d5a3;
+  --chart-5: #8a6a6a;
+
+  /* Sidebar */
+  --sidebar: #0f0f0f;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #d4b36a;
+  --sidebar-primary-foreground: #0f0f0f;
+  --sidebar-accent: #252525;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: #333333;
+  --sidebar-ring: #d4b36a;
+
+
+}
+
+/* ====== زينة ستور — الرموز الدلالية — الوضع الليلي (لوحة الإدارة فقط) ====== */
+html[data-theme="dark"] {
+  /* ====== زينة ستور — الرموز الدلالية — الوضع الليلي ====== */
+  --z-primary: #f2e7d3;
+  --z-primary-soft: #e6d9c1;
+  --z-accent: #d4b36a;
+  --z-accent-strong: #c2a273;
+  --z-accent-soft: #2f2820;
+  --z-accent-cta: #e68a00;
+  --z-accent-cta-hover: #c97505;
+  --z-on-cta: #1a1611;
+  --z-bg: #14110d;
+  --z-surface: #1c1815;
+  --z-surface-muted: #241f1a;
+  --z-surface-elevated: #232019;
+  --z-text: #f0e8dc;
+  --z-text-muted: #b9ac9a;
+  --z-text-soft: #a99a86;
+  --z-text-subtle: #8a7f71;
+  --z-border: #322b23;
+  --z-border-strong: #453c31;
+  --z-danger: #ef6a5e;
+  --z-danger-soft: #3a1e1b;
+  --z-on-danger: #1a1611;
+  --z-success: #4cc38a;
+  --z-success-soft: #17301f;
+  --z-warning: #e0a44c;
+  --z-warning-soft: #33260f;
+  --z-violet: #a894ea;
+  --z-violet-soft: #241f3a;
+
+  /* أسطح زجاجية */
+  --z-glass: rgba(28, 24, 21, 0.86);
+  --z-glass-soft: rgba(28, 24, 21, 0.72);
+  --z-glass-strong: rgba(32, 28, 24, 0.94);
+  --z-glass-border: rgba(212, 179, 106, 0.18);
+
+  /* ====== ظلال متعدّدة الطبقات — الوضع الليلي ====== */
+  --z-shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.4);
+  --z-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45),
+    0 2px 8px -3px rgba(0, 0, 0, 0.55);
+  --z-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.45),
+    0 6px 16px -6px rgba(0, 0, 0, 0.65),
+    0 16px 36px -16px rgba(0, 0, 0, 0.7);
+  --z-shadow-lg: 0 1px 2px rgba(0, 0, 0, 0.5),
+    0 8px 22px -8px rgba(0, 0, 0, 0.7),
+    0 28px 56px -24px rgba(0, 0, 0, 0.8);
+  --z-shadow-xl: 0 2px 4px rgba(0, 0, 0, 0.5),
+    0 16px 38px -14px rgba(0, 0, 0, 0.75),
+    0 44px 88px -36px rgba(0, 0, 0, 0.85);
+  --z-shadow-gold: 0 1px 0 rgba(255, 255, 255, 0.07) inset,
+    0 0 0 1px rgba(212, 179, 106, 0.22),
+    0 14px 34px -14px rgba(212, 179, 106, 0.32);
+  --z-shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.5),
+    0 12px 28px -12px rgba(0, 0, 0, 0.7),
+    0 32px 64px -28px rgba(0, 0, 0, 0.75);
+  --z-highlight: rgba(255, 255, 255, 0.06);
+
+  /* ====== شبكة التدرّج الذهبي — الوضع الليلي ====== */
+  --z-mesh-gold:
+    radial-gradient(
+      at 12% 18%,
+      rgba(212, 179, 106, 0.16) 0px,
+      transparent 55%
+    ),
+    radial-gradient(
+      at 86% 6%,
+      rgba(201, 169, 98, 0.12) 0px,
+      transparent 50%
+    ),
+    radial-gradient(
+      at 74% 82%,
+      rgba(184, 149, 110, 0.1) 0px,
+      transparent 55%
+    ),
+    radial-gradient(
+      at 22% 88%,
+      rgba(0, 0, 0, 0.32) 0px,
+      transparent 50%
+    );
+  --z-mesh-gold-strong:
+    radial-gradient(
+      at 18% 22%,
+      rgba(226, 198, 136, 0.28) 0px,
+      transparent 58%
+    ),
+    radial-gradient(
+      at 82% 14%,
+      rgba(212, 179, 106, 0.22) 0px,
+      transparent 52%
+    ),
+    radial-gradient(
+      at 68% 86%,
+      rgba(184, 149, 110, 0.16) 0px,
+      transparent 55%
+    );
+  --z-mesh-sheen:
+    linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.08) 0%,
+      rgba(255, 255, 255, 0.02) 34%,
+      rgba(212, 179, 106, 0.1) 64%,
+      rgba(184, 149, 110, 0.16) 100%
+    );
+  --z-border-gold: rgba(212, 179, 106, 0.24);
+  --z-border-gold-soft: rgba(212, 179, 106, 0.12);
+
+  /* ====== تدرّجات أيقونات KPI — الوضع الليلي ====== */
+  --z-kpi-gold-1: #3a2f1e;
+  --z-kpi-gold-2: #2d2519;
+  --z-kpi-gold-3: #241e14;
+  --z-kpi-gold-fg: #d9bd7c;
+  --z-kpi-emerald-1: #1d3628;
+  --z-kpi-emerald-2: #182d21;
+  --z-kpi-emerald-3: #14261c;
+  --z-kpi-emerald-fg: #57c894;
+  --z-kpi-amber-1: #3a2c14;
+  --z-kpi-amber-2: #302511;
+  --z-kpi-amber-3: #281f0f;
+  --z-kpi-amber-fg: #e8b063;
+  --z-kpi-slate-1: #262a2e;
+  --z-kpi-slate-2: #1f2225;
+  --z-kpi-slate-3: #191c1f;
+  --z-kpi-slate-fg: #a8b0bd;
+
+  /* لمعان زجاجي */
+  --z-icon-sheen: rgba(255, 255, 255, 0.06);
+  --z-text-on-accent: rgba(255, 255, 255, 0.72);
+  --z-on-accent: #1a1611;
+  --z-vignette: rgba(0, 0, 0, 0.35);
+  --z-skeleton-shine: #2e2822;
+}
+
+/* ====== رموز shadcn الليلية — داخل لوحات المستخدمين فقط ======
+   :has([data-zadmin]) أو [data-zpanel] ⇒ تسري على كامل المستند
+   (بما فيها الحوارات/portals) أثناء عرض إحدى اللوحات فقط —
+   والمتجر يبقى نهارياً تماماً. */
+html[data-theme="dark"] body:has([data-zadmin]),
+html[data-theme="dark"] body:has([data-zpanel]) {
+  --background: #14110d;
+  --foreground: #f0e8dc;
+  --card: #1c1815;
+  --card-foreground: #f0e8dc;
+  --popover: #1c1815;
+  --popover-foreground: #f0e8dc;
+
+  --gold: #d4b36a;
+  --gold-light: #e8d5a3;
+  --gold-dark: #c9a962;
+  --primary: #d4b36a;
+  --primary-foreground: #14110d;
+
+  --rose: #d4a5a5;
+  --rose-light: #8a6a6a;
+  --secondary: #2a2520;
+  --secondary-foreground: #f0e8dc;
+
+  --muted: #241f1a;
+  --muted-foreground: #b9ac9a;
+  --accent: #2f2820;
+  --accent-foreground: #f0e8dc;
+  --destructive: #ef6a5e;
+  --border: #322b23;
+  --input: #322b23;
+  --ring: #d4b36a;
+
+  --z-accent-cta: #e68a00;
+  --z-accent-cta-hover: #c97505;
+  --z-on-cta: #1a1611;
+
+  --chart-1: #d4b36a;
+  --chart-2: #d4a5a5;
+  --chart-3: #c9a962;
+  --chart-4: #e8d5a3;
+  --chart-5: #8a6a6a;
+
+  --sidebar: #1c1815;
+  --sidebar-foreground: #f0e8dc;
+  --sidebar-primary: #d4b36a;
+  --sidebar-primary-foreground: #14110d;
+  --sidebar-accent: #2f2820;
+  --sidebar-accent-foreground: #f0e8dc;
+  --sidebar-border: #322b23;
+  --sidebar-ring: #d4b36a;
+}
+
+
+
+
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-aljazeera), sans-serif;
+  }
+
+  /* RTL Support */
+  html[dir="rtl"] {
+    direction: rtl;
+  }
+}
+
+@layer utilities {
+  /* Luxury Gold Gradient */
+  .gradient-gold {
+    background: linear-gradient(
+      135deg,
+      var(--gold-light) 0%,
+      var(--gold) 50%,
+      var(--gold-dark) 100%
+    );
+  }
+
+  /* ======================================================== */
+  /* === بداية إضافات التصميم المستقبلي (الزجاج والنيون) === */
+  /* ======================================================== */
+
+  /* 1. تأثير الزجاج الداكن للبطاقات (Dark Glassmorphism) */
+  .glass-dark {
+    background: rgba(26, 26, 26, 0.4); /* خلفية داكنة شبه شفافة */
+    backdrop-filter: blur(12px); /* درجة الضبابية للخلفية */
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.05); /* حد شفاف جداً يعطي لمعة زجاجية */
+  }
+
+  /* 2. إضاءة نيون زرقاء (مستوحاة من الفيديو للواجهة المستقبلية) */
+  .neon-blue-glow {
+    box-shadow:
+      0 0 10px rgba(0, 195, 255, 0.3),
+      0 0 20px rgba(0, 195, 255, 0.1);
+    border: 1px solid rgba(0, 195, 255, 0.4);
+  }
+
+  /* 3. إضاءة نيون ذهبية (للحفاظ على هوية متجر ترفه الفاخرة) */
+  .neon-gold-glow {
+    box-shadow:
+      0 0 10px rgba(201, 169, 98, 0.3),
+      0 0 20px rgba(201, 169, 98, 0.1);
+    border: 1px solid rgba(201, 169, 98, 0.4);
+  }
+
+  /* 4. خلفية شبكية مستقبلية (Grid Background) لإضافتها خلف الأقسام */
+  .bg-grid-pattern {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px; /* حجم مربعات الشبكة */
+  }
+
+  /* 5. تأثير توهج للأزرار عند تمرير الماوس (Hover) */
+  .hover-neon-effect {
+    transition: all 0.3s ease-in-out;
+  }
+  .hover-neon-effect:hover {
+    box-shadow:
+      0 0 15px var(--gold),
+      0 0 30px rgba(201, 169, 98, 0.5);
+  }
+
+  /* ======================================================== */
+  /* === نهاية إضافات التصميم المستقبلي ===================== */
+  /* ======================================================== */
+
+  /* Shimmer Animation for Luxury Effect */
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.4) 50%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2s infinite;
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+
+  /* Float Animation */
+  .float {
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  /* Pulse Gold */
+  .pulse-gold {
+    animation: pulseGold 2s ease-in-out infinite;
+  }
+
+  @keyframes pulseGold {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(201, 169, 98, 0.4);
+    }
+    50% {
+      box-shadow: 0 0 0 15px rgba(201, 169, 98, 0);
+    }
+  }
+
+  /* 3D Card Effect */
+  .card-3d {
+    transform-style: preserve-3d;
+    perspective: 1000px;
+  }
+
+  .card-3d:hover {
+    transform: rotateY(-5deg) rotateX(5deg);
+  }
+
+  /* Glass Effect */
+  .glass {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  /* Custom Scrollbar */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: var(--muted);
+    border-radius: 3px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--gold);
+    border-radius: 3px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: var(--gold-dark);
+  }
+}
+
+/* Selection Color */
+::selection {
+  background: var(--gold);
+  color: white;
+}
+
+/* Focus Visible */
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+/* Custom scrollbar for chat */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #f5efe6;
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #c9a962;
+  border-radius: 10px;
+}
+
+/* Chat animations */
+@keyframes pulse-gold {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(201, 169, 98, 0.4);
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px rgba(201, 169, 98, 0);
+  }
+}
+
+/* إخفاء شريط التمرير مع شريط تقدّم ذهبي مخصص */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.animate-pulse-gold {
+  animation: pulse-gold 1.5s infinite;
+}
+
+/* Message bubble animations */
+.message-enter {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.message-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 200ms,
+    transform 200ms;
+}
+
+/* Typing indicator dots */
+.typing-dot {
+  width: 6px;
+  height: 6px;
+  background-color: #c9a962;
+  border-radius: 50%;
+  display: inline-block;
+  animation: typing-bounce 1.4s infinite ease-in-out both;
+}
+
+.typing-dot:nth-child(1) {
+  animation-delay: -0.32s;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: -0.16s;
+}
+
+@keyframes typing-bounce {
+  0%,
+  80%,
+  100% {
+    transform: scale(0);
+  }
+
+  40% {
+    transform: scale(1);
+  }
+}
+/* RTL Support - يقوم بعكس الاتجاهات تلقائياً */
+[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+
+[dir="rtl"] .ltr-only {
+  display: none !important;
+}
+
+/* عكس الهوامش والحشوات */
+[dir="rtl"] .ml-auto {
+  margin-right: auto !important;
+  margin-left: 0 !important;
+}
+[dir="rtl"] .mr-auto {
+  margin-left: auto !important;
+  margin-right: 0 !important;
+}
+
+/* عكس الأيقونات التي تحتاج دوران */
+[dir="rtl"] .icon-flip {
+  transform: scaleX(-1);
+}
+html[dir="rtl"] body {
+  direction: rtl;
+  text-align: right;
+}
+/* ======================================================== */
+/* === توحيد الأوزان على خطين فقط: Regular 400 / Bold 700 === */
+/* ======================================================== */
+/* القواعد غير الموضوعة داخل @layer تتقدّم على أدوات Tailwind،
+   فلا حاجة لتعديل مئات الملفات واحداً تلو الآخر. */
+.font-medium {
+  font-weight: 400;
+}
+.font-semibold,
+.font-bold,
+.font-black,
+.font-extrabold {
+  font-weight: 700;
+}
+.tabular-nums,
+.num-ar {
+  font-variant-numeric: tabular-nums;
+}
+.num-ar {
+  font-family: var(--font-aljazeera), sans-serif;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* احترام تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

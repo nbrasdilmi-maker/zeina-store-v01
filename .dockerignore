@@ -1,0 +1,20 @@
+# ملفات لا تُنسخ داخل صورة Docker (سرعة + حجم + أسرار)
+node_modules
+.next
+.git
+.gitignore
+.vercel
+.vs
+.env
+.env.*
+!.env.example
+*.log
+logs
+deploy/data
+deploy/.env
+next-env.d.ts
+tsconfig.tsbuildinfo
+*.docx
+توثيق-المشروع.md
+/scripts
+/branding-assets

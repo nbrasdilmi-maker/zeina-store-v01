@@ -1,0 +1,41 @@
+# ================= Postfix — زينة ستور =================
+# إعداد "relay only": لا يستقبل بريداً من الإنترنت، فقط يعيد توجيه
+# رسائل المتجر إلى مزوّد البريد المشترى (Contabo Mail).
+
+myhostname = ${MAIL_HOSTNAME}
+mydomain = ${MAIL_DOMAIN}
+myorigin = ${MAIL_DOMAIN}
+mydestination =
+relayhost = [${RELAY_HOST}]:${RELAY_PORT}
+
+# الشبكة المحلية (حاوية المتجر) مسموحة بالاستخدام
+mynetworks = 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
+inet_interfaces = all
+inet_protocols = ipv4
+
+# المصادقة مع مزوّد البريد
+smtp_sasl_auth_enable = yes
+smtp_sasl_password_maps = hash:/etc/postfix/sasl_passwd
+smtp_sasl_security_options = noanonymous
+smtp_sasl_type = login
+
+# التشفير
+smtp_tls_security_level = encrypt
+smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt
+smtp_use_tls = yes
+
+# التقييد: يُسمح فقط من الشبكة المحلية
+smtpd_relay_restrictions = permit_mynetworks, reject
+smtpd_helo_required = yes
+smtpd_client_restrictions = permit_mynetworks, reject
+
+# السجلات إلى stdout (تظهر في docker logs)
+maillog_file = /dev/stdout
+postlog_service_name = postlog
+
+# حدود الأمان
+message_size_limit = 52428800
+mailbox_size_limit = 0
+
+# معرّف المرسل الافتراضي
+smtp_generic_maps = hash:/etc/postfix/generic

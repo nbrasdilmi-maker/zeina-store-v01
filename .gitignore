@@ -1,0 +1,88 @@
+# ==========================================================
+# zeina-store-v01 — source code only
+# ==========================================================
+
+# dependencies / build output
+node_modules
+/.pnp
+.pnp.*
+/.next/
+/out/
+/build
+/coverage
+*.tsbuildinfo
+
+# secrets and local environment
+.env
+.env.*
+*.env
+auth_key.json
+
+# logs and local files
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+*.pem
+Thumbs.db
+.vercel
+local-*
+dev.log
+server.log
+test
+prompt
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.sln
+*.swp
+
+# assets and binaries (not source code)
+/public/
+/branding-assets/
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.avif
+*.svg
+*.ico
+*.mp4
+*.webm
+*.mov
+*.pdf
+*.zip
+*.tar.gz
+*.woff
+*.woff2
+*.ttf
+*.otf
+*.eot
+*.mp3
+*.wav
+
+# documentation and text notes
+*.md
+*.txt
+/مراجع للتطوير/
+
+# generated Next.js type shim
+next-env.d.ts
+
+# seed data files (not source code)
+/prisma/*.json
+
+# local data
+/prisma/dev.db
+/prisma/dev.db-journal
+deploy/data/
+deploy/.env
+
+# skills / tooling
+/skills/
+.claude
+.z-ai-config

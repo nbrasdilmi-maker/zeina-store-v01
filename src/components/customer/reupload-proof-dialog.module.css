@@ -1,0 +1,60 @@
+/* نافذة تصحيح إثبات الدفع — هوية زينة الموحّدة */
+
+.dialog {
+  width: calc(100% - 2rem) !important;
+  max-width: 32rem !important;
+  max-height: calc(100dvh - 2rem) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  border: 1px solid var(--z-border-gold) !important;
+  border-radius: var(--z-radius-lg) !important;
+  background: var(--z-surface) !important;
+  color: var(--z-text) !important;
+  box-shadow: var(--z-shadow-xl);
+  font-family: var(--z-font-body);
+}
+.header {
+  position: sticky; top: 0; z-index: 2;
+  background: linear-gradient(120deg, #2a2a2a 0%, #3d3021 55%, #9a7b3c 100%);
+  color: #faf7f2; padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--z-border-gold);
+}
+.title { font-weight: 700; font-size: 1.0625rem; color: #faf7f2 !important; }
+.description { color: #e8d5a3 !important; font-size: 0.75rem !important; }
+.scroll { max-height: calc(100dvh - 9rem); min-height: 12rem; }
+.body { padding: 1.25rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.notice {
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  background: var(--z-accent-soft); border: 1px solid var(--z-border-gold);
+  border-radius: 0.75rem; padding: 0.75rem; color: var(--z-text);
+  font-size: 0.8125rem; line-height: 1.7;
+}
+.noticeIcon {
+  display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem;
+  border-radius: 999px; background: var(--z-surface); color: var(--z-gold-ink) !important;
+}
+.fieldLabel { display: block; font-size: 0.875rem; font-weight: 700; color: var(--z-text) !important; margin-bottom: 0.5rem; }
+.field { min-height: 2.75rem; border-color: var(--z-border) !important; background: var(--z-surface) !important; color: var(--z-text) !important; }
+.uploadZone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.5rem; min-height: 9rem; padding: 1.25rem;
+  border: 2px dashed var(--z-border-gold); border-radius: 1rem;
+  background: var(--z-surface-muted); cursor: pointer; text-align: center;
+  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+}
+.uploadZone:hover, .uploadZone:focus-visible {
+  border-color: var(--z-accent-cta); background: var(--z-accent-soft);
+  outline: 2px solid var(--z-accent); outline-offset: 2px;
+}
+.uploadZone[data-uploaded="true"] { border-style: solid; border-color: var(--z-success); background: var(--z-success-soft); }
+.uploadIcon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--z-accent-soft); color: var(--z-gold-ink) !important; }
+.uploadIcon[data-uploaded="true"] { background: var(--z-success-soft); color: var(--z-success) !important; }
+.uploadTitle { font-size: 0.875rem; font-weight: 700; }
+.uploadHint { font-size: 0.75rem; line-height: 1.6; color: var(--z-text-muted); }
+.preview { position: relative; width: 100%; height: 8rem; margin-bottom: 0.25rem; }
+.previewOk { position: absolute; top: 0; right: 0; border-radius: 999px; padding: 0.25rem; background: var(--z-success); color: #ffffff !important; }
+.actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.actionBtn { min-height: 3rem; border-radius: 999px; font-weight: 700; }
+.primaryBtn { background: var(--z-accent-cta); color: var(--z-on-cta) !important; border: 1px solid var(--z-border-gold); }
+.primaryBtn:hover { background: var(--z-accent-cta-hover); }
+.secondaryBtn { border-color: var(--z-accent); color: var(--z-gold-ink) !important; }
