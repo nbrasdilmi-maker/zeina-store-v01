@@ -69,7 +69,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   {
     key: "transferOrders",
     label: "تحويل الطلبات",
-    description: "تحويل الطلب إلى مندوب التوصيل مع تحديد المبلغ المطلوب تحصيله.",
+    description: "تحويل الطلب إلى كابتن التوصيل مع تحديد المبلغ المطلوب تحصيله.",
     group: "الطلبات والدفع",
     scope: "مكوّن تفاصيل الطلب",
   },
@@ -97,18 +97,46 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     scope: "إدارة المنتجات والتصنيفات",
   },
   {
-    key: "manageGovernorates",
-    label: "إدارة المحافظات والرسوم",
-    description: "تعديل المحافظات ورسوم التوصيل وحذفها.",
+    key: "viewGovernorates",
+    label: "عرض المحافظات والتوصيل",
+    description: "الاطلاع على المحافظات ورسوم التوصيل دون تعديلها.",
     group: "الكتالوج",
-    scope: "إدارة المحافظات",
+    scope: "المحافظات والتوصيل",
+  },
+  {
+    key: "createGovernorates",
+    label: "إضافة محافظات",
+    description: "إضافة محافظة جديدة وتحديد رسوم التوصيل لها.",
+    group: "الكتالوج",
+    scope: "المحافظات والتوصيل",
+  },
+  {
+    key: "updateGovernorates",
+    label: "تعديل المحافظات والرسوم",
+    description: "تعديل أسماء المحافظات ورسوم التوصيل وإظهارها أو إخفاؤها.",
+    group: "الكتالوج",
+    scope: "المحافظات والتوصيل",
+  },
+  {
+    key: "deleteGovernorates",
+    label: "حذف المحافظات",
+    description: "حذف المحافظة غير المرتبطة بطلبات، أو إيقاف المرتبط منها.",
+    group: "الكتالوج",
+    scope: "المحافظات والتوصيل",
+  },
+  {
+    key: "manageGovernorates",
+    label: "إدارة المحافظات والتوصيل (وصول كامل)",
+    description: "الوصول الكامل: عرض وإضافة وتعديل وإخفاء وحذف المحافظات.",
+    group: "الكتالوج",
+    scope: "المحافظات والتوصيل",
   },
 
   // ---------- المستخدمون ----------
   {
     key: "viewUsers",
     label: "عرض المستخدمين",
-    description: "الاطلاع على حسابات العملاء والتجار والمندوبين.",
+    description: "الاطلاع على حسابات العملاء والتجار والمساعدين.",
     group: "المستخدمون",
     scope: "إدارة المستخدمين",
   },
@@ -122,7 +150,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   {
     key: "createUsers",
     label: "إنشاء الحسابات",
-    description: "إنشاء حسابات للعملاء والتجار والمندوبين ومندوبي التوصيل.",
+    description: "إنشاء حسابات للعملاء والتجار والمساعدين والكباتن.",
     group: "المستخدمون",
     scope: "إدارة المستخدمين",
   },
@@ -199,7 +227,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   {
     key: "manageStaff",
     label: "إدارة الموظفين والصلاحيات",
-    description: "منح الصلاحيات وسحبها من الموظفين والمندوبين.",
+    description: "منح الصلاحيات وسحبها من الموظفين والمساعدين.",
     group: "النظام",
     scope: "الصلاحيات والأدوار",
     sensitive: true,

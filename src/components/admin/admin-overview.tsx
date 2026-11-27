@@ -9,7 +9,6 @@ import {
   Package,
   ShoppingBag,
   ShieldCheck,
-  Tags,
   Users,
 } from "lucide-react";
 import { AdminKpiCard } from "./admin-kpi-card";
@@ -141,9 +140,9 @@ export function AdminOverview({
         ),
         hint: `${new Intl.NumberFormat("ar-YE").format(
           stats?.users.customers ?? 0,
-        )} عميلة · ${new Intl.NumberFormat("ar-YE").format(
+        )} عميل · ${new Intl.NumberFormat("ar-YE").format(
           stats?.users.agents ?? 0,
-        )} مندوبة`,
+        )} مساعد`,
         icon: Users,
         tone: "emerald" as const,
         growth: null,
@@ -217,8 +216,7 @@ export function AdminOverview({
             {[
               { id: "users", label: "إدارة المستخدمين", icon: Users },
               { id: "orders", label: "إدارة الطلبات", icon: ClipboardList },
-              { id: "products", label: "إدارة المنتجات", icon: Package },
-              { id: "categories", label: "إدارة التصنيفات", icon: Tags },
+              { id: "catalog", label: "إدارة الكتالوج", icon: Package },
             ].map((action) => (
               <button
                 key={action.id}

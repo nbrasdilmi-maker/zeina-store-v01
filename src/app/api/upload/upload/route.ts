@@ -17,29 +17,23 @@ const ALLOWED_IMAGE_TYPES = [
   "image/jpeg",
   "image/png",
   "image/webp",
-  "image/gif",
-  "image/avif",
 ];
 
 const ALLOWED_VIDEO_TYPES = [
   "video/mp4",
   "video/webm",
-  "video/quicktime",
 ];
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8MB
-const MAX_VIDEO_BYTES = 60 * 1024 * 1024; // 60MB
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50MB
 
 // SEC-GUIDE 3: فحص magic bytes — file.type من العميل قابل للتزوير.
 const EXT_BY_MIME: Record<string, string[]> = {
   "image/jpeg": ["jpg", "jpeg"],
   "image/png": ["png"],
   "image/webp": ["webp"],
-  "image/gif": ["gif"],
-  "image/avif": ["avif"],
   "video/mp4": ["mp4", "m4v"],
   "video/webm": ["webm"],
-  "video/quicktime": ["mov"],
 };
 
 function magicMatches(mime: string, b: Buffer): boolean {
@@ -48,11 +42,8 @@ function magicMatches(mime: string, b: Buffer): boolean {
     case "image/jpeg": return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
     case "image/png": return b[0] === 0x89 && ascii(1, 4) === "PNG";
     case "image/webp": return ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP";
-    case "image/gif": return ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a";
-    case "image/avif": return ascii(4, 8) === "ftyp" && ["avif", "avis"].includes(ascii(8, 12));
     case "video/mp4": return ascii(4, 8) === "ftyp" && ascii(8, 12) !== "qt  ";
     case "video/webm": return b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3;
-    case "video/quicktime": return ascii(4, 8) === "ftyp" && ascii(8, 12) === "qt  ";
     default: return false;
   }
 }
@@ -116,6 +107,8 @@ export async function POST(request: NextRequest) {
     const requestedFolder = safeSegment(
       (formData.get("folderPath") as string | null) || "/products/general",
     );
+    const productId = (formData.get("productId") as string | null) || undefined;
+    const categoryId = (formData.get("categoryId") as string | null) || undefined;
     // العميل: يُقصر المجلد على إثباتات الدفع فقط
     const folderPath = isCustomer
       ? `/Payment_Proofs/User_${user.id}`
@@ -132,7 +125,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "نوع الملف غير مدعوم. المسموح: صور (JPG/PNG/WEBP/GIF/AVIF) أو فيديو (MP4/WEBM/MOV)",
+            "نوع الملف غير مدعوم. المسموح: صور (JPG/PNG/WEBP) أو فيديو (MP4/WEBM)",
         },
         { status: 400 },
       );
@@ -155,7 +148,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error: `حجم الملف كبير جداً (الحد الأقصى ${
-            isImage ? "8" : "60"
+            isImage ? "5" : "50"
           } ميجابايت)`,
         },
         { status: 400 },
@@ -194,6 +187,8 @@ export async function POST(request: NextRequest) {
         kind: isImage ? "IMAGE" : "VIDEO",
         folder: relativeDir,
         uploadedById: user.id,
+        productId: isCustomer ? undefined : productId,
+        categoryId: isCustomer ? undefined : categoryId,
       });
       assetId = asset?.id ?? null;
     } catch (error) {

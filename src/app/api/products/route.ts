@@ -19,6 +19,7 @@ const productSchema = z
     images: z.union([z.string(), z.array(z.string())]).optional(),
     stock: z.coerce.number().int().nonnegative().optional(),
     categoryId: z.string().nullable().optional(),
+    brandId: z.string().nullable().optional(),
     // الملكية لا تُؤخذ من الجسم؛ agentId مقبول فقط ضمن قواعد SEC-005 أدناه.
     agentId: z.string().optional(),
     merchantId: z.string().optional(),
@@ -49,6 +50,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const categoryId = searchParams.get("categoryId");
+    const brandParam = searchParams.get("brandId") || searchParams.get("brand");
     const agentId = searchParams.get("agentId");
     const isFeatured = searchParams.get("isFeatured");
     const all = searchParams.get("all");
@@ -84,20 +86,40 @@ export async function GET(request: NextRequest) {
     // Unauthenticated/regular visitors only see the base catalog.
 
     if (categoryId) {
-      // Accept either a category id or slug, and include subcategory products
-      // when a parent category is selected.
+      // Accept either a category id or slug, and include every descendant
+      // category at any depth when a parent category is selected.
       const category = await db.category.findFirst({
         where: { OR: [{ id: categoryId }, { slug: categoryId }] },
-        include: { children: { select: { id: true } } },
+        select: { id: true },
       });
 
       if (category) {
-        where.categoryId = {
-          in: [category.id, ...category.children.map((child) => child.id)],
-        };
+        const allCategories = await db.category.findMany({
+          select: { id: true, parentId: true },
+        });
+        const ids = new Set<string>([category.id]);
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const item of allCategories) {
+            if (item.parentId && ids.has(item.parentId) && !ids.has(item.id)) {
+              ids.add(item.id);
+              grew = true;
+            }
+          }
+        }
+        where.categoryId = { in: [...ids] };
       } else {
         where.categoryId = categoryId;
       }
+    }
+
+    if (brandParam) {
+      const brand = await db.brand.findFirst({
+        where: { OR: [{ id: brandParam }, { slug: brandParam }] },
+        select: { id: true },
+      });
+      where.brandId = brand?.id ?? "__none__";
     }
 
     if (agentId) where.agentId = agentId;
@@ -111,6 +133,26 @@ export async function GET(request: NextRequest) {
         { description: { contains: search, mode: "insensitive" } },
         { descriptionAr: { contains: search, mode: "insensitive" } },
         { sku: { contains: search, mode: "insensitive" } },
+        {
+          brand: {
+            is: {
+              OR: [
+                { name: { contains: search, mode: "insensitive" } },
+                { nameAr: { contains: search, mode: "insensitive" } },
+              ],
+            },
+          },
+        },
+        {
+          category: {
+            is: {
+              OR: [
+                { name: { contains: search, mode: "insensitive" } },
+                { nameAr: { contains: search, mode: "insensitive" } },
+              ],
+            },
+          },
+        },
       ];
     }
 
@@ -134,6 +176,7 @@ export async function GET(request: NextRequest) {
       where,
       include: {
         category: true,
+        brand: true,
         agent: {
           select: {
             id: true,
@@ -180,12 +223,25 @@ export async function POST(request: NextRequest) {
     }
     if (body.agentId !== undefined && !writer.isAdmin && body.agentId !== writer.userId) {
       return NextResponse.json(
-        { error: "لا يمكن تحديد المندوب من الطلب" },
+        { error: "لا يمكن تحديد المساعد من الطلب" },
         { status: 400 },
       );
     }
 
     const agentId = writer.isAdmin ? body.agentId : writer.userId;
+
+    if (body.brandId) {
+      const brand = await db.brand.findUnique({
+        where: { id: body.brandId },
+        select: { id: true },
+      });
+      if (!brand) {
+        return NextResponse.json(
+          { error: "الماركة المحددة غير موجودة" },
+          { status: 400 },
+        );
+      }
+    }
 
     const product = await db.product.create({
       data: {
@@ -203,6 +259,10 @@ export async function POST(request: NextRequest) {
           body.categoryId === undefined || body.categoryId === ""
             ? null
             : body.categoryId,
+        brandId:
+          body.brandId === undefined || body.brandId === ""
+            ? null
+            : body.brandId,
         merchantId: writer.merchantId,
         agentId,
         isFeatured: body.isFeatured ?? false,

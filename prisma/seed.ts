@@ -1,11 +1,16 @@
 // Seed script to create admin user and sample data
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { auditLegacyPermissionOverlap, seedFunctionalRoles } from "./seed-functional-roles";
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log("🌱 Seeding database for Tarifa Yemen...");
+
+  // الأدوار الوظيفية — قوالب صلاحيات فقط، لا تُنسب لأي مستخدم تلقائياً.
+  await seedFunctionalRoles(prisma);
+  await auditLegacyPermissionOverlap(prisma);
 
   // 1. حساب المدير — SEC-027:
   //    - لا نعيد تعيين كلمة مرور حساب موجود أبداً.

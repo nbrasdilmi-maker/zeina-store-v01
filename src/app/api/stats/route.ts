@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         success: true,
         stats: {
-          users: { total: 0, customers: 0, agents: 0 },
+          users: { total: 0, customers: 0, agents: 0, merchants: 0, captains: 0 },
           products: totalProducts,
           orders: {
             total: totalOrders,
@@ -126,6 +126,8 @@ export async function GET(req: NextRequest) {
       totalUsers,
       totalCustomers,
       totalAgents,
+      totalMerchants,
+      totalCaptains,
       totalProducts,
       totalOrders,
       pendingOrders,
@@ -139,6 +141,8 @@ export async function GET(req: NextRequest) {
       isAdmin ? db.user.count({ where: userFilter }) : Promise.resolve(0),
       isAdmin ? db.user.count({ where: { ...userFilter, role: "CUSTOMER" } }) : Promise.resolve(0),
       isAdmin ? db.user.count({ where: { ...userFilter, role: "AGENT" } }) : Promise.resolve(0),
+      isAdmin ? db.user.count({ where: { ...userFilter, role: "MERCHANT" } }) : Promise.resolve(0),
+      isAdmin ? db.user.count({ where: { ...userFilter, role: "DELIVERY_AGENT" } }) : Promise.resolve(0),
 
       // ب. إحصائيات المنتجات (مع دمج فلتر الصلاحيات)
       db.product.count({ where: { ...productFilter, isActive: true } }),
@@ -187,6 +191,8 @@ export async function GET(req: NextRequest) {
           total: totalUsers,
           customers: totalCustomers,
           agents: totalAgents,
+          merchants: totalMerchants,
+          captains: totalCaptains,
         },
         products: totalProducts,
         orders: {

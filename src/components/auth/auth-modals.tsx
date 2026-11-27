@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { uploadImage } from "@/lib/upload";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
     Dialog,
     DialogContent,
@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { OptimizedImage } from "@/components/ui/optimized-image";
+import { MERCHANT_ROLE_FROZEN } from "@/lib/role-freeze";
 import {
     Mail,
     Lock,
@@ -30,6 +31,8 @@ import {
     Store,
     CreditCard,
     Upload,
+    Eye,
+    EyeOff,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -65,8 +68,88 @@ function checkPasswordStrength(password: string): {
     };
 }
 
+// زر جوجل مشترك بين تبويبي الدخول وإنشاء الحساب — نفس الرابط ونفس الشكل
+function GoogleAuthButton() {
+    return (
+        <Button
+            type="button"
+            variant="outline"
+            className="h-11 w-full border-[var(--gold)]/25 text-sm font-medium transition-[background-color,border-color,box-shadow] hover:border-[var(--gold)]/50 hover:bg-[var(--gold-light)]/10 active:scale-[0.96]"
+            onClick={() => {
+                window.location.href = "/api/auth/google";
+            }}
+        >
+            <svg className="ml-2 h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                    fill="#4285F4"
+                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                />
+                <path
+                    fill="#34A853"
+                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                />
+                <path
+                    fill="#FBBC05"
+                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                />
+                <path
+                    fill="#EA4335"
+                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                />
+            </svg>
+            المتابعة بواسطة Google
+        </Button>
+    );
+}
+
+// فاصل بصري بين الدخول عبر جوجل والدخول بالبريد
+function AuthDivider() {
+    return (
+        <div className="relative my-1">
+            <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-[var(--gold)]/15" />
+            </div>
+            <div className="relative flex justify-center text-xs">
+                <span className="bg-white px-2 text-[var(--muted-foreground)]">أو</span>
+            </div>
+        </div>
+    );
+}
+
+// رسالة خطأ بجانب الحقل بدل الاعتماد على القائمة العامة فقط
+function FieldError({ message }: { message?: string }) {
+    if (!message) return null;
+    return (
+        <p role="alert" className="mt-1 flex items-start gap-1 text-xs text-red-600">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{message}</span>
+        </p>
+    );
+}
+
+// ربط رسائل التحقق الحالية بالحقل المناسب — لا تغيير في دوال التحقق ولا في الإرسال
+const FIELD_ERROR_WORDS: Record<string, string[]> = {
+    name: ["الاسم يجب"],
+    email: ["البريد الإلكتروني"],
+    password: ["كلمة المرور ضعيفة", "8 أحرف"],
+    confirmPassword: ["متطابقة"],
+    phone: ["الهاتف", "الجوال"],
+    address: ["العنوان طويل"],
+    storeName: ["اسم المحل"],
+    storeType: ["نوع المنتجات"],
+    fullName: ["الاسم الكامل مطلوب"],
+    identityCardImage: ["البطاقة الشخصية"],
+    resetEmail: ["البريد الإلكتروني"],
+    newPassword: ["كلمة المرور"],
+};
+
 export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModalsProps) {
+    const prefersReducedMotion = useReducedMotion();
     const [activeTab, setActiveTab] = useState(defaultTab);
+    // حالات واجهة فقط للعرض — لا تؤثر على بيانات الطلب ولا على دوال التحقق
+    const [showPassword, setShowPassword] = useState(false);
+    // حالة واجهة فقط لتقسيم نموذج "حساب جديد" إلى خطوتين — لا تؤثر على بيانات الطلب
+    const [registerStep, setRegisterStep] = useState<1 | 2>(1);
     const [step, setStep] = useState<"form" | "verify">("form");
     const [userId, setUserId] = useState<string>("");
     const [isLoading, setIsLoading] = useState(false);
@@ -76,6 +159,12 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
     // Validation errors state
     const [validationErrors, setValidationErrors] = useState<string[]>([]);
     const [serverError, setServerError] = useState<string>("");
+
+    // استخراج رسالة الحقل من رسائل التحقق الموجودة — عرض فقط
+    const fieldErrorFor = (key: string) =>
+        validationErrors.find((error) =>
+            (FIELD_ERROR_WORDS[key] || []).some((word) => error.includes(word))
+        ) || "";
 
     // Login form state
     const [loginData, setLoginData] = useState({
@@ -121,6 +210,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
     // Clear errors when tab changes
     const handleTabChange = (tab: string) => {
         setActiveTab(tab as "login" | "register");
+        setRegisterStep(1);
         setValidationErrors([]);
         setServerError("");
     };
@@ -152,6 +242,33 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
 
         setValidationErrors(errors);
         return errors.length === 0;
+    };
+
+    // تحقق من حقول الخطوة الأولى فقط قبل الانتقال — التحقق النهائي يبقى كما هو
+    const validateRegisterStepOne = (): boolean => {
+        const errors: string[] = [];
+
+        if (!registerData.name || registerData.name.length < 2) {
+            errors.push("الاسم يجب أن يكون حرفين على الأقل");
+        }
+
+        if (!registerData.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(registerData.email)) {
+            errors.push("البريد الإلكتروني غير صحيح");
+        }
+
+        if (!registerData.phone || registerData.phone.length < 6) {
+            errors.push("رقم الهاتف غير صحيح");
+        }
+
+        setValidationErrors(errors);
+        return errors.length === 0;
+    };
+
+    const goToRegisterStepTwo = () => {
+        setServerError("");
+        if (validateRegisterStepOne()) {
+            setRegisterStep(2);
+        }
     };
 
     // Validate merchant form locally
@@ -572,6 +689,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
     // Reset state on close
     const handleClose = () => {
         setStep("form");
+        setRegisterStep(1);
         setVerificationCode(["", "", "", "", "", ""]);
         setShowForgotPassword(false);
         setResetStep("email");
@@ -618,17 +736,23 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                 {resetStep === "email" && (
                                     <>
                                         <div className="space-y-2">
-                                            <Label>البريد الإلكتروني</Label>
+                                            <Label htmlFor="reset-email">البريد الإلكتروني</Label>
                                             <div className="relative">
-                                                <Mail className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                                <Mail className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                                 <Input
+                                                    id="reset-email"
                                                     type="email"
                                                     placeholder="example@email.com"
+                                                    autoComplete="email"
+                                                    inputMode="email"
+                                                    maxLength={255}
+                                                    aria-invalid={!!fieldErrorFor("resetEmail")}
                                                     value={resetEmail}
                                                     onChange={(e) => setResetEmail(e.target.value)}
-                                                    className="pr-10"
+                                                    className="h-11 pr-10"
                                                 />
                                             </div>
+                                            <FieldError message={fieldErrorFor("resetEmail")} />
                                         </div>
                                         <Button
                                             onClick={handleForgotPassword}
@@ -651,26 +775,44 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                         id={`otp-${index}`}
                                                         type="text"
                                                         inputMode="numeric"
+                                                        autoComplete={index === 0 ? "one-time-code" : "off"}
+                                                        aria-label={`رقم التحقق ${index + 1}`}
+                                                        aria-invalid={!!serverError}
                                                         maxLength={1}
                                                         value={digit}
                                                         onChange={(e) => handleOtpChange(index, e.target.value)}
-                                                        className="w-12 h-12 text-center text-xl font-bold border-[var(--gold)]/30 focus:border-[var(--gold)]"
+                                                        className="h-12 w-12 border-[var(--gold)]/30 text-center text-xl font-bold transition-colors focus:border-[var(--gold)] motion-reduce:transition-none"
                                                     />
                                                 ))}
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label>كلمة المرور الجديدة</Label>
+                                            <Label htmlFor="reset-new-password">كلمة المرور الجديدة</Label>
                                             <div className="relative">
-                                                <Lock className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                                <Lock className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                                 <Input
-                                                    type="password"
+                                                    id="reset-new-password"
+                                                    type={showPassword ? "text" : "password"}
                                                     placeholder="••••••••"
+                                                    autoComplete="new-password"
+                                                    maxLength={128}
+                                                    aria-invalid={!!fieldErrorFor("newPassword")}
                                                     value={newPassword}
                                                     onChange={(e) => setNewPassword(e.target.value)}
-                                                    className="pr-10"
+                                                    className="h-11 pr-10 pl-11"
                                                 />
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                                                    onClick={() => setShowPassword((value) => !value)}
+                                                    className="absolute left-0.5 top-0.5 h-10 w-10 text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] motion-reduce:transition-none"
+                                                >
+                                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                </Button>
                                             </div>
+                                            <FieldError message={fieldErrorFor("newPassword")} />
                                         </div>
                                         <Button
                                             onClick={handleResetPassword}
@@ -748,10 +890,13 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                 id={`otp-${index}`}
                                                 type="text"
                                                 inputMode="numeric"
+                                                autoComplete={index === 0 ? "one-time-code" : "off"}
+                                                aria-label={`رقم التحقق ${index + 1}`}
+                                                aria-invalid={!!serverError}
                                                 maxLength={1}
                                                 value={digit}
                                                 onChange={(e) => handleOtpChange(index, e.target.value)}
-                                                className="w-12 h-12 text-center text-xl font-bold border-[var(--gold)]/30 focus:border-[var(--gold)]"
+                                                className="h-12 w-12 border-[var(--gold)]/30 text-center text-xl font-bold transition-colors focus:border-[var(--gold)] motion-reduce:transition-none"
                                             />
                                         ))}
                                     </div>
@@ -783,10 +928,12 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                             exit={{ opacity: 0, x: -20 }}
                         >
                             <Tabs value={activeTab} onValueChange={handleTabChange}>
-                                <TabsList className="grid w-full grid-cols-3 mb-4">
+                                <TabsList className={`grid w-full mb-4 ${MERCHANT_ROLE_FROZEN ? "grid-cols-2" : "grid-cols-3"}`}>
                                     <TabsTrigger value="login">تسجيل الدخول</TabsTrigger>
                                     <TabsTrigger value="register">حساب جديد</TabsTrigger>
-                                    <TabsTrigger value="merchant">تسجيل تاجر</TabsTrigger>
+                                    {!MERCHANT_ROLE_FROZEN && (
+                                        <TabsTrigger value="merchant">تسجيل تاجر</TabsTrigger>
+                                    )}
                                 </TabsList>
 
                                 {/* Server Error Alert */}
@@ -813,32 +960,56 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
 
                                 {/* Login Tab */}
                                 <TabsContent value="login" className="space-y-4">
+                                    <GoogleAuthButton />
+                                    <AuthDivider />
+
                                     <div className="space-y-2">
-                                        <Label>البريد الإلكتروني</Label>
+                                        <Label htmlFor="login-email">البريد الإلكتروني</Label>
                                         <div className="relative">
-                                            <Mail className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                            <Mail className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                             <Input
+                                                id="login-email"
                                                 type="email"
                                                 placeholder="example@email.com"
+                                                autoComplete="email"
+                                                inputMode="email"
+                                                maxLength={255}
+                                                aria-invalid={!!fieldErrorFor("email")}
                                                 value={loginData.email}
                                                 onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
-                                                className="pr-10"
+                                                className="h-11 pr-10"
                                             />
                                         </div>
+                                        <FieldError message={fieldErrorFor("email")} />
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label>كلمة المرور</Label>
+                                        <Label htmlFor="login-password">كلمة المرور</Label>
                                         <div className="relative">
-                                            <Lock className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                            <Lock className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                             <Input
-                                                type="password"
+                                                id="login-password"
+                                                type={showPassword ? "text" : "password"}
                                                 placeholder="••••••••"
+                                                autoComplete="current-password"
+                                                maxLength={128}
+                                                aria-invalid={!!fieldErrorFor("password")}
                                                 value={loginData.password}
                                                 onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
-                                                className="pr-10"
+                                                className="h-11 pr-10 pl-11"
                                             />
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                                                onClick={() => setShowPassword((value) => !value)}
+                                                className="absolute left-0.5 top-0.5 h-10 w-10 text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] motion-reduce:transition-none"
+                                            >
+                                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                            </Button>
                                         </div>
+                                        <FieldError message={fieldErrorFor("password")} />
                                     </div>
 
                                     <Button
@@ -847,45 +1018,6 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                         className="w-full bg-gradient-to-r from-[var(--gold-light)] to-[var(--gold)] hover:from-[var(--gold)] hover:to-[var(--gold-dark)]"
                                     >
                                         {isLoading ? <Loader2 className="animate-spin h-5 w-5" /> : "تسجيل الدخول"}
-                                    </Button>
-
-                                    {/* Google OAuth Button */}
-                                    <div className="relative my-4">
-                                        <div className="absolute inset-0 flex items-center">
-                                            <span className="w-full border-t" />
-                                        </div>
-                                        <div className="relative flex justify-center text-xs uppercase">
-                                            <span className="bg-white px-2 text-gray-500">أو</span>
-                                        </div>
-                                    </div>
-
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        className="w-full border-gray-300 hover:bg-gray-50"
-                                        onClick={() => {
-                                            window.location.href = "/api/auth/google";
-                                        }}
-                                    >
-                                        <svg className="h-5 w-5 ml-2" viewBox="0 0 24 24">
-                                            <path
-                                                fill="#4285F4"
-                                                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                                            />
-                                            <path
-                                                fill="#34A853"
-                                                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                                            />
-                                            <path
-                                                fill="#FBBC05"
-                                                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                                            />
-                                            <path
-                                                fill="#EA4335"
-                                                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                                            />
-                                        </svg>
-                                        المتابعة بواسطة Google
                                     </Button>
 
                                     <Button
@@ -902,171 +1034,286 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
 
                                 {/* Register Tab */}
                                 <TabsContent value="register" className="space-y-3">
-                                    {/* Info Alert for password requirements */}
-                                    <Alert className="bg-blue-50 border-blue-200">
-                                        <Info className="h-4 w-4 text-blue-600" />
-                                        <AlertDescription className="text-blue-800 text-xs">
-                                            كلمة المرور يجب أن تحتوي على: 8 أحرف، حرف كبير، حرف صغير، ورقم
-                                        </AlertDescription>
-                                    </Alert>
+                                    {/* الدخول عبر جوجل — المعيار المعتاد في أعلى النموذج */}
+                                    <GoogleAuthButton />
+                                    <AuthDivider />
 
-                                    <div className="space-y-2">
-                                        <Label>الاسم الكامل *</Label>
-                                        <div className="relative">
-                                            <User className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
-                                            <Input
-                                                type="text"
-                                                placeholder="الاسم الكامل"
-                                                value={registerData.name}
-                                                onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
-                                                className="pr-10"
-                                            />
-                                        </div>
-                                    </div>
+                                    <AnimatePresence mode="wait" initial={false}>
+                                        {registerStep === 1 ? (
+                                            <motion.div
+                                                key="register-step-1"
+                                                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 20 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
+                                                transition={{ duration: prefersReducedMotion ? 0.15 : 0.25, ease: "easeOut" }}
+                                                className="space-y-3"
+                                            >
+                                                {/* مؤشر التقدّم */}
+                                                <div className="flex items-center gap-2" aria-label="الخطوة 1 من 2">
+                                                    <div className="h-1 flex-1 rounded-full bg-[var(--gold)]" />
+                                                    <div className="h-1 flex-1 rounded-full bg-[var(--muted)]" />
+                                                    <span className="shrink-0 text-xs text-[var(--muted-foreground)]">الخطوة 1 من 2</span>
+                                                </div>
 
-                                    <div className="space-y-2">
-                                        <Label>البريد الإلكتروني *</Label>
-                                        <div className="relative">
-                                            <Mail className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
-                                            <Input
-                                                type="email"
-                                                placeholder="example@email.com"
-                                                value={registerData.email}
-                                                onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
-                                                className="pr-10"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div className="space-y-2">
-                                            <Label>كلمة المرور *</Label>
-                                            <div className="relative">
-                                                <Lock className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
-                                                <Input
-                                                    type="password"
-                                                    placeholder="••••••••"
-                                                    value={registerData.password}
-                                                    onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
-                                                    className="pr-10"
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <Label>تأكيد كلمة المرور *</Label>
-                                            <div className="relative">
-                                                <Lock className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
-                                                <Input
-                                                    type="password"
-                                                    placeholder="••••••••"
-                                                    value={registerData.confirmPassword}
-                                                    onChange={(e) => setRegisterData({ ...registerData, confirmPassword: e.target.value })}
-                                                    className="pr-10"
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Password Strength Indicator */}
-                                    {registerData.password && (
-                                        <div className="p-3 bg-gray-50 rounded-lg">
-                                            <div className="flex gap-1 mb-2">
-                                                {[1, 2, 3, 4, 5].map((level) => (
-                                                    <div
-                                                        key={level}
-                                                        className={`h-1 flex-1 rounded-full ${passwordStrength.score >= level
-                                                            ? passwordStrength.score <= 2
-                                                                ? "bg-red-500"
-                                                                : passwordStrength.score <= 3
-                                                                    ? "bg-yellow-500"
-                                                                    : "bg-green-500"
-                                                            : "bg-gray-200"
-                                                            }`}
-                                                    />
-                                                ))}
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-1 text-xs">
-                                                {passwordStrength.checks.map((check, index) => (
-                                                    <div
-                                                        key={index}
-                                                        className={`flex items-center gap-1 ${check.passed ? "text-green-600" : "text-gray-400"
-                                                            }`}
-                                                    >
-                                                        {check.passed ? (
-                                                            <CheckCircle className="h-3 w-3" />
-                                                        ) : (
-                                                            <XCircle className="h-3 w-3" />
-                                                        )}
-                                                        {check.label}
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="register-name">الاسم الكامل *</Label>
+                                                    <div className="relative">
+                                                        <User className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
+                                                        <Input
+                                                            id="register-name"
+                                                            type="text"
+                                                            placeholder="الاسم الكامل"
+                                                            autoComplete="name"
+                                                            maxLength={100}
+                                                            aria-invalid={!!fieldErrorFor("name")}
+                                                            value={registerData.name}
+                                                            onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
+                                                            className="h-11 pr-10"
+                                                        />
                                                     </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
+                                                    <FieldError message={fieldErrorFor("name")} />
+                                                </div>
 
-                                    <div className="space-y-2">
-                                        <Label>رقم الهاتف *</Label>
-                                        <div className="relative">
-                                            <Phone className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
-                                            <Input
-                                                type="tel"
-                                                placeholder="+967XXXXXXXXX أو 05XXXXXXXX"
-                                                value={registerData.phone}
-                                                onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
-                                                className="pr-10"
-                                            />
-                                        </div>
-                                        <p className="text-xs text-gray-500">
-                                            مثال: +967712345678 (يمني) أو 0512345678 (سعودي)
-                                        </p>
-                                    </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="register-email">البريد الإلكتروني *</Label>
+                                                    <div className="relative">
+                                                        <Mail className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
+                                                        <Input
+                                                            id="register-email"
+                                                            type="email"
+                                                            placeholder="example@email.com"
+                                                            autoComplete="email"
+                                                            inputMode="email"
+                                                            maxLength={255}
+                                                            aria-invalid={!!fieldErrorFor("email")}
+                                                            value={registerData.email}
+                                                            onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
+                                                            className="h-11 pr-10"
+                                                        />
+                                                    </div>
+                                                    <FieldError message={fieldErrorFor("email")} />
+                                                </div>
 
-                                    <div className="space-y-2">
-                                        <Label>العنوان (اختياري)</Label>
-                                        <div className="relative">
-                                            <MapPin className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
-                                            <Input
-                                                type="text"
-                                                placeholder="المدينة، الحي"
-                                                value={registerData.address}
-                                                onChange={(e) => setRegisterData({ ...registerData, address: e.target.value })}
-                                                className="pr-10"
-                                            />
-                                        </div>
-                                    </div>
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="register-phone">رقم الهاتف *</Label>
+                                                    <div className="relative">
+                                                        <Phone className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
+                                                        <Input
+                                                            id="register-phone"
+                                                            type="tel"
+                                                            placeholder="+967XXXXXXXXX أو 05XXXXXXXX"
+                                                            autoComplete="tel"
+                                                            inputMode="tel"
+                                                            maxLength={20}
+                                                            aria-invalid={!!fieldErrorFor("phone")}
+                                                            value={registerData.phone}
+                                                            onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
+                                                            className="h-11 pr-10"
+                                                        />
+                                                    </div>
+                                                    <FieldError message={fieldErrorFor("phone")} />
+                                                    <p className="text-xs text-[var(--muted-foreground)]">
+                                                        مثال: +967712345678 (يمني) أو 0512345678 (سعودي)
+                                                    </p>
+                                                </div>
 
-                                    <Button
-                                        onClick={handleRegister}
-                                        disabled={isLoading}
-                                        className="w-full bg-gradient-to-r from-[var(--gold-light)] to-[var(--gold)] hover:from-[var(--gold)] hover:to-[var(--gold-dark)]"
-                                    >
-                                        {isLoading ? <Loader2 className="animate-spin h-5 w-5" /> : "إنشاء حساب"}
-                                    </Button>
+                                                <Button
+                                                    type="button"
+                                                    onClick={goToRegisterStepTwo}
+                                                    className="h-11 w-full bg-gradient-to-r from-[var(--gold-light)] to-[var(--gold)] transition-transform hover:from-[var(--gold)] hover:to-[var(--gold-dark)] active:scale-[0.96]"
+                                                >
+                                                    التالي
+                                                </Button>
+                                            </motion.div>
+                                        ) : (
+                                            <motion.div
+                                                key="register-step-2"
+                                                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 20 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
+                                                transition={{ duration: prefersReducedMotion ? 0.15 : 0.25, ease: "easeOut" }}
+                                                className="space-y-3"
+                                            >
+                                                <div className="flex items-center gap-2" aria-label="الخطوة 2 من 2">
+                                                    <div className="h-1 flex-1 rounded-full bg-[var(--gold)]" />
+                                                    <div className="h-1 flex-1 rounded-full bg-[var(--gold)]" />
+                                                    <span className="shrink-0 text-xs text-[var(--muted-foreground)]">الخطوة 2 من 2</span>
+                                                </div>
+
+                                                <Alert className="border-[var(--gold)]/20 bg-[var(--gold-light)]/10">
+                                                    <Info className="h-4 w-4 text-[var(--gold-dark)]" />
+                                                    <AlertDescription className="text-xs text-[var(--foreground)]">
+                                                        كلمة المرور يجب أن تحتوي على: 8 أحرف، حرف كبير، حرف صغير، ورقم
+                                                    </AlertDescription>
+                                                </Alert>
+
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="register-password">كلمة المرور *</Label>
+                                                    <div className="relative">
+                                                        <Lock className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
+                                                        <Input
+                                                            id="register-password"
+                                                            type={showPassword ? "text" : "password"}
+                                                            placeholder="••••••••"
+                                                            autoComplete="new-password"
+                                                            maxLength={128}
+                                                            aria-invalid={!!fieldErrorFor("password")}
+                                                            value={registerData.password}
+                                                            onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
+                                                            className="h-11 pr-10 pl-11"
+                                                        />
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                                                            onClick={() => setShowPassword((value) => !value)}
+                                                            className="absolute left-0.5 top-0.5 h-10 w-10 text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] motion-reduce:transition-none"
+                                                        >
+                                                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                        </Button>
+                                                    </div>
+                                                    <FieldError message={fieldErrorFor("password")} />
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="register-confirm">تأكيد كلمة المرور *</Label>
+                                                    <div className="relative">
+                                                        <Lock className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
+                                                        <Input
+                                                            id="register-confirm"
+                                                            type={showPassword ? "text" : "password"}
+                                                            placeholder="••••••••"
+                                                            autoComplete="new-password"
+                                                            maxLength={128}
+                                                            aria-invalid={!!fieldErrorFor("confirmPassword")}
+                                                            value={registerData.confirmPassword}
+                                                            onChange={(e) => setRegisterData({ ...registerData, confirmPassword: e.target.value })}
+                                                            className="h-11 pr-10 pl-11"
+                                                        />
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                                                            onClick={() => setShowPassword((value) => !value)}
+                                                            className="absolute left-0.5 top-0.5 h-10 w-10 text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] motion-reduce:transition-none"
+                                                        >
+                                                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                        </Button>
+                                                    </div>
+                                                    <FieldError message={fieldErrorFor("confirmPassword")} />
+                                                </div>
+
+                                                {/* مؤشر قوة كلمة المرور */}
+                                                {registerData.password && (
+                                                    <div className="rounded-lg border border-[var(--gold)]/15 bg-[var(--muted)]/50 p-3">
+                                                        <div className="mb-2 flex gap-1">
+                                                            {[1, 2, 3, 4, 5].map((level) => (
+                                                                <div
+                                                                    key={level}
+                                                                    className={`h-1 flex-1 rounded-full ${passwordStrength.score >= level
+                                                                        ? passwordStrength.score <= 2
+                                                                            ? "bg-red-500"
+                                                                            : passwordStrength.score <= 3
+                                                                                ? "bg-yellow-500"
+                                                                                : "bg-green-500"
+                                                                        : "bg-[var(--muted)]"
+                                                                        }`}
+                                                                />
+                                                            ))}
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-1 text-xs">
+                                                            {passwordStrength.checks.map((check, index) => (
+                                                                <div
+                                                                    key={index}
+                                                                    className={`flex items-center gap-1 ${check.passed ? "text-green-600" : "text-[var(--muted-foreground)]"
+                                                                        }`}
+                                                                >
+                                                                    {check.passed ? (
+                                                                        <CheckCircle className="h-3 w-3" />
+                                                                    ) : (
+                                                                        <XCircle className="h-3 w-3" />
+                                                                    )}
+                                                                    {check.label}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="register-address">العنوان (اختياري)</Label>
+                                                    <div className="relative">
+                                                        <MapPin className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
+                                                        <Input
+                                                            id="register-address"
+                                                            type="text"
+                                                            placeholder="المدينة، الحي"
+                                                            autoComplete="street-address"
+                                                            maxLength={500}
+                                                            aria-invalid={!!fieldErrorFor("address")}
+                                                            value={registerData.address}
+                                                            onChange={(e) => setRegisterData({ ...registerData, address: e.target.value })}
+                                                            className="h-11 pr-10"
+                                                        />
+                                                    </div>
+                                                    <FieldError message={fieldErrorFor("address")} />
+                                                </div>
+
+                                                <div className="flex gap-2">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        onClick={() => {
+                                                            setValidationErrors([]);
+                                                            setServerError("");
+                                                            setRegisterStep(1);
+                                                        }}
+                                                        className="h-11 flex-1 border-[var(--gold)]/25 transition-transform active:scale-[0.96]"
+                                                    >
+                                                        رجوع
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        onClick={handleRegister}
+                                                        disabled={isLoading}
+                                                        className="h-11 flex-[2] bg-gradient-to-r from-[var(--gold-light)] to-[var(--gold)] transition-transform hover:from-[var(--gold)] hover:to-[var(--gold-dark)] active:scale-[0.96]"
+                                                    >
+                                                        {isLoading ? <Loader2 className="animate-spin h-5 w-5" /> : "إنشاء حساب"}
+                                                    </Button>
+                                                </div>
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
                                 </TabsContent>
 
                                 {/* Merchant Tab */}
                                 <TabsContent value="merchant" className="space-y-3">
-                                    <Alert className="bg-amber-50 border-amber-200">
-                                        <Info className="h-4 w-4 text-amber-600" />
-                                        <AlertDescription className="text-amber-800 text-xs">
+                                    <Alert className="border-[var(--gold)]/20 bg-[var(--gold-light)]/10">
+                                        <Info className="h-4 w-4 text-[var(--gold-dark)]" />
+                                        <AlertDescription className="text-xs text-[var(--foreground)]">
                                             بعد إرسال الطلب، سيتم مراجعته من الإدارة خلال 24-48 ساعة
                                         </AlertDescription>
                                     </Alert>
 
-                                    <div className="grid grid-cols-2 gap-3">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <div className="space-y-2">
-                                            <Label>اسم المحل *</Label>
+                                            <Label htmlFor="merchant-store-name">اسم المحل *</Label>
                                             <div className="relative">
-                                                <Store className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                                <Store className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                                 <Input
+                                                    id="merchant-store-name"
                                                     type="text"
                                                     placeholder="اسم المحل"
+                                                    maxLength={100}
+                                                    aria-invalid={!!fieldErrorFor("storeName")}
                                                     value={merchantData.storeName}
                                                     onChange={(e) => setMerchantData({ ...merchantData, storeName: e.target.value })}
-                                                    className="pr-10"
+                                                    className="h-11 pr-10"
                                                 />
                                             </div>
+                                            <FieldError message={fieldErrorFor("storeName")} />
                                         </div>
 
                                         <div className="space-y-2">
@@ -1080,91 +1327,143 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-3">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <div className="space-y-2">
-                                            <Label>الاسم الكامل *</Label>
+                                            <Label htmlFor="merchant-full-name">الاسم الكامل *</Label>
                                             <div className="relative">
-                                                <User className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                                <User className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                                 <Input
+                                                    id="merchant-full-name"
                                                     type="text"
                                                     placeholder="الاسم الكامل"
+                                                    autoComplete="name"
+                                                    maxLength={100}
+                                                    aria-invalid={!!fieldErrorFor("fullName")}
                                                     value={merchantData.fullName}
                                                     onChange={(e) => setMerchantData({ ...merchantData, fullName: e.target.value })}
-                                                    className="pr-10"
+                                                    className="h-11 pr-10"
                                                 />
                                             </div>
+                                            <FieldError message={fieldErrorFor("fullName")} />
                                         </div>
 
                                         <div className="space-y-2">
-                                            <Label>رقم الهاتف *</Label>
+                                            <Label htmlFor="merchant-phone">رقم الهاتف *</Label>
                                             <div className="relative">
-                                                <Phone className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                                <Phone className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                                 <Input
+                                                    id="merchant-phone"
                                                     type="tel"
                                                     placeholder="+967XXXXXXXXX"
+                                                    autoComplete="tel"
+                                                    inputMode="tel"
+                                                    maxLength={20}
+                                                    aria-invalid={!!fieldErrorFor("phone")}
                                                     value={merchantData.phone}
                                                     onChange={(e) => setMerchantData({ ...merchantData, phone: e.target.value })}
-                                                    className="pr-10"
+                                                    className="h-11 pr-10"
                                                 />
                                             </div>
+                                            <FieldError message={fieldErrorFor("phone")} />
                                         </div>
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label>البريد الإلكتروني *</Label>
+                                        <Label htmlFor="merchant-email">البريد الإلكتروني *</Label>
                                         <div className="relative">
-                                            <Mail className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                            <Mail className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                             <Input
+                                                id="merchant-email"
                                                 type="email"
                                                 placeholder="merchant@email.com"
+                                                autoComplete="email"
+                                                inputMode="email"
+                                                maxLength={255}
+                                                aria-invalid={!!fieldErrorFor("email")}
                                                 value={merchantData.email}
                                                 onChange={(e) => setMerchantData({ ...merchantData, email: e.target.value })}
-                                                className="pr-10"
+                                                className="h-11 pr-10"
                                             />
                                         </div>
+                                        <FieldError message={fieldErrorFor("email")} />
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label>عنوان المحل *</Label>
+                                        <Label htmlFor="merchant-address">عنوان المحل *</Label>
                                         <div className="relative">
-                                            <MapPin className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                            <MapPin className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                             <Input
+                                                id="merchant-address"
                                                 type="text"
                                                 placeholder="المدينة، الحي، اسم الشارع"
+                                                autoComplete="street-address"
+                                                maxLength={500}
+                                                aria-invalid={!!fieldErrorFor("address")}
                                                 value={merchantData.address}
                                                 onChange={(e) => setMerchantData({ ...merchantData, address: e.target.value })}
-                                                className="pr-10"
+                                                className="h-11 pr-10"
                                             />
                                         </div>
+                                        <FieldError message={fieldErrorFor("address")} />
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-3">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <div className="space-y-2">
-                                            <Label>كلمة المرور *</Label>
+                                            <Label htmlFor="merchant-password">كلمة المرور *</Label>
                                             <div className="relative">
-                                                <Lock className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                                <Lock className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                                 <Input
-                                                    type="password"
+                                                    id="merchant-password"
+                                                    type={showPassword ? "text" : "password"}
                                                     placeholder="••••••••"
+                                                    autoComplete="new-password"
+                                                    maxLength={128}
+                                                    aria-invalid={!!fieldErrorFor("password")}
                                                     value={merchantData.password}
                                                     onChange={(e) => setMerchantData({ ...merchantData, password: e.target.value })}
-                                                    className="pr-10"
+                                                    className="h-11 pr-10 pl-11"
                                                 />
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                                                    onClick={() => setShowPassword((value) => !value)}
+                                                    className="absolute left-0.5 top-0.5 h-10 w-10 text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] motion-reduce:transition-none"
+                                                >
+                                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                </Button>
                                             </div>
+                                            <FieldError message={fieldErrorFor("password")} />
                                         </div>
 
                                         <div className="space-y-2">
-                                            <Label>تأكيد كلمة المرور *</Label>
+                                            <Label htmlFor="merchant-confirm">تأكيد كلمة المرور *</Label>
                                             <div className="relative">
-                                                <Lock className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
+                                                <Lock className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
                                                 <Input
-                                                    type="password"
+                                                    id="merchant-confirm"
+                                                    type={showPassword ? "text" : "password"}
                                                     placeholder="••••••••"
+                                                    autoComplete="new-password"
+                                                    maxLength={128}
+                                                    aria-invalid={!!fieldErrorFor("confirmPassword")}
                                                     value={merchantData.confirmPassword}
                                                     onChange={(e) => setMerchantData({ ...merchantData, confirmPassword: e.target.value })}
-                                                    className="pr-10"
+                                                    className="h-11 pr-10 pl-11"
                                                 />
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                                                    onClick={() => setShowPassword((value) => !value)}
+                                                    className="absolute left-0.5 top-0.5 h-10 w-10 text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] motion-reduce:transition-none"
+                                                >
+                                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                </Button>
                                             </div>
+                                            <FieldError message={fieldErrorFor("confirmPassword")} />
                                         </div>
                                     </div>
 
@@ -1294,7 +1593,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                             <CreditCard className="h-4 w-4" />
                                             بيانات الدفع (اختياري)
                                         </p>
-                                        <div className="grid grid-cols-2 gap-3">
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                             <div className="space-y-2">
                                                 <Label>محفظة جيب</Label>
                                                 <Input
@@ -1314,7 +1613,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                 />
                                             </div>
                                         </div>
-                                        <div className="grid grid-cols-2 gap-3 mt-2">
+                                        <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                                             <div className="space-y-2">
                                                 <Label>محفظة جوالي</Label>
                                                 <Input
@@ -1339,7 +1638,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                     <Button
                                         onClick={handleMerchantRegister}
                                         disabled={isLoading}
-                                        className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700"
+                                        className="h-11 w-full bg-gradient-to-r from-[var(--gold-light)] to-[var(--gold)] transition-transform hover:from-[var(--gold)] hover:to-[var(--gold-dark)] active:scale-[0.96]"
                                     >
                                         {isLoading ? <Loader2 className="animate-spin h-5 w-5" /> : "إرسال طلب التسجيل"}
                                     </Button>

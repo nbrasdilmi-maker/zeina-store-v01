@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import { STORE_UPDATED_EVENT } from "@/components/shared/realtime-provider";
 import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import {
   Heart,
   MessageCircle,
@@ -11,7 +12,6 @@ import {
   Sparkles,
   Star,
   Check,
-  ChevronDown,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -72,6 +72,13 @@ interface Product {
     slug: string;
     parentId?: string | null;
   };
+  brandId?: string | null;
+  brand?: {
+    id: string;
+    name: string;
+    nameAr: string;
+    slug: string;
+  } | null;
 }
 
 interface Category {
@@ -84,14 +91,97 @@ interface Category {
   children?: Category[];
 }
 
+function findCategoryBySlug(
+  categories: Category[],
+  slug: string,
+): Category | undefined {
+  for (const category of categories) {
+    if (category.slug === slug) return category;
+    const found = findCategoryBySlug(category.children || [], slug);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function collectCategoryIds(category: Category): string[] {
+  return [
+    category.id,
+    ...(category.children || []).flatMap((child) => collectCategoryIds(child)),
+  ];
+}
+
+function containsSlug(category: Category, slug: string): boolean {
+  return (
+    category.slug === slug ||
+    (category.children || []).some((child) => containsSlug(child, slug))
+  );
+}
+
+function CategoryFilterNode({
+  category,
+  depth,
+  selectedCategory,
+  onSelectCategory,
+  getCategoryCount,
+}: {
+  category: Category;
+  depth: number;
+  selectedCategory: string;
+  onSelectCategory: (slug: string) => void;
+  getCategoryCount: (category: Category) => number;
+}) {
+  const isActive = selectedCategory === category.slug;
+  const hasActiveChild = containsSlug(category, selectedCategory);
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => onSelectCategory(category.slug)}
+        style={{ paddingInlineStart: `${12 + depth * 16}px` }}
+        className={`flex w-full items-center justify-between rounded-lg py-2 pl-3 text-right text-sm transition-colors ${
+          isActive
+            ? "bg-[#C9A962]/15 font-bold text-[#8B7355]"
+            : hasActiveChild
+              ? "text-[#8B7355]"
+              : "text-[#3D3021] hover:bg-[#FAF7F2]"
+        }`}
+      >
+        <span className="flex items-center gap-2">
+          {isActive && <Check className="h-3.5 w-3.5 text-[#C9A962]" />}
+          {category.nameAr}
+        </span>
+        <span className="text-xs text-[#A69B8D]">
+          {getCategoryCount(category)}
+        </span>
+      </button>
+      {(category.children || []).length > 0 && (
+        <div className="border-r-2 border-[#E8E0D8]">
+          {(category.children || []).map((child) => (
+            <CategoryFilterNode
+              key={child.id}
+              category={child}
+              depth={depth + 1}
+              selectedCategory={selectedCategory}
+              onSelectCategory={onSelectCategory}
+              getCategoryCount={getCategoryCount}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface FilterPanelProps {
   searchQuery: string;
   setSearchQuery: (value: string) => void;
   selectedCategory: string;
   onSelectCategory: (slug: string) => void;
   categories: Category[];
-  expandedCategory: string | null;
-  setExpandedCategory: (slug: string | null) => void;
+  brands: Array<{ id: string; nameAr: string; count: number }>;
+  selectedBrand: string;
+  onSelectBrand: (brandId: string) => void;
   minPrice: string;
   setMinPrice: (value: string) => void;
   maxPrice: string;
@@ -112,8 +202,9 @@ function FilterPanel({
   selectedCategory,
   onSelectCategory,
   categories,
-  expandedCategory,
-  setExpandedCategory,
+  brands,
+  selectedBrand,
+  onSelectBrand,
   minPrice,
   setMinPrice,
   maxPrice,
@@ -179,85 +270,55 @@ function FilterPanel({
             </span>
           </button>
 
-          {categories.map((category) => {
-            const isExpanded = expandedCategory === category.slug;
-            const isActive =
-              selectedCategory === category.slug ||
-              category.children?.some(
-                (child) => child.slug === selectedCategory,
-              );
-
-            return (
-              <div key={category.id}>
-                <div
-                  className={`flex items-center rounded-lg transition-colors ${
-                    isActive ? "bg-[#C9A962]/10" : "hover:bg-[#FAF7F2]"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectCategory(category.slug)}
-                    className={`flex flex-1 items-center justify-between py-2 pr-3 text-right text-sm ${
-                      isActive
-                        ? "font-bold text-[#8B7355]"
-                        : "text-[#3D3021]"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      {isActive && (
-                        <Check className="h-3.5 w-3.5 text-[#C9A962]" />
-                      )}
-                      {category.nameAr}
-                    </span>
-                    <span className="text-xs text-[#A69B8D]">
-                      {getCategoryCount(category)}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedCategory(isExpanded ? null : category.slug)
-                    }
-                    className="px-2 py-2 text-[#C9A962]"
-                    aria-label={`إظهار فئات ${category.nameAr}`}
-                  >
-                    <ChevronDown
-                      className={`h-4 w-4 transition-transform ${
-                        isExpanded ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                {isExpanded && (
-                  <div className="mt-1 space-y-0.5 border-r-2 border-[#E8E0D8] pr-3">
-                    {category.children?.map((child) => {
-                      const isChildActive = selectedCategory === child.slug;
-                      return (
-                        <button
-                          key={child.id}
-                          type="button"
-                          onClick={() => onSelectCategory(child.slug)}
-                          className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-right text-sm transition-colors ${
-                            isChildActive
-                              ? "font-bold text-[#C9A962]"
-                              : "text-[#8B7355] hover:bg-[#FAF7F2] hover:text-[#3D3021]"
-                          }`}
-                        >
-                          <span>{child.nameAr}</span>
-                          <span className="text-xs text-[#A69B8D]">
-                            {getCategoryCount(child)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {categories.map((category) => (
+            <CategoryFilterNode
+              key={category.id}
+              category={category}
+              depth={0}
+              selectedCategory={selectedCategory}
+              onSelectCategory={onSelectCategory}
+              getCategoryCount={getCategoryCount}
+            />
+          ))}
         </div>
       </div>
+
+      {/* Brands — only brands present in the selected category */}
+      {brands.length > 0 && (
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-[#3D3021]">
+            الماركات
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onSelectBrand("all")}
+              className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
+                selectedBrand === "all"
+                  ? "border-[#C9A962] bg-[#C9A962]/15 font-bold text-[#8B7355]"
+                  : "border-[#E8E0D8] text-[#8B7355] hover:border-[#C9A962]"
+              }`}
+            >
+              كل الماركات
+            </button>
+            {brands.map((brand) => (
+              <button
+                key={brand.id}
+                type="button"
+                onClick={() => onSelectBrand(brand.id)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
+                  selectedBrand === brand.id
+                    ? "border-[#C9A962] bg-[#C9A962]/15 font-bold text-[#8B7355]"
+                    : "border-[#E8E0D8] text-[#8B7355] hover:border-[#C9A962]"
+                }`}
+              >
+                {brand.nameAr}
+                <span className="text-[10px] text-[#A69B8D]">{brand.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Price */}
       <div>
@@ -355,18 +416,19 @@ function FilterPanel({
   );
 }
 
-export default function ProductsPage() {
+function ProductsPageContent() {
   const [user, setUser] = useState<UserData | null>(null);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedBrand, setSelectedBrand] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("newest");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -421,16 +483,17 @@ export default function ProductsPage() {
     if (savedUser) {
       setUser(JSON.parse(savedUser));
     }
-    const params = new URLSearchParams(window.location.search);
-    const categoryParam = params.get("category");
-    if (categoryParam) {
-      setSelectedCategory(categoryParam);
-    }
-    const queryParam = params.get("q");
-    if (queryParam) {
-      setSearchQuery(queryParam);
-    }
   }, []);
+
+  // مزامنة الفلاتر مع الرابط عند التنقّل من جهة العميل (Link) لا عند التحميل فقط.
+  useEffect(() => {
+    const categoryParam = searchParams.get("category");
+    const queryParam = searchParams.get("q");
+    void Promise.resolve().then(() => {
+      setSelectedCategory(categoryParam || "all");
+      setSearchQuery(queryParam || "");
+    });
+  }, [searchParams]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -492,17 +555,6 @@ export default function ProductsPage() {
     }
   }, [categories, selectedCategory]);
 
-  // Keep the active section expanded in the filter sidebar.
-  useEffect(() => {
-    if (selectedCategory === "all") return;
-    const parent = categories.find(
-      (category) =>
-        category.slug === selectedCategory ||
-        category.children?.some((child) => child.slug === selectedCategory),
-    );
-    if (parent) setExpandedCategory(parent.slug);
-  }, [categories, selectedCategory]);
-
   const handleLogout = () => {
     localStorage.removeItem("user");
     setUser(null);
@@ -518,31 +570,51 @@ export default function ProductsPage() {
   };
 
   const getCategoryCount = (category: Category) => {
-    const ids = [
-      category.id,
-      ...(category.children || []).map((child) => child.id),
-    ];
+    const ids = collectCategoryIds(category);
     return products.filter(
       (product) => product.categoryId && ids.includes(product.categoryId),
     ).length;
   };
 
-  const activeParent = categories.find(
-    (category) =>
-      category.slug === selectedCategory ||
-      category.children?.some((child) => child.slug === selectedCategory),
+  const selectedNode =
+    selectedCategory === "all"
+      ? undefined
+      : findCategoryBySlug(categories, selectedCategory);
+  const selectedIds = selectedNode ? collectCategoryIds(selectedNode) : [];
+
+  // Brands are contextual: only brands that actually have products inside the
+  // currently selected category (and its subcategories) are offered.
+  const brandCounts = new Map<
+    string,
+    { id: string; nameAr: string; count: number }
+  >();
+  for (const product of products) {
+    if (!product.brand?.id) continue;
+    if (
+      selectedIds.length > 0 &&
+      (!product.categoryId || !selectedIds.includes(product.categoryId))
+    ) {
+      continue;
+    }
+    const current = brandCounts.get(product.brand.id);
+    if (current) current.count += 1;
+    else
+      brandCounts.set(product.brand.id, {
+        id: product.brand.id,
+        nameAr: product.brand.nameAr,
+        count: 1,
+      });
+  }
+  const availableBrands = [...brandCounts.values()].sort((a, b) =>
+    a.nameAr.localeCompare(b.nameAr, "ar"),
   );
-  const activeChild = activeParent?.children?.find(
-    (child) => child.slug === selectedCategory,
-  );
-  const selectedIds = activeParent
-    ? activeChild
-      ? [activeChild.id]
-      : [
-          activeParent.id,
-          ...(activeParent.children || []).map((child) => child.id),
-        ]
-    : [];
+  // If the selected brand no longer exists in the current category scope,
+  // fall back to "all" without an extra render cycle.
+  const activeBrand =
+    selectedBrand === "all" ||
+    availableBrands.some((brand) => brand.id === selectedBrand)
+      ? selectedBrand
+      : "all";
 
   const min = Number(minPrice);
   const max = Number(maxPrice);
@@ -559,7 +631,12 @@ export default function ProductsPage() {
       product.nameAr.toLowerCase().includes(normalizedSearch) ||
       product.name.toLowerCase().includes(normalizedSearch) ||
       (product.sku || "").toLowerCase().includes(normalizedSearch) ||
-      (product.descriptionAr || "").toLowerCase().includes(normalizedSearch);
+      (product.descriptionAr || "").toLowerCase().includes(normalizedSearch) ||
+      (product.brand?.nameAr || "").toLowerCase().includes(normalizedSearch) ||
+      (product.brand?.name || "").toLowerCase().includes(normalizedSearch) ||
+      (product.category?.nameAr || "").toLowerCase().includes(normalizedSearch);
+    const matchesBrand =
+      activeBrand === "all" || product.brandId === activeBrand;
     const matchesMin = !hasMin || product.price >= min;
     const matchesMax = !hasMax || product.price <= max;
     const matchesStock =
@@ -567,6 +644,7 @@ export default function ProductsPage() {
       (product.inStock !== false && product.stock > 0);
     return (
       matchesCategory &&
+      matchesBrand &&
       matchesSearch &&
       matchesMin &&
       matchesMax &&
@@ -586,12 +664,14 @@ export default function ProductsPage() {
 
   const activeFilterCount =
     (selectedCategory !== "all" ? 1 : 0) +
+    (activeBrand !== "all" ? 1 : 0) +
     (searchQuery.trim() !== "" ? 1 : 0) +
     (hasMin || hasMax ? 1 : 0) +
     (inStockOnly ? 1 : 0);
 
   const clearFilters = () => {
     setSelectedCategory("all");
+    setSelectedBrand("all");
     setSearchQuery("");
     setMinPrice("");
     setMaxPrice("");
@@ -602,14 +682,6 @@ export default function ProductsPage() {
 
   const selectCategory = (slug: string) => {
     setSelectedCategory(slug);
-    if (slug !== "all") {
-      const parent = categories.find(
-        (category) =>
-          category.slug === slug ||
-          category.children?.some((child) => child.slug === slug),
-      );
-      if (parent) setExpandedCategory(parent.slug);
-    }
     window.history.replaceState(
       null,
       "",
@@ -625,8 +697,9 @@ export default function ProductsPage() {
     selectedCategory,
     onSelectCategory: selectCategory,
     categories,
-    expandedCategory,
-    setExpandedCategory,
+    brands: availableBrands,
+    selectedBrand: activeBrand,
+    onSelectBrand: setSelectedBrand,
     minPrice,
     setMinPrice,
     maxPrice,
@@ -741,7 +814,7 @@ export default function ProductsPage() {
                   onClick={() => selectCategory("all")}
                   className="flex items-center gap-1 rounded-full bg-[#C9A962]/15 px-3 py-1 text-xs font-semibold text-[#8B7355]"
                 >
-                  {activeChild?.nameAr || activeParent?.nameAr || "قسم"}
+                  {selectedNode?.nameAr || "قسم"}
                   <X className="h-3 w-3" />
                 </button>
               )}
@@ -986,5 +1059,13 @@ export default function ProductsPage() {
       {/* Footer */}
       <MeadowFooter />
     </div>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ProductsPageContent />
+    </Suspense>
   );
 }

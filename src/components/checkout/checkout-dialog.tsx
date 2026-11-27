@@ -273,6 +273,8 @@ export function CheckoutDialog({
                     address,
                     phone,
                     governorate,
+                    governorateId: shippingMethod === "auto" ? selectedGovData?.id : undefined,
+                    deliveryFee: shippingFee,
                     notes: notes || undefined,
                     paymentMethod,
                     paymentDetails: paymentMethod === "transfer"
@@ -503,11 +505,11 @@ export function CheckoutDialog({
                                                 >آلي (من القائمة)</Button>
                                                 <Button
                                                     type="button" variant={shippingMethod === "manual" ? "default" : "outline"} size="sm"
-                                                    onClick={() => setShippingMethod("manual")} className="rounded-full"
+                                                    onClick={() => { setShippingMethod("manual"); setSelectedGovData(null); }} className="rounded-full"
                                                 >يدوي (أنا أعرف السعر)</Button>
                                                 <Button
                                                     type="button" variant={shippingMethod === "negotiate" ? "default" : "outline"} size="sm"
-                                                    onClick={() => setShippingMethod("negotiate")} className="rounded-full"
+                                                    onClick={() => { setShippingMethod("negotiate"); setSelectedGovData(null); }} className="rounded-full"
                                                 >اتفاق عبر الواتساب</Button>
                                             </div>
 
@@ -593,7 +595,7 @@ export function CheckoutDialog({
 
                                                 {locationLink && (
                                                     <p className="text-[10px] text-green-600 mt-2 text-center font-bold animate-pulse">
-                                                        تم ربط الإحداثيات بنجاح وسوف تظهر للمندوب في الواتساب
+                                                        تم ربط الإحداثيات بنجاح وسوف تظهر للمساعد في الواتساب
                                                     </p>
                                                 )}
                                             </div>

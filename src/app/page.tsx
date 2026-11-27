@@ -37,7 +37,9 @@ import { AuthModals } from "@/components/auth/auth-modals";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { AgentDashboard } from "@/components/agent/agent-dashboard";
 import { MerchantDashboard } from "@/components/merchant/merchant-dashboard";
+import { MERCHANT_ROLE_FROZEN } from "@/lib/role-freeze";
 import { CustomerDashboard } from "@/components/customer/customer-dashboard";
+import { CaptainDashboard } from "@/components/captain/captain-dashboard";
 import { CartPanel } from "@/components/cart/cart-panel";
 import { CheckoutDialog } from "@/components/checkout/checkout-dialog";
 import { IslandNavbar } from "@/components/layout/island-navbar";
@@ -71,6 +73,9 @@ import {
   isGuestCheckoutEnabled,
   readAnyUser,
 } from "@/lib/client-session";
+import { loadMyPermissions } from "@/lib/api-client";
+import { getGovernorateCapabilities } from "@/lib/governorate-access";
+import { toPromoAds } from "@/lib/storefront-banners";
 
 // Types
 interface UserData {
@@ -142,6 +147,10 @@ function HomeContent() {
   const [user, setUser] = useState<UserData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"dashboard" | "store">("dashboard");
+  // مندوب مخول له بالوصول للمحافظات يدخل لوحة إدارة مقيّدة بهذا القسم فقط.
+  const [agentGovAccess, setAgentGovAccess] = useState<boolean | null>(null);
+  const agentGovernorateAccess =
+    user?.role === "AGENT" ? agentGovAccess : null;
 
   // Products and categories state
   const [products, setProducts] = useState<Product[]>([]);
@@ -156,18 +165,20 @@ function HomeContent() {
   // تجميع المنتجات حسب القسم الرئيسي
   const groupedProducts = useMemo(() => {
     const parentById = new Map<string, Category>();
-    const parentByChildId = new Map<string, Category>();
     for (const parent of categories) {
       parentById.set(parent.id, parent);
-      parent.children?.forEach((child) => parentByChildId.set(child.id, parent));
+      const visit = (children: Category[]) => {
+        for (const child of children) {
+          parentById.set(child.id, parent);
+          visit(child.children || []);
+        }
+      };
+      visit(parent.children || []);
     }
     const groups = new Map<string, { category: Category | null; items: Product[] }>();
     for (const product of products) {
       const categoryId = product.category?.id || product.categoryId;
-      const parent =
-        (categoryId ? parentByChildId.get(categoryId) : undefined) ||
-        (categoryId ? parentById.get(categoryId) : undefined) ||
-        null;
+      const parent = categoryId ? parentById.get(categoryId) || null : null;
       const key = parent?.id || "__other__";
       const entry = groups.get(key) || { category: parent, items: [] };
       entry.items.push(product);
@@ -199,6 +210,9 @@ function HomeContent() {
         ctaAr: ad.ctaAr || "اكتشف العرض",
       }));
   }, [promoAds]);
+
+  // بنرات الواجهة المرفوعة من الإدارة — تُعرض كما هي عبر شريط الإعلانات الحالي.
+  const bannerAds = useMemo(() => toPromoAds(heroBanners), [heroBanners]);
 
   // توزيع الإعلانات بين الشريط العلوي والبنرات بين مجموعات المنتجات
   // دون تكرار الإعلان نفسه في أكثر من موضع.
@@ -276,15 +290,11 @@ function HomeContent() {
   const {
     state: cartState,
     addItem: addToCart,
-    isInCart,
-    getItemQuantity,
-    updateQuantity,
     clearCart,
   } = useCart();
   const { isInWishlist, toggleItem: toggleWishlist } = useWishlist();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [lastOrderId, setLastOrderId] = useState<string | null>(null);
 
   // Search params and router for OAuth callback
   const searchParams = useSearchParams();
@@ -373,6 +383,26 @@ function HomeContent() {
 
     return () => clearTimeout(timeout);
   }, []);
+
+  // يقرر ما إذا كان المندوب سيرى لوحة المندوبين أم لوحة مقيّدة بالمحافظات.
+  useEffect(() => {
+    if (user?.role !== "AGENT") return;
+    let active = true;
+    void loadMyPermissions(true)
+      .then((list) => {
+        if (active) {
+          setAgentGovAccess(getGovernorateCapabilities(list).canView);
+        }
+      })
+      .catch(() => {
+        // فشل جلب الصلاحيات لا يجب أن يعلق المندوب عند شاشة التحميل.
+        if (active) setAgentGovAccess(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.role]);
+
   // ✅ رادار التقاط أمر فتح لوحة التحكم من شريط الجوال السفلي (محدث وذكي)
   useEffect(() => {
     if (searchParams.get("view") === "dashboard") {
@@ -514,11 +544,6 @@ function HomeContent() {
     setIsAuthOpen(true);
   };
 
-  const openAuth = (tab: "login" | "register") => {
-    setAuthTab(tab);
-    setIsAuthOpen(true);
-  };
-
   const openWhatsApp = (message?: string) => {
     const url = message
       ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
@@ -543,6 +568,16 @@ function HomeContent() {
       );
     }
     if (user.role === "AGENT") {
+      if (agentGovernorateAccess === null) return <ElegantLoading />;
+      if (agentGovernorateAccess) {
+        return (
+          <AdminDashboard
+            user={user}
+            onLogout={handleLogout}
+            onViewStore={() => setViewMode("store")}
+          />
+        );
+      }
       return (
         <AgentDashboard
           user={user}
@@ -551,9 +586,18 @@ function HomeContent() {
         />
       );
     }
-    if (user.role === "MERCHANT") {
+    if (user.role === "MERCHANT" && !MERCHANT_ROLE_FROZEN) {
       return (
         <MerchantDashboard
+          user={user}
+          onLogout={handleLogout}
+          onViewStore={() => setViewMode("store")}
+        />
+      );
+    }
+    if (user.role === "DELIVERY_AGENT") {
+      return (
+        <CaptainDashboard
           user={user}
           onLogout={handleLogout}
           onViewStore={() => setViewMode("store")}
@@ -611,8 +655,7 @@ function HomeContent() {
           setUser(guestUser);
           setViewMode("store");
         }}
-        onSuccess={(orderId) => {
-          setLastOrderId(orderId);
+        onSuccess={() => {
           clearCart();
         }}
       />
@@ -635,6 +678,13 @@ function HomeContent() {
                     </motion.div>
                   </AnimatePresence>  
                 </div>
+
+                {bannerAds.length > 0 && (
+                  <PromoAdsStrip
+                    ads={bannerAds}
+                    onOpenLink={(link) => router.push(link)}
+                  />
+                )}
 
                 <PromoAdsStrip ads={heroAds} onOpenLink={(link) => router.push(link)} />
         {/* Categories Section */}

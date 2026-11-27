@@ -12,8 +12,8 @@
  */
 import { NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { hasPermission, parsePermissions } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
+import { getUserEffectivePermissions } from "@/lib/effective-permissions";
 
 export interface GuardedUser {
   id: string;
@@ -56,15 +56,7 @@ export async function requireAdmin(req: Request): Promise<GuardResult> {
 
 /** يجلب صلاحيات المستخدم المخزَّنة (للأدمن: كل الصلاحيات) */
 export async function getUserPermissions(userId: string, role: string): Promise<string[]> {
-  if (role === "ADMIN") {
-    const { PERMISSION_KEYS } = await import("@/lib/permissions");
-    return [...PERMISSION_KEYS];
-  }
-  const row = await db.user.findUnique({
-    where: { id: userId },
-    select: { permissions: true },
-  });
-  return parsePermissions(row?.permissions);
+  return getUserEffectivePermissions(userId, role);
 }
 
 /**

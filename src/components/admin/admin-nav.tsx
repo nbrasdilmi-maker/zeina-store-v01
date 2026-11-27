@@ -4,13 +4,12 @@ import Link from "next/link";
 import {
   Boxes,
   ClipboardList,
+  FileClock,
   HardDrive,
   LayoutDashboard,
-  LogOut,
   Megaphone,
-  Package,
+  ShieldCheck,
   Store,
-  Tags,
   Truck,
   Users,
   type LucideIcon,
@@ -45,14 +44,15 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     title: "الكتالوج",
     items: [
-      { id: "products", label: "المنتجات", icon: Package },
-      { id: "categories", label: "التصنيفات", icon: Tags },
-      { id: "shipping", label: "المحافظات", icon: Truck },
+      { id: "catalog", label: "الكتالوج", icon: Boxes },
+      { id: "shipping", label: "المحافظات والتوصيل", icon: Truck },
     ],
   },
   {
     title: "النظام",
     items: [
+      { id: "staff", label: "الصلاحيات والأدوار", icon: ShieldCheck },
+      { id: "audit", label: "سجل التدقيق", icon: FileClock },
       { id: "ads", label: "الإعلانات", icon: Megaphone },
       { id: "storage", label: "التخزين", icon: HardDrive },
     ],
@@ -66,6 +66,8 @@ export interface AdminNavProps {
   onViewStore?: () => void;
   variant?: "sidebar" | "sheet";
   onNavigate?: () => void;
+  /** عند توفيره، تُعرض العناصر المسموحة فقط (لموظفي المحافظات). */
+  allowedTabs?: string[];
 }
 
 /** قائمة التنقّل بالأيقونات (مشتركة بين سطح المكتب والجوال) */
@@ -75,14 +77,22 @@ export function AdminNav({
   onViewStore,
   variant = "sidebar",
   onNavigate,
+  allowedTabs,
 }: AdminNavProps) {
+  const groups = allowedTabs
+    ? ADMIN_NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => allowedTabs.includes(item.id)),
+      })).filter((group) => group.items.length > 0)
+    : ADMIN_NAV_GROUPS;
+
   return (
     <nav
       className="space-y-1"
       aria-label="أقسام لوحة الإدارة"
       data-variant={variant}
     >
-      {ADMIN_NAV_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.title} className="mb-1">
           <p className={styles["zadmin-nav-group"]}>{group.title}</p>
           {group.items.map((item) => {

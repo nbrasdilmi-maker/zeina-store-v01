@@ -5,7 +5,6 @@ import { Toaster } from "@/components/ui/toaster";
 import { CartProvider } from "@/contexts/cart-context";
 import { WishlistProvider } from "@/contexts/wishlist-context";
 import { RealtimeListener } from "@/components/shared/pusher-listener";
-import { RealtimeProvider } from "@/components/shared/realtime-provider";
 import { LuxuryToasterProvider } from "@/components/shared/luxury-toaster";
 import { ConfirmDialogProvider } from "@/components/shared/confirm-dialog";
 import { SWRegistration } from "@/components/shared/sw-registration";
@@ -13,6 +12,7 @@ import { ThemeProvider } from "next-themes";
 import { PwaInstallPrompt } from "@/components/shared/pwa-install-prompt";
 import { GlobalBottomNav } from "@/components/layout/global-bottom-nav";
 import { SessionRefresher } from "@/components/shared/session-refresher";
+import { PermissionsLoader } from "@/components/shared/permissions-loader";
 import { PushEnableButton } from "@/components/shared/push-enable-button";
 import {
   DEFAULT_OG_IMAGE,
@@ -188,9 +188,10 @@ export default function RootLayout({
                 <ConfirmDialogProvider>
                   <SWRegistration />
                   <SessionRefresher />
+                  <PermissionsLoader />
                   <PushEnableButton />
                   <RealtimeListener />
-                  <RealtimeProvider>{children}</RealtimeProvider>
+                  {children}
                   {/* Keeps page content and the footer above the fixed mobile nav. */}
                   <div
                     aria-hidden

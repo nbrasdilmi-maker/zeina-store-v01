@@ -16,6 +16,8 @@ export interface SaveMediaAssetInput {
   size: number;
   kind: MediaKind;
   folder?: string | null;
+  productId?: string | null;
+  categoryId?: string | null;
   uploadedById?: string | null;
 }
 
@@ -34,6 +36,8 @@ export async function saveMediaAsset(input: SaveMediaAssetInput) {
     size: input.size,
     kind: input.kind,
     folder: input.folder ?? null,
+    productId: input.productId ?? null,
+    categoryId: input.categoryId ?? null,
     uploadedById: input.uploadedById ?? null,
     lastSeenAt: new Date(),
   };

@@ -5,7 +5,7 @@
 #  الخدمات:
 #   db       → PostgreSQL (قاعدة البيانات)
 #   redis    → الكاش + محوّل Socket.io
-#   realtime → خادم اللحظية (Socket.io) — بديل Pusher
+#   realtime → خادم اللحظية (Socket.io) — 
 #   mail     → Postfix (بريد داخلي) — production profile فقط
 #   mailpit  → صندوق بريد للتجربة — development profile
 #   web      → Next.js + PM2 (المتجر)

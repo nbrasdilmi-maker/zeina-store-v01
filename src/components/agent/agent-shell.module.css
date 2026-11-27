@@ -1,0 +1,38 @@
+/* زينة ستور — رأس لوحة المساعد (نفس هوية اللوحات) */
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--z-glass-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--z-border);
+  box-shadow: var(--z-shadow-sm);
+}
+.headerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 4rem;
+}
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.brandImg { width: auto; height: 2.5rem; max-width: 7.5rem; object-fit: contain; }
+.roleBadge {
+  display: inline-flex; align-items: center; min-height: 1.75rem;
+  border-radius: 999px; border: 1px solid var(--z-border-gold);
+  background: var(--z-accent-soft); color: var(--z-gold-ink);
+  padding-inline: 0.625rem; font-size: 0.75rem; white-space: nowrap;
+}
+.actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.iconBtn { min-width: 2.75rem; min-height: 2.75rem; border-radius: 999px; }
+.avatar { border: 1px solid var(--z-border-gold); box-shadow: var(--z-shadow-gold); }
+.hideMobile { display: none; }
+@media (min-width: 640px) { .hideMobile { display: inline-flex; } }
+.outlineBtn { border-color: var(--z-accent); color: var(--z-gold-ink); min-height: 2.75rem; }
+
+.userMeta { display: none; line-height: 1.3; }
+@media (min-width: 768px) { .userMeta { display: block; } }
+.userName { margin: 0; font-size: 0.8125rem; font-weight: 700; color: var(--z-primary); }
+.userRole { margin: 0; font-size: 0.6875rem; color: var(--z-text-muted); }

@@ -15,6 +15,8 @@ export const CHANNELS = {
   PUBLIC: "store:public",
   /** إشعارات مستخدم واحد */
   user: (userId: string) => `user:${userId}`,
+  /** قناة الإدارة — تحديثات المستخدمين/الصلاحيات (للأدمن فقط) */
+  ADMIN: "role:ADMIN",
   /** محادثة بين طرفين */
 } as const;
 

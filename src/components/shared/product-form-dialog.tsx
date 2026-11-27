@@ -1,13 +1,13 @@
 "use client";
 import { getAuthToken } from "@/lib/client-session";
 
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,12 +24,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import {
   Upload,
   X,
   Image as ImageIcon,
@@ -40,17 +34,35 @@ import {
   Palette,
   Package,
   Sparkles,
+  BadgeCheck,
+  Star,
+  Video,
+  FolderTree,
+  CheckCircle2,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { uploadImage } from "@/lib/upload";
+import {
+  toFolderSegment,
+  uploadImage,
+  uploadVideo,
+} from "@/lib/upload";
 
-// (الواجهات كما هي بدون تغيير)
 interface Category {
   id: string;
   name: string;
   nameAr: string;
   slug: string;
-  image?: string;
+  image?: string | null;
+  parentId?: string | null;
+  children?: Category[];
+}
+
+interface Brand {
+  id: string;
+  name: string;
+  nameAr: string;
+  slug: string;
+  logo?: string | null;
 }
 
 interface Product {
@@ -60,14 +72,15 @@ interface Product {
   description?: string;
   descriptionAr?: string;
   price: number;
-  originalPrice?: number;
+  originalPrice?: number | null;
   mainImage: string;
   images?: string;
   stock: number;
   sku?: string;
   isActive: boolean;
   isFeatured: boolean;
-  categoryId?: string;
+  categoryId?: string | null;
+  brandId?: string | null;
   colors?: string;
   sizes?: string;
   videoUrl?: string;
@@ -82,22 +95,87 @@ interface ProductFormDialogProps {
   isOpen: boolean;
   onClose: () => void;
   categories: Category[];
+  brands?: Brand[];
   selectedProduct?: Product | null;
+  defaultCategoryId?: string;
   userId: string;
   isSaving?: boolean;
-  onSave: (data: any) => Promise<void>;
+  onSave: (data: unknown) => Promise<void>;
+}
+
+function parseImages(raw?: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function uniqueImages(images: string[]): string[] {
+  return [...new Set(images.filter(Boolean))];
+}
+
+function categoryOptions(input: Category[]): Array<Category & { depth: number }> {
+  const childrenMap = new Map<string | null, Category[]>();
+  for (const category of input) {
+    const key = category.parentId || null;
+    const list = childrenMap.get(key) || [];
+    list.push(category);
+    childrenMap.set(key, list);
+  }
+
+  const result: Array<Category & { depth: number }> = [];
+  const seen = new Set<string>();
+  const visit = (parentId: string | null, depth: number) => {
+    for (const category of childrenMap.get(parentId) || []) {
+      if (seen.has(category.id)) continue;
+      seen.add(category.id);
+      result.push({ ...category, depth });
+      visit(category.id, depth + 1);
+    }
+  };
+  visit(null, 0);
+  for (const category of input) {
+    if (!seen.has(category.id)) {
+      seen.add(category.id);
+      result.push({ ...category, depth: 0 });
+    }
+  }
+  return result;
+}
+
+function categoryChain(
+  categoryId: string,
+  options: Array<Category & { depth: number }>,
+): Array<Category & { depth: number }> {
+  const chain: Array<Category & { depth: number }> = [];
+  let current = options.find((category) => category.id === categoryId);
+  const guard = new Set<string>();
+  while (current && !guard.has(current.id)) {
+    chain.unshift(current);
+    guard.add(current.id);
+    current = current.parentId
+      ? options.find((category) => category.id === current?.parentId)
+      : undefined;
+  }
+  return chain;
 }
 
 export function ProductFormDialog({
   isOpen,
   onClose,
   categories,
+  brands = [],
   selectedProduct,
+  defaultCategoryId,
   userId,
   isSaving = false,
   onSave,
 }: ProductFormDialogProps) {
-  // (كل الحالات كما هي)
   const [form, setForm] = useState({
     name: "",
     nameAr: "",
@@ -108,6 +186,7 @@ export function ProductFormDialog({
     mainImage: "",
     stock: "",
     categoryId: "",
+    brandId: "",
     isFeatured: false,
     isActive: true,
     colors: "",
@@ -122,253 +201,290 @@ export function ProductFormDialog({
   });
 
   const [isUploadingImages, setIsUploadingImages] = useState(false);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-
-  const [selectedColors, setSelectedColors] = useState<any[]>([]);
-  const [availableColors, setAvailableColors] = useState([
-    { name: "أحمر", hex: "#ef4444" },
-    { name: "أزرق", hex: "#3b82f6" },
-    { name: "أخضر", hex: "#22c55e" },
-    { name: "أسود", hex: "#000000" },
-    { name: "أبيض", hex: "#ffffff" },
-    { name: "ذهبي", hex: "#eab308" },
-    { name: "فضي", hex: "#94a3b8" },
-    { name: "وردي", hex: "#ec4899" },
-    { name: "بنفسجي", hex: "#a855f7" },
-    { name: "بني", hex: "#8B4513" },
-    { name: "رمادي", hex: "#6b7280" },
-    { name: "برتقالي", hex: "#f97316" },
-  ]);
+  const [selectedColors, setSelectedColors] = useState<unknown[]>([]);
+  const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
   const [newColorName, setNewColorName] = useState("");
   const [newColorHex, setNewColorHex] = useState("#000000");
-
-  const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
-  const [availableSizes, setAvailableSizes] = useState([
-    "S",
-    "M",
-    "L",
-    "XL",
-    "XXL",
-    "30ml",
-    "50ml",
-    "100ml",
-  ]);
   const [newSizeInput, setNewSizeInput] = useState("");
 
-  // (useEffect كما هو)
+  const options = useMemo(() => categoryOptions(categories), [categories]);
+  const galleryImages = useMemo(() => parseImages(form.images), [form.images]);
+  const selectedCategory = options.find((category) => category.id === form.categoryId);
+  const selectedBrand = brands.find((brand) => brand.id === form.brandId);
+  const chain = form.categoryId ? categoryChain(form.categoryId, options) : [];
+
+  const folderPath = useMemo(() => {
+    const categorySegments = chain.map((category) =>
+      toFolderSegment(category.slug || category.name, "category"),
+    );
+    const productSegment = toFolderSegment(form.name || "product", "product");
+    return `/products/${[...(categorySegments.length ? categorySegments : ["uncategorized"]), productSegment].join("/")}`;
+  }, [chain, form.name]);
+
   useEffect(() => {
-    if (isOpen) {
-      if (selectedProduct) {
-        setForm({
-          name: selectedProduct.name,
-          nameAr: selectedProduct.nameAr,
-          description: selectedProduct.description || "",
-          descriptionAr: selectedProduct.descriptionAr || "",
-          price: selectedProduct.price.toString(),
-          originalPrice: selectedProduct.originalPrice?.toString() || "",
-          mainImage: selectedProduct.mainImage,
-          stock: selectedProduct.stock.toString(),
-          categoryId: selectedProduct.categoryId || "",
-          isFeatured: selectedProduct.isFeatured,
-          isActive: selectedProduct.isActive,
-          colors: selectedProduct.colors || "",
-          images: selectedProduct.images || "[]",
-          inStock: selectedProduct.inStock ?? true,
-          estimatedDays: selectedProduct.estimatedDays?.toString() || "",
-          sizes: selectedProduct.sizes || "",
-          videoUrl: selectedProduct.videoUrl || "",
-          featuresAr: selectedProduct.featuresAr || "",
-          usageAr: selectedProduct.usageAr || "",
-          ingredientsAr: selectedProduct.ingredientsAr || "",
-        });
+    if (!isOpen) return;
 
-        try {
-          const parsedColors = selectedProduct.colors
-            ? JSON.parse(selectedProduct.colors)
-            : [];
-          setSelectedColors(parsedColors);
-        } catch {}
+    if (selectedProduct) {
+      const images = uniqueImages([
+        selectedProduct.mainImage,
+        ...parseImages(selectedProduct.images),
+      ]);
+      setForm({
+        name: selectedProduct.name,
+        nameAr: selectedProduct.nameAr,
+        description: selectedProduct.description || "",
+        descriptionAr: selectedProduct.descriptionAr || "",
+        price: selectedProduct.price.toString(),
+        originalPrice: selectedProduct.originalPrice?.toString() || "",
+        mainImage: selectedProduct.mainImage,
+        stock: selectedProduct.stock.toString(),
+        categoryId: selectedProduct.categoryId || "",
+        brandId: selectedProduct.brandId || "",
+        isFeatured: selectedProduct.isFeatured,
+        isActive: selectedProduct.isActive,
+        colors: selectedProduct.colors || "",
+        images: JSON.stringify(images),
+        inStock: selectedProduct.inStock ?? true,
+        estimatedDays: selectedProduct.estimatedDays?.toString() || "",
+        sizes: selectedProduct.sizes || "",
+        videoUrl: selectedProduct.videoUrl || "",
+        featuresAr: selectedProduct.featuresAr || "",
+        usageAr: selectedProduct.usageAr || "",
+        ingredientsAr: selectedProduct.ingredientsAr || "",
+      });
 
-        try {
-          const parsedImages = selectedProduct.images
-            ? JSON.parse(selectedProduct.images)
-            : [];
-          if (parsedImages.length > 0) setImagePreview(parsedImages[0]);
-        } catch {}
-
-        try {
-          const parsedSizes = selectedProduct.sizes
-            ? JSON.parse(selectedProduct.sizes)
-            : [];
-          setSelectedSizes(parsedSizes);
-        } catch {
-          setSelectedSizes(
-            selectedProduct.sizes ? [selectedProduct.sizes] : [],
-          );
-        }
-      } else {
-        setForm({
-          name: "",
-          nameAr: "",
-          description: "",
-          descriptionAr: "",
-          price: "",
-          originalPrice: "",
-          mainImage: "",
-          stock: "",
-          categoryId: "",
-          isFeatured: false,
-          isActive: true,
-          colors: "",
-          images: "[]",
-          inStock: true,
-          estimatedDays: "",
-          sizes: "",
-          videoUrl: "",
-          featuresAr: "",
-          usageAr: "",
-          ingredientsAr: "",
-        });
-        setImagePreview(null);
+      try {
+        setSelectedColors(
+          selectedProduct.colors ? JSON.parse(selectedProduct.colors) : [],
+        );
+      } catch {
         setSelectedColors([]);
-        setSelectedSizes([]);
-        setNewColorName("");
-        setNewSizeInput("");
       }
-    }
-  }, [isOpen, selectedProduct]);
 
-  // (الدوال كما هي)
-  const handleAddNewColor = () => {
-    if (newColorName.trim()) {
-      const newColor = { name: newColorName.trim(), hex: newColorHex };
-      setAvailableColors([...availableColors, newColor]);
-      const updatedColors = [...selectedColors, newColor];
-      setSelectedColors(updatedColors);
-      setForm({ ...form, colors: JSON.stringify(updatedColors) });
+      try {
+        const parsedSizes = selectedProduct.sizes
+          ? JSON.parse(selectedProduct.sizes)
+          : [];
+        setSelectedSizes(Array.isArray(parsedSizes) ? parsedSizes : []);
+      } catch {
+        setSelectedSizes(selectedProduct.sizes ? [selectedProduct.sizes] : []);
+      }
+    } else {
+      setForm({
+        name: "",
+        nameAr: "",
+        description: "",
+        descriptionAr: "",
+        price: "",
+        originalPrice: "",
+        mainImage: "",
+        stock: "",
+        categoryId: defaultCategoryId || "",
+        brandId: "",
+        isFeatured: false,
+        isActive: true,
+        colors: "",
+        images: "[]",
+        inStock: true,
+        estimatedDays: "",
+        sizes: "",
+        videoUrl: "",
+        featuresAr: "",
+        usageAr: "",
+        ingredientsAr: "",
+      });
+      setSelectedColors([]);
+      setSelectedSizes([]);
       setNewColorName("");
+      setNewSizeInput("");
     }
+  }, [isOpen, selectedProduct, defaultCategoryId]);
+
+  const updateForm = (patch: Partial<typeof form>) => {
+    setForm((current) => ({ ...current, ...patch }));
+  };
+
+  const handleAddNewColor = () => {
+    if (!newColorName.trim()) return;
+    const color = { name: newColorName.trim(), hex: newColorHex };
+    const updated = [...selectedColors, color];
+    setSelectedColors(updated);
+    updateForm({ colors: JSON.stringify(updated) });
+    setNewColorName("");
+  };
+
+  const toggleColor = (color: { name: string; hex: string }) => {
+    const isSelected = selectedColors.some((item) => {
+      if (typeof item === "string") return item === color.name;
+      return (item as { name?: string }).name === color.name;
+    });
+    const updated = isSelected
+      ? selectedColors.filter((item) =>
+          typeof item === "string"
+            ? item !== color.name
+            : (item as { name?: string }).name !== color.name,
+        )
+      : [...selectedColors, color];
+    setSelectedColors(updated);
+    updateForm({ colors: JSON.stringify(updated) });
   };
 
   const toggleSize = (size: string) => {
-    let updated;
-    if (selectedSizes.includes(size)) {
-      updated = selectedSizes.filter((s) => s !== size);
-    } else {
-      updated = [...selectedSizes, size];
-    }
+    const updated = selectedSizes.includes(size)
+      ? selectedSizes.filter((item) => item !== size)
+      : [...selectedSizes, size];
     setSelectedSizes(updated);
-    setForm({ ...form, sizes: JSON.stringify(updated) });
+    updateForm({ sizes: JSON.stringify(updated) });
   };
 
   const handleAddNewSize = () => {
-    if (newSizeInput.trim() && !availableSizes.includes(newSizeInput.trim())) {
-      const size = newSizeInput.trim();
-      setAvailableSizes([...availableSizes, size]);
-      const updatedSizes = [...selectedSizes, size];
-      setSelectedSizes(updatedSizes);
-      setForm({ ...form, sizes: JSON.stringify(updatedSizes) });
-      setNewSizeInput("");
-    }
+    const size = newSizeInput.trim();
+    if (!size || selectedSizes.includes(size)) return;
+    const updated = [...selectedSizes, size];
+    setSelectedSizes(updated);
+    updateForm({ sizes: JSON.stringify(updated) });
+    setNewSizeInput("");
   };
 
   const handleMultipleImagesUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>,
+    event: React.ChangeEvent<HTMLInputElement>,
   ) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (files.length === 0) return;
+
     if (!form.categoryId) {
       toast({
-        title: "تنبيه",
-        description: "يجب اختيار التصنيف أولاً لضمان تنظيم ملفاتك",
+        title: "اختر القسم أولاً",
+        description: "يُحفظ كل منتج داخل مجلد قسمه وقسمه الفرعي.",
         variant: "destructive",
       });
       return;
     }
 
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    const selectedCategory = categories.find((c) => c.id === form.categoryId);
-    const folderPath = selectedCategory
-      ? `/products/${selectedCategory.slug || selectedCategory.name}`
-      : "/products/general";
-
     setIsUploadingImages(true);
-    let currentImages: string[] = [];
+    const currentImages = uniqueImages([form.mainImage, ...parseImages(form.images)]);
+    const uploaded: string[] = [];
+    let failed = 0;
 
-    try {
-      currentImages = form.images ? JSON.parse(form.images) : [];
-    } catch {}
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+    for (const file of files) {
       if (file.size > 5 * 1024 * 1024) {
+        failed += 1;
         toast({
-          title: "تنبيه",
-          description: `الصورة ${file.name} أكبر من 5 ميجا`,
+          title: "صورة كبيرة",
+          description: `${file.name}: الحد الأقصى 5 ميجابايت`,
           variant: "destructive",
         });
         continue;
       }
-
-      try {
-        const result = await uploadImage(file, folderPath);
-        if (result.success && result.url) {
-          currentImages.push(result.url);
-        } else {
-          toast({
-            title: "خطأ",
-            description: `فشل رفع ${file.name}`,
-            variant: "destructive",
-          });
-        }
-      } catch {
+      const result = await uploadImage(file, folderPath, {
+        ...(selectedProduct ? { productId: selectedProduct.id } : {}),
+        ...(form.categoryId ? { categoryId: form.categoryId } : {}),
+      });
+      if (result.success && result.url) {
+        uploaded.push(result.url);
+      } else {
+        failed += 1;
         toast({
-          title: "خطأ",
-          description: `حدث خطأ أثناء رفع ${file.name}`,
+          title: "تعذّر رفع الصورة",
+          description: `${file.name}: ${result.error || "خطأ غير معروف"}`,
           variant: "destructive",
         });
       }
     }
 
-    setForm({
-      ...form,
-      images: JSON.stringify(currentImages),
-      mainImage: currentImages[0] || form.mainImage,
-    });
-    if (currentImages.length > 0) setImagePreview(currentImages[0]);
+    const nextImages = uniqueImages([...currentImages, ...uploaded]);
+    setForm((current) => ({
+      ...current,
+      images: JSON.stringify(nextImages),
+      mainImage: current.mainImage || uploaded[0] || "",
+    }));
 
     setIsUploadingImages(false);
-    e.target.value = "";
-    toast({
-      title: "تم التحديث",
-      description: `تم تنظيم الصور في مجلد: ${folderPath}`,
+    if (uploaded.length > 0) {
+      toast({
+        title: "تم رفع الصور",
+        description: `أُضيفت ${uploaded.length} صورة إلى ${folderPath}`,
+      });
+    }
+    if (uploaded.length === 0 && failed === 0) {
+      toast({
+        title: "لم يتم اختيار صور",
+        description: "اختر صوراً بصيغة JPG أو PNG أو WebP.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const removeImage = (url: string) => {
+    setForm((current) => {
+      const next = parseImages(current.images).filter((image) => image !== url);
+      const nextMain =
+        current.mainImage === url ? next[0] || "" : current.mainImage;
+      return { ...current, images: JSON.stringify(next), mainImage: nextMain };
     });
   };
 
-  const removeImage = (indexToRemove: number) => {
-    try {
-      let currentImages: string[] = form.images ? JSON.parse(form.images) : [];
-      currentImages = currentImages.filter(
-        (_, index) => index !== indexToRemove,
-      );
-      setForm({ ...form, images: JSON.stringify(currentImages) });
-      setImagePreview(currentImages[0] || null);
-    } catch {}
+  const setAsMainImage = (url: string) => {
+    setForm((current) => {
+      const next = uniqueImages([url, ...parseImages(current.images)]);
+      return { ...current, mainImage: url, images: JSON.stringify(next) };
+    });
   };
+
+  const handleVideoUpload = async (file: File | undefined) => {
+    if (!file) return;
+    if (!form.categoryId) {
+      toast({
+        title: "اختر القسم أولاً",
+        description: "يُحفظ الفيديو داخل مجلد المنتج داخل قسمه.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      toast({
+        title: "فيديو كبير",
+        description: "الحد الأقصى للفيديو 50 ميجابايت.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploadingVideo(true);
+    const result = await uploadVideo(file, folderPath, {
+      ...(selectedProduct ? { productId: selectedProduct.id } : {}),
+      ...(form.categoryId ? { categoryId: form.categoryId } : {}),
+    });
+    setIsUploadingVideo(false);
+
+    if (result.success && result.url) {
+      updateForm({ videoUrl: result.url });
+      toast({ title: "تم رفع الفيديو" });
+    } else {
+      toast({
+        title: "تعذّر رفع الفيديو",
+        description: result.error,
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleAIGenerate = async () => {
     if (!form.mainImage) {
       toast({
-        title: "تنبيه",
-        description: "يرجى رفع صورة رئيسية للمنتج أولاً",
+        title: "صورة رئيسية مطلوبة",
+        description: "ارفع صورة أولاً ثم أعد المحاولة.",
         variant: "destructive",
       });
       return;
     }
     if (!form.categoryId) {
       toast({
-        title: "تنبيه",
-        description: "يرجى اختيار التصنيف أولاً لمساعدة الذكاء الاصطناعي",
+        title: "القسم مطلوب",
+        description: "اختر القسم أولاً لمساعدة الذكاء الاصطناعي.",
         variant: "destructive",
       });
       return;
@@ -376,26 +492,13 @@ export function ProductFormDialog({
 
     setIsGeneratingAI(true);
     try {
-      const selectedCategory = categories.find((c) => c.id === form.categoryId);
-      const token = getAuthToken(); // ✅ جلب التوكن
-
-      let imageBase64 = form.mainImage;
-      if (!imageBase64.startsWith("data:")) {
-        const response = await fetch(imageBase64);
-        const blob = await response.blob();
-        const reader = new FileReader();
-        imageBase64 = await new Promise((resolve) => {
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.readAsDataURL(blob);
-        });
-      }
-
-      const res = await fetch("/api/ai/generate-product-details", {
+      const token = getAuthToken();
+      const response = await fetch("/api/ai/generate-product-details", {
         method: "POST",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(token && { Authorization: `Bearer ${token}` }), // ✅ هيدر التوكن
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           imageUrl: form.mainImage,
@@ -403,78 +506,78 @@ export function ProductFormDialog({
         }),
       });
 
-      const data = await res.json();
-
-      if (!data.success) {
-        throw new Error(data.error || "فشل التوليد");
-      }
-
+      const data = await response.json();
+      if (!data.success) throw new Error(data.error || "فشل التوليد");
       const aiData = data.data;
 
-      setForm((prev) => ({
-        ...prev,
-        nameAr: aiData.nameAr || prev.nameAr,
-        name: aiData.nameEn || prev.name,
-        descriptionAr: aiData.descriptionAr || prev.descriptionAr,
-        description: aiData.descriptionEn || prev.description,
-        featuresAr: aiData.featuresAr || prev.featuresAr,
-        usageAr: aiData.usageAr || prev.usageAr,
+      setForm((current) => ({
+        ...current,
+        nameAr: aiData.nameAr || current.nameAr,
+        name: aiData.nameEn || current.name,
+        descriptionAr: aiData.descriptionAr || current.descriptionAr,
+        description: aiData.descriptionEn || current.description,
+        featuresAr: aiData.featuresAr || current.featuresAr,
+        usageAr: aiData.usageAr || current.usageAr,
         price: aiData.priceEstimate
           ? aiData.priceEstimate.toString()
-          : prev.price,
+          : current.price,
       }));
 
       toast({
-        title: "تم بنجاح",
-        description:
-          "تم ملء الحقول بالبيانات المقترحة. يمكنك التعديل قبل الحفظ.",
+        title: "تم التوليد",
+        description: "راجع البيانات المقترحة وعدّلها قبل الحفظ.",
       });
-    } catch (error: any) {
-      console.error("AI generation error:", error);
+    } catch (error) {
       toast({
-        title: "خطأ",
-        description: error.message || "فشل الاتصال بالذكاء الاصطناعي",
+        title: "تعذّر التوليد",
+        description:
+          error instanceof Error ? error.message : "فشل الاتصال بالذكاء الاصطناعي",
         variant: "destructive",
       });
     } finally {
       setIsGeneratingAI(false);
     }
   };
+
   const handleSave = async () => {
     if (!form.name || !form.nameAr || !form.price || !form.mainImage) {
       toast({
-        title: "خطأ",
-        description: "يرجى ملء الحقول المطلوبة",
+        title: "بيانات ناقصة",
+        description: "اسم المنتج بالعربي والإنجليزي والسعر والصورة الرئيسية مطلوبة.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!form.categoryId) {
+      toast({
+        title: "القسم مطلوب",
+        description: "اختر القسم أو القسم الفرعي قبل حفظ المنتج.",
         variant: "destructive",
       });
       return;
     }
 
+    const images = uniqueImages([form.mainImage, ...parseImages(form.images)]);
     const bodyToSave = {
       ...form,
-      price: parseFloat(form.price),
-      originalPrice: form.originalPrice ? parseFloat(form.originalPrice) : null,
-      stock: parseInt(form.stock) || 0,
-      estimatedDays: form.estimatedDays ? parseInt(form.estimatedDays) : null,
+      brandId: form.brandId || null,
+      images: JSON.stringify(images),
+      price: Number.parseFloat(form.price),
+      originalPrice: form.originalPrice
+        ? Number.parseFloat(form.originalPrice)
+        : null,
+      stock: Number.parseInt(form.stock) || 0,
+      estimatedDays: form.estimatedDays
+        ? Number.parseInt(form.estimatedDays)
+        : null,
       agentId: userId,
-    } as Omit<
-      typeof form,
-      "price" | "originalPrice" | "stock" | "estimatedDays"
-    > & {
-      price: number;
-      originalPrice: number | null;
-      stock: number;
-      estimatedDays: number | null;
-      agentId: string;
-      id?: string;
+      ...(selectedProduct ? { id: selectedProduct.id } : {}),
     };
-
-    if (selectedProduct) {
-      bodyToSave.id = selectedProduct.id;
-    }
 
     await onSave(bodyToSave);
   };
+
+  const uploading = isUploadingImages || isUploadingVideo;
 
   return (
     <Dialog
@@ -484,596 +587,677 @@ export function ProductFormDialog({
       }}
     >
       <DialogContent
-        className="sm:max-w-3xl max-h-[95vh] overflow-y-auto p-0 rounded-xl shadow-2xl"
+        className="max-h-[95vh] max-w-4xl overflow-y-auto rounded-2xl p-0"
         dir="rtl"
       >
-        <DialogHeader className="p-6 pb-2 border-b">
-          <DialogTitle className="text-xl font-bold flex items-center gap-2 text-[#3D3021]">
-            <Tag className="h-6 w-6 text-[#C9A962]" />
+        <DialogHeader className="sticky top-0 z-10 border-b border-[var(--z-border)] bg-[var(--z-surface)]/95 p-5 pb-4 backdrop-blur">
+          <DialogTitle className="flex items-center gap-2 text-xl font-bold text-[var(--z-primary)]">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--z-accent-soft)] text-[var(--z-accent-strong)]">
+              <Package className="h-5 w-5" />
+            </span>
             {selectedProduct ? "تعديل المنتج" : "إضافة منتج جديد"}
           </DialogTitle>
-          <DialogDescription className="text-sm text-[#8B7355]">
-            {selectedProduct
-              ? "قم بتعديل بيانات المنتج أدناه"
-              : "أدخل بيانات المنتج الجديد لإضافته إلى المتجر"}
+          <DialogDescription className="text-sm text-[var(--z-text-muted)]">
+            رتّب المنتج: القسم ← القسم الفرعي ← الماركة (اختيارية) ← الصور
+            والفيديو. يُحفظ كل ملف داخل مجلد المنتج تلقائياً.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="p-6 space-y-8">
-          {/* ========== القسم الأساسي (ظاهر دائماً) ========== */}
-          {/* 1. الصور */}
+        <div className="space-y-7 p-5 sm:p-6">
+          {/* ===== 1. التنظيم ===== */}
           <section className="space-y-4">
-            <div className="flex items-center gap-2 border-b pb-2">
-              <ImageIcon className="h-5 w-5 text-[#C9A962]" />
-              <h3 className="font-bold text-[#3D3021]">صور المنتج</h3>
-            </div>
-
-            {imagePreview && (
-              <div className="relative aspect-video rounded-xl overflow-hidden bg-gray-100 border-2 border-[#E8E0D8] shadow-inner">
-                <OptimizedImage
-                  src={imagePreview}
-                  alt="معاينة"
-                  fill
-                  sizes="(max-width: 767px) 90vw, 640px"
-                  className="object-cover"
-                />
-              </div>
-            )}
-
-            <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row gap-3">
-                <Input
-                  placeholder="رابط الصورة الرئيسية"
-                  value={form.mainImage}
-                  onChange={(e) => {
-                    setForm({ ...form, mainImage: e.target.value });
-                    setImagePreview(e.target.value);
-                  }}
-                  className="flex-1 bg-[#FAF7F2] border-[#E8E0D8] h-12 text-base"
-                />
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  id="multi-image-upload"
-                  className="hidden"
-                  onChange={handleMultipleImagesUpload}
-                  disabled={isUploadingImages}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    if (!form.categoryId) {
-                      toast({
-                        title: "تنبيه",
-                        description:
-                          "يرجى اختيار التصنيف أولاً لضمان تنظيم صورك في المجلد الصحيح",
-                        variant: "destructive",
-                      });
-                      return;
-                    }
-                    document.getElementById("multi-image-upload")?.click();
-                  }}
-                  disabled={isUploadingImages || !form.categoryId}
-                  className={`h-12 px-6 text-base font-medium border-2 border-[#C9A962] text-[#8B7355] hover:bg-[#C9A962] hover:text-white transition-all ${!form.categoryId ? "opacity-50" : ""}`}
-                >
-                  {isUploadingImages ? (
-                    <RefreshCw className="h-5 w-5 animate-spin ml-2" />
-                  ) : (
-                    <Upload className="h-5 w-5 ml-2" />
-                  )}
-                  رفع صور
-                </Button>
-              </div>
-              <Button
-                type="button"
+            <div className="flex items-center gap-2 border-b border-[var(--z-border)] pb-2">
+              <FolderTree className="h-5 w-5 text-[var(--z-accent-strong)]" />
+              <h3 className="font-bold text-[var(--z-primary)]">التنظيم</h3>
+              <Badge
                 variant="outline"
-                onClick={handleAIGenerate}
-                disabled={isGeneratingAI || !form.mainImage || !form.categoryId}
-                className={`h-12 px-6 text-base font-medium border-2 border-[#C9A962] bg-gradient-to-r from-[#C9A962]/10 to-[#B8956E]/10 text-[#8B7355] hover:bg-[#C9A962] hover:text-white transition-all ${!form.mainImage || !form.categoryId ? "opacity-50" : ""}`}
+                className="mr-auto border-[var(--z-border-gold)] text-[10px] text-[var(--z-accent-strong)]"
               >
-                {isGeneratingAI ? (
-                  <RefreshCw className="h-5 w-5 animate-spin ml-2" />
-                ) : (
-                  <Sparkles className="h-5 w-5 ml-2" />
-                )}
-                إنشاء بالذكاء
-              </Button>
-
-              {!form.categoryId && (
-                <p className="text-sm text-amber-600 bg-amber-50 p-3 rounded-lg flex items-center gap-2">
-                  ⚠️ اختر التصنيف أولاً لتفعيل رفع الصور المنظم
-                </p>
-              )}
-
-              {form.images && JSON.parse(form.images).length > 1 && (
-                <div className="flex gap-2 flex-wrap p-3 bg-[#FAF7F2] rounded-xl border border-[#E8E0D8]">
-                  {JSON.parse(form.images).map((img: string, index: number) => (
-                    <div
-                      key={index}
-                      className="relative w-20 h-20 rounded-lg overflow-hidden border-2 border-white shadow-md group"
-                    >
-                      <OptimizedImage
-                        src={img}
-                        alt={`صورة ${index + 1}`}
-                        fill
-                        sizes="80px"
-                        className="object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeImage(index)}
-                        className="absolute top-1 right-1 bg-rose-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-all shadow-md"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* 2. البيانات الأساسية */}
-          <section className="space-y-4">
-            <div className="flex items-center gap-2 border-b pb-2">
-              <Tag className="h-5 w-5 text-[#C9A962]" />
-              <h3 className="font-bold text-[#3D3021]">البيانات الأساسية</h3>
+                خطوة 1
+              </Badge>
             </div>
 
-            <div className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label className="text-sm font-semibold text-[#5D5D5D]">
-                  اسم المنتج (عربي) *
-                </Label>
-                <Input
-                  placeholder="مثال: عطر الليل الذهبي"
-                  value={form.nameAr}
-                  onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
-                  className="h-12 text-base bg-[#FAF7F2] border-[#E8E0D8]"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-[#5D5D5D]">
-                  اسم المنتج (إنجليزي) *
-                </Label>
-                <Input
-                  placeholder="مثال: Golden Night Perfume"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="h-12 text-base bg-[#FAF7F2] border-[#E8E0D8]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-[#5D5D5D]">
-                  السعر (ر.ي) *
-                </Label>
-                <Input
-                  type="number"
-                  placeholder="299"
-                  value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
-                  className="h-12 text-base bg-[#FAF7F2] border-[#E8E0D8]"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-[#5D5D5D]">
-                  السعر الأصلي (قبل الخصم)
-                </Label>
-                <Input
-                  type="number"
-                  placeholder="450"
-                  value={form.originalPrice}
-                  onChange={(e) =>
-                    setForm({ ...form, originalPrice: e.target.value })
-                  }
-                  className="h-12 text-base bg-[#FAF7F2] border-[#E8E0D8]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-[#5D5D5D]">
-                  الوصف (عربي)
-                </Label>
-                <Textarea
-                  placeholder="وصف المنتج..."
-                  value={form.descriptionAr}
-                  onChange={(e) =>
-                    setForm({ ...form, descriptionAr: e.target.value })
-                  }
-                  rows={3}
-                  className="bg-[#FAF7F2] border-[#E8E0D8] text-base"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-[#5D5D5D]">
-                  الوصف (إنجليزي)
-                </Label>
-                <Textarea
-                  placeholder="Product description..."
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
-                  }
-                  rows={3}
-                  className="bg-[#FAF7F2] border-[#E8E0D8] text-base"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* 3. التصنيف والمخزون */}
-          <section className="space-y-4">
-            <div className="flex items-center gap-2 border-b pb-2">
-              <Package className="h-5 w-5 text-[#C9A962]" />
-              <h3 className="font-bold text-[#3D3021]">التصنيف والمخزون</h3>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold text-[#5D5D5D]">
-                  التصنيف
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  القسم أو القسم الفرعي *
                 </Label>
                 <Select
                   value={form.categoryId}
-                  onValueChange={(value) =>
-                    setForm({ ...form, categoryId: value })
-                  }
+                  onValueChange={(value) => updateForm({ categoryId: value })}
                 >
-                  <SelectTrigger className="h-12 bg-[#FAF7F2] border-[#E8E0D8]">
-                    <SelectValue placeholder="اختر التصنيف" />
+                  <SelectTrigger className="h-11 border-[var(--z-border)] bg-[var(--z-surface)]">
+                    <SelectValue placeholder="اختر القسم" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
-                        {cat.nameAr}
+                    {options.length === 0 ? (
+                      <SelectItem value="__none__" disabled>
+                        لا توجد أقسام — أنشئ قسماً أولاً
+                      </SelectItem>
+                    ) : (
+                      options.map((category) => (
+                        <SelectItem key={category.id} value={category.id}>
+                          <span style={{ paddingInlineStart: category.depth * 14 }}>
+                            {category.depth > 0 ? "↳ " : ""}
+                            {category.nameAr}
+                          </span>
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+                <p className="text-[11px] text-[var(--z-text-subtle)]">
+                  اختر القسم الفرعي مباشرة عند الحاجة؛ يدعم النظام أي عدد من
+                  المستويات.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  الماركة (اختيارية)
+                </Label>
+                <Select
+                  value={form.brandId || "none"}
+                  onValueChange={(value) =>
+                    updateForm({ brandId: value === "none" ? "" : value })
+                  }
+                  disabled={brands.length === 0}
+                >
+                  <SelectTrigger className="h-11 border-[var(--z-border)] bg-[var(--z-surface)]">
+                    <SelectValue placeholder="بدون ماركة" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">بدون ماركة</SelectItem>
+                    {brands.map((brand) => (
+                      <SelectItem key={brand.id} value={brand.id}>
+                        {brand.nameAr}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-[11px] text-[var(--z-text-subtle)]">
+                  {brands.length === 0
+                    ? "لا توجد ماركات بعد — أضفها من صفحة الكتالوج."
+                    : "تظهر الماركة كفلتر داخل القسم الحالي في المتجر."}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  اسم المنتج بالعربي *
+                </Label>
+                <Input
+                  value={form.nameAr}
+                  onChange={(event) => updateForm({ nameAr: event.target.value })}
+                  placeholder="مثال: عطر الليل الذهبي"
+                  className="h-11"
+                />
               </div>
               <div className="space-y-2">
-                <Label className="text-sm font-semibold text-[#5D5D5D]">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  اسم المنتج بالإنجليزي *
+                </Label>
+                <Input
+                  value={form.name}
+                  onChange={(event) => updateForm({ name: event.target.value })}
+                  placeholder="Golden Night Perfume"
+                  className="h-11"
+                  dir="ltr"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--z-border)] bg-[var(--z-surface-muted)] px-3 py-2 text-[11px] text-[var(--z-text-muted)]">
+              <CheckCircle2
+                className={`h-4 w-4 ${form.categoryId ? "text-emerald-600" : "text-[var(--z-text-subtle)]"}`}
+              />
+              <span>{selectedCategory ? selectedCategory.nameAr : "لم يُختر قسم"}</span>
+              <span className="text-[var(--z-text-subtle)]">/</span>
+              <BadgeCheck
+                className={`h-4 w-4 ${selectedBrand ? "text-emerald-600" : "text-[var(--z-text-subtle)]"}`}
+              />
+              <span>{selectedBrand ? selectedBrand.nameAr : "بدون ماركة"}</span>
+              <span className="mr-auto truncate font-mono text-[10px] text-[var(--z-text-subtle)]" dir="ltr">
+                {folderPath}
+              </span>
+            </div>
+          </section>
+
+          {/* ===== 2. الوسائط ===== */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2 border-b border-[var(--z-border)] pb-2">
+              <ImageIcon className="h-5 w-5 text-[var(--z-accent-strong)]" />
+              <h3 className="font-bold text-[var(--z-primary)]">الصور والفيديو</h3>
+              <Badge
+                variant="outline"
+                className="mr-auto border-[var(--z-border-gold)] text-[10px] text-[var(--z-accent-strong)]"
+              >
+                خطوة 2
+              </Badge>
+            </div>
+
+            {!form.categoryId && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                اختر القسم أولاً لتفعيل الرفع المنظم داخل مجلد القسم.
+              </p>
+            )}
+
+            {form.mainImage ? (
+              <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface-muted)]">
+                <OptimizedImage
+                  src={form.mainImage}
+                  alt="الصورة الرئيسية"
+                  fill
+                  sizes="(max-width: 767px) 90vw, 760px"
+                  className="object-cover"
+                />
+                <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
+                  <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+                  الصورة الرئيسية
+                </span>
+              </div>
+            ) : (
+              <div className="grid aspect-[16/8] place-items-center rounded-2xl border border-dashed border-[var(--z-border-strong)] bg-[var(--z-surface-muted)] text-center">
+                <div>
+                  <ImageIcon className="mx-auto h-9 w-9 text-[var(--z-text-subtle)]" />
+                  <p className="mt-2 text-sm font-medium text-[var(--z-text-muted)]">
+                    لا توجد صورة رئيسية بعد
+                  </p>
+                  <p className="mt-1 text-[11px] text-[var(--z-text-subtle)]">
+                    ارفع صوراً ثم اختر النجمة لتعيين الصورة الرئيسية
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                id="product-images-upload"
+                className="hidden"
+                onChange={(event) => void handleMultipleImagesUpload(event)}
+                disabled={isUploadingImages}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => document.getElementById("product-images-upload")?.click()}
+                disabled={!form.categoryId || isUploadingImages}
+                className="h-11 flex-1 gap-2 border-[var(--z-accent)] text-[var(--z-accent-strong)]"
+              >
+                {isUploadingImages ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                رفع صور (غير محدودة)
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleAIGenerate()}
+                disabled={!form.mainImage || !form.categoryId || isGeneratingAI}
+                className="h-11 gap-2 border-[var(--z-border-gold)] bg-gradient-to-r from-[var(--z-accent-soft)] to-transparent text-[var(--z-accent-strong)]"
+              >
+                {isGeneratingAI ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                توليد التفاصيل
+              </Button>
+            </div>
+            <p className="text-[11px] text-[var(--z-text-subtle)]">
+              الصور: JPG / PNG / WebP، بحد أقصى 5 ميجابايت لكل صورة. الصورة
+              الأولى تُعيّن رئيسية تلقائياً ويمكن تغييرها.
+            </p>
+
+            {galleryImages.length > 0 && (
+              <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+                {galleryImages.map((image, index) => {
+                  const isMain = image === form.mainImage;
+                  return (
+                    <div
+                      key={`${image}-${index}`}
+                      className={`group relative aspect-square overflow-hidden rounded-xl border-2 bg-[var(--z-surface-muted)] ${
+                        isMain
+                          ? "border-[var(--z-accent-strong)]"
+                          : "border-transparent"
+                      }`}
+                    >
+                      <OptimizedImage
+                        src={image}
+                        alt={`صورة المنتج ${index + 1}`}
+                        fill
+                        sizes="(max-width: 767px) 33vw, 140px"
+                        className="object-cover"
+                      />
+                      <div className="absolute inset-x-1 top-1 flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() => setAsMainImage(image)}
+                          aria-label={isMain ? "الصورة الرئيسية" : "تعيين كصورة رئيسية"}
+                          className={`grid h-7 w-7 place-items-center rounded-full border border-white/30 backdrop-blur transition ${
+                            isMain
+                              ? "bg-[var(--z-accent-strong)] text-[var(--z-primary)]"
+                              : "bg-black/30 text-white hover:bg-black/50"
+                          }`}
+                        >
+                          <Star className={`h-3.5 w-3.5 ${isMain ? "fill-current" : ""}`} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeImage(image)}
+                          aria-label="إزالة الصورة"
+                          className="grid h-7 w-7 place-items-center rounded-full bg-black/30 text-white backdrop-blur transition hover:bg-rose-500"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      {isMain && (
+                        <span className="absolute inset-x-1 bottom-1 rounded-md bg-[var(--z-accent-strong)] py-0.5 text-center text-[9px] font-bold text-[var(--z-primary)]">
+                          رئيسية
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface-muted)] p-3.5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--z-surface)] text-[var(--z-accent-strong)]">
+                    <Video className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-[var(--z-primary)]">
+                      فيديو المنتج (اختياري)
+                    </p>
+                    <p className="text-[11px] text-[var(--z-text-muted)]">
+                      فيديو واحد MP4 أو WebM بحد أقصى 50 ميجابايت.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm"
+                    id="product-video-upload"
+                    className="hidden"
+                    onChange={(event) => {
+                      void handleVideoUpload(event.target.files?.[0]);
+                      event.target.value = "";
+                    }}
+                    disabled={isUploadingVideo}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => document.getElementById("product-video-upload")?.click()}
+                    disabled={!form.categoryId || isUploadingVideo}
+                    className="h-9 gap-1.5 border-[var(--z-border)] text-xs"
+                  >
+                    {isUploadingVideo ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    {form.videoUrl ? "تغيير الفيديو" : "رفع فيديو"}
+                  </Button>
+                  {form.videoUrl && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => updateForm({ videoUrl: "" })}
+                      className="h-9 gap-1 text-xs text-rose-600"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      إزالة
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {form.videoUrl && (
+                <div className="mt-3 overflow-hidden rounded-xl border border-[var(--z-border)] bg-black">
+                  <video
+                    src={form.videoUrl}
+                    controls
+                    preload="metadata"
+                    className="max-h-64 w-full"
+                  />
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ===== 3. البيانات الأساسية ===== */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2 border-b border-[var(--z-border)] pb-2">
+              <Tag className="h-5 w-5 text-[var(--z-accent-strong)]" />
+              <h3 className="font-bold text-[var(--z-primary)]">البيانات الأساسية</h3>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  السعر (ر.ي) *
+                </Label>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  value={form.price}
+                  onChange={(event) => updateForm({ price: event.target.value })}
+                  placeholder="299"
+                  className="h-11"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  السعر قبل الخصم
+                </Label>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  value={form.originalPrice}
+                  onChange={(event) =>
+                    updateForm({ originalPrice: event.target.value })
+                  }
+                  placeholder="450"
+                  className="h-11"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
                   الكمية المتوفرة
                 </Label>
                 <Input
                   type="number"
-                  placeholder="10"
+                  inputMode="numeric"
                   value={form.stock}
-                  onChange={(e) => setForm({ ...form, stock: e.target.value })}
-                  className="h-12 text-base bg-[#FAF7F2] border-[#E8E0D8]"
+                  onChange={(event) => updateForm({ stock: event.target.value })}
+                  placeholder="10"
+                  className="h-11"
                 />
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label className="text-sm font-semibold text-[#5D5D5D]">
-                حالة التوفر
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  الوصف بالعربي
+                </Label>
+                <Textarea
+                  value={form.descriptionAr}
+                  onChange={(event) =>
+                    updateForm({ descriptionAr: event.target.value })
+                  }
+                  rows={3}
+                  placeholder="وصف المنتج..."
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  الوصف بالإنجليزي
+                </Label>
+                <Textarea
+                  value={form.description}
+                  onChange={(event) =>
+                    updateForm({ description: event.target.value })
+                  }
+                  rows={3}
+                  placeholder="Product description..."
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* ===== 4. المواصفات ===== */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2 border-b border-[var(--z-border)] pb-2">
+              <Palette className="h-5 w-5 text-[var(--z-accent-strong)]" />
+              <h3 className="font-bold text-[var(--z-primary)]">
+                المواصفات والمحتوى
+              </h3>
+            </div>
+
+            <div className="space-y-3">
+              <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                الألوان المتوفرة
               </Label>
-              <Select
-                value={form.inStock ? "available" : "preorder"}
-                onValueChange={(value) => {
-                  const isAvailable = value === "available";
-                  setForm({
-                    ...form,
-                    inStock: isAvailable,
-                    estimatedDays: isAvailable ? "" : "14",
-                  });
-                }}
-              >
-                <SelectTrigger
-                  className={`h-12 ${form.inStock ? "border-green-300 bg-green-50/50" : "border-orange-300 bg-orange-50/50"}`}
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { name: "أحمر", hex: "#ef4444" },
+                  { name: "أزرق", hex: "#3b82f6" },
+                  { name: "أخضر", hex: "#22c55e" },
+                  { name: "أسود", hex: "#000000" },
+                  { name: "أبيض", hex: "#ffffff" },
+                  { name: "ذهبي", hex: "#eab308" },
+                  { name: "فضي", hex: "#94a3b8" },
+                  { name: "وردي", hex: "#ec4899" },
+                  { name: "بنفسجي", hex: "#a855f7" },
+                  { name: "بني", hex: "#8B4513" },
+                  { name: "رمادي", hex: "#6b7280" },
+                  { name: "برتقالي", hex: "#f97316" },
+                ].map((color) => {
+                  const isSelected = selectedColors.some((item) =>
+                    typeof item === "string"
+                      ? item === color.name
+                      : (item as { name?: string }).name === color.name,
+                  );
+                  return (
+                    <button
+                      key={color.name}
+                      type="button"
+                      onClick={() => toggleColor(color)}
+                      aria-pressed={isSelected}
+                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] transition ${
+                        isSelected
+                          ? "border-[var(--z-accent-strong)] bg-[var(--z-accent-soft)] text-[var(--z-primary)]"
+                          : "border-[var(--z-border)] bg-[var(--z-surface)] text-[var(--z-text-muted)]"
+                      }`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-black/10"
+                        style={{ backgroundColor: color.hex }}
+                      />
+                      {color.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={newColorName}
+                  onChange={(event) => setNewColorName(event.target.value)}
+                  placeholder="لون مخصص (مثال: عنابي)"
+                  className="h-10 flex-1 text-sm"
+                />
+                <input
+                  type="color"
+                  value={newColorHex}
+                  onChange={(event) => setNewColorHex(event.target.value)}
+                  aria-label="اختيار لون مخصص"
+                  className="h-10 w-12 cursor-pointer rounded-lg border border-[var(--z-border)] bg-[var(--z-surface)] p-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleAddNewColor}
+                  className="h-10 gap-1.5 text-xs"
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="available">✅ متوفر في المخزن</SelectItem>
-                  <SelectItem value="preorder">
-                    📦 سيتم طلبه عند الطلب
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+                  <Plus className="h-3.5 w-3.5" />
+                  إضافة لون
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                المقاسات / الأحجام
+              </Label>
+              <div className="flex flex-wrap gap-2">
+                {["S", "M", "L", "XL", "XXL", "30ml", "50ml", "100ml"].map(
+                  (size) => (
+                    <Badge
+                      key={size}
+                      variant={selectedSizes.includes(size) ? "default" : "outline"}
+                      onClick={() => toggleSize(size)}
+                      className={`cursor-pointer px-3 py-1.5 text-xs ${
+                        selectedSizes.includes(size)
+                          ? "bg-[var(--z-primary)] text-white"
+                          : "border-[var(--z-border)] text-[var(--z-text-muted)]"
+                      }`}
+                    >
+                      {size}
+                    </Badge>
+                  ),
+                )}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={newSizeInput}
+                  onChange={(event) => setNewSizeInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleAddNewSize();
+                    }
+                  }}
+                  placeholder="مقاس جديد (مثال: 3XL)"
+                  className="h-10 flex-1 text-sm"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleAddNewSize}
+                  className="h-10 gap-1.5 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  إضافة مقاس
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  المميزات
+                </Label>
+                <Textarea
+                  value={form.featuresAr}
+                  onChange={(event) => updateForm({ featuresAr: event.target.value })}
+                  rows={3}
+                  placeholder="مميزات المنتج..."
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  طريقة الاستخدام
+                </Label>
+                <Textarea
+                  value={form.usageAr}
+                  onChange={(event) => updateForm({ usageAr: event.target.value })}
+                  rows={3}
+                  placeholder="طريقة الاستخدام..."
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-[var(--z-primary)]">
+                  المكونات
+                </Label>
+                <Textarea
+                  value={form.ingredientsAr}
+                  onChange={(event) =>
+                    updateForm({ ingredientsAr: event.target.value })
+                  }
+                  rows={3}
+                  placeholder="مكونات المنتج..."
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* ===== 5. الإعدادات ===== */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2 border-b border-[var(--z-border)] pb-2">
+              <Package className="h-5 w-5 text-[var(--z-accent-strong)]" />
+              <h3 className="font-bold text-[var(--z-primary)]">الإعدادات</h3>
+            </div>
+
+            <div className="flex flex-wrap gap-5 rounded-xl border border-[var(--z-border)] bg-[var(--z-surface-muted)] p-4">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+                <Switch
+                  checked={form.isFeatured}
+                  onCheckedChange={(checked) => updateForm({ isFeatured: checked })}
+                />
+                منتج مميز
+              </label>
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+                <Switch
+                  checked={form.isActive}
+                  onCheckedChange={(checked) => updateForm({ isActive: checked })}
+                />
+                نشط وظاهر في المتجر
+              </label>
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+                <Switch
+                  checked={form.inStock}
+                  onCheckedChange={(checked) =>
+                    updateForm({
+                      inStock: checked,
+                      estimatedDays: checked ? "" : form.estimatedDays || "14",
+                    })
+                  }
+                />
+                متوفر في المخزن
+              </label>
             </div>
 
             {!form.inStock && (
-              <div className="p-4 bg-orange-50 border border-orange-200 rounded-xl space-y-3">
-                <p className="text-sm font-medium text-orange-800">
-                  ⏱️ بما أن المنتج سيتم طلبه، يرجى تحديد المدة المتوقعة للتوصيل
-                  بالأيام:
-                </p>
+              <div className="space-y-2 rounded-xl border border-orange-200 bg-orange-50 p-3">
+                <Label className="text-sm font-medium text-orange-800">
+                  مدة التوصيل المتوقعة (بالأيام)
+                </Label>
                 <Input
                   type="number"
-                  placeholder="مثال: 14"
+                  inputMode="numeric"
                   value={form.estimatedDays}
-                  onChange={(e) =>
-                    setForm({ ...form, estimatedDays: e.target.value })
+                  onChange={(event) =>
+                    updateForm({ estimatedDays: event.target.value })
                   }
-                  className="h-12 bg-white border-orange-200"
+                  placeholder="14"
+                  className="h-10 bg-white"
                 />
-                <p className="text-xs text-orange-600">
-                  سيظهر للعميل: "التوصيل من أسبوع إلى 3 أسابيع"
-                </p>
               </div>
             )}
           </section>
 
-          {/* ========== أقسام قابلة للطي (Accordion) ========== */}
-          <Accordion type="multiple" className="space-y-2">
-            {/* قسم المواصفات (ألوان، مقاسات، فيديو) */}
-            <AccordionItem
-              value="specs"
-              className="border rounded-xl overflow-hidden"
-            >
-              <AccordionTrigger className="px-4 py-3 hover:bg-[#FAF7F2] bg-white">
-                <div className="flex items-center gap-2">
-                  <Palette className="h-5 w-5 text-[#C9A962]" />
-                  <span className="font-bold text-[#3D3021]">
-                    المواصفات (ألوان - مقاسات - فيديو)
-                  </span>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-6 bg-[#FAF7F2]/30">
-                {/* الألوان */}
-                <div className="space-y-3">
-                  <Label className="text-sm font-semibold text-[#5D5D5D]">
-                    الألوان المتوفرة
-                  </Label>
-                  <div className="flex flex-wrap gap-3 p-3 bg-white rounded-xl border border-[#E8E0D8]">
-                    {availableColors.map((colorObj) => {
-                      const isSelected = selectedColors.some((c) =>
-                        typeof c === "string"
-                          ? c === colorObj.name
-                          : c.name === colorObj.name,
-                      );
-                      return (
-                        <button
-                          key={colorObj.name}
-                          type="button"
-                          onClick={() => {
-                            let newColors;
-                            if (isSelected) {
-                              newColors = selectedColors.filter((c) =>
-                                typeof c === "string"
-                                  ? c !== colorObj.name
-                                  : c.name !== colorObj.name,
-                              );
-                            } else {
-                              newColors = [...selectedColors, colorObj];
-                            }
-                            setSelectedColors(newColors);
-                            setForm({
-                              ...form,
-                              colors: JSON.stringify(newColors),
-                            });
-                          }}
-                          className={`flex-shrink-0 flex flex-col items-center gap-1 transition-all ${isSelected ? "scale-105" : "opacity-70"}`}
-                        >
-                          <div
-                            className={`w-12 h-12 rounded-full border-2 shadow-md ${isSelected ? "border-[#C9A962] ring-4 ring-[#C9A962]/30" : "border-gray-300"}`}
-                            style={{ backgroundColor: colorObj.hex }}
-                          >
-                            {isSelected && (
-                              <span
-                                className={`text-lg font-bold flex items-center justify-center h-full ${["أبيض", "فضي", "ذهبي"].includes(colorObj.name) ? "text-black" : "text-white"}`}
-                              >
-                                ✓
-                              </span>
-                            )}
-                          </div>
-                          <span
-                            className={`text-xs font-medium ${isSelected ? "text-[#C9A962]" : "text-gray-600"}`}
-                          >
-                            {colorObj.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2 items-center bg-purple-50 p-3 rounded-xl border border-purple-100">
-                    <Input
-                      placeholder="اسم اللون (مثال: عنابي)"
-                      value={newColorName}
-                      onChange={(e) => setNewColorName(e.target.value)}
-                      className="h-12 text-base flex-1 bg-white"
-                    />
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                      <input
-                        type="color"
-                        value={newColorHex}
-                        onChange={(e) => setNewColorHex(e.target.value)}
-                        className="w-12 h-12 rounded-lg cursor-pointer border-2 border-white shadow-md"
-                      />
-                      <Button
-                        type="button"
-                        onClick={handleAddNewColor}
-                        size="sm"
-                        className="h-12 px-4 bg-purple-600 hover:bg-purple-700 text-white"
-                      >
-                        <Plus className="h-4 w-4 ml-1" /> إضافة لون
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* المقاسات */}
-                <div className="space-y-3">
-                  <Label className="text-sm font-semibold text-[#5D5D5D]">
-                    المقاسات / الأحجام
-                  </Label>
-                  <div className="flex flex-wrap gap-2 p-3 bg-white rounded-xl border border-[#E8E0D8]">
-                    {availableSizes.map((size) => {
-                      const isSelected = selectedSizes.includes(size);
-                      return (
-                        <Badge
-                          key={size}
-                          variant={isSelected ? "default" : "outline"}
-                          className={`cursor-pointer px-4 py-2 text-sm transition-all ${isSelected ? "bg-[#C9A962] hover:bg-[#B8956E] text-white scale-105" : "hover:bg-[#C9A962]/10 hover:text-[#8B7355]"}`}
-                          onClick={() => toggleSize(size)}
-                        >
-                          {size}
-                          {isSelected && (
-                            <span className="mr-1 text-white text-xs">✓</span>
-                          )}
-                        </Badge>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <Input
-                      placeholder="مقاس جديد (مثال: 3XL)"
-                      value={newSizeInput}
-                      onChange={(e) => setNewSizeInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleAddNewSize();
-                      }}
-                      className="h-12 text-base flex-1 bg-white border-[#E8E0D8]"
-                    />
-                    <Button
-                      type="button"
-                      onClick={handleAddNewSize}
-                      className="h-12 px-4 bg-blue-600 hover:bg-blue-700 text-white"
-                    >
-                      <Plus className="h-4 w-4 ml-1" /> إضافة مقاس
-                    </Button>
-                  </div>
-                </div>
-
-                {/* رابط الفيديو */}
-                <div className="space-y-2">
-                  <Label className="text-sm font-semibold text-[#5D5D5D] flex items-center gap-2">
-                    <span className="text-pink-500">📷</span> رابط فيديو المنتج
-                    (ريلز)
-                  </Label>
-                  <Input
-                    placeholder="https://instagram.com/reel/..."
-                    value={form.videoUrl}
-                    onChange={(e) =>
-                      setForm({ ...form, videoUrl: e.target.value })
-                    }
-                    className="h-12 text-base bg-white border-[#E8E0D8]"
-                  />
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-
-            {/* قسم المحتوى الفخم */}
-            <AccordionItem
-              value="details"
-              className="border rounded-xl overflow-hidden"
-            >
-              <AccordionTrigger className="px-4 py-3 hover:bg-[#FAF7F2] bg-white">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl">✨</span>
-                  <span className="font-bold text-[#3D3021]">
-                    المحتوى الفخم (تفاصيل إضافية)
-                  </span>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-4 bg-[#FAF7F2]/30">
-                <div className="space-y-2">
-                  <Label className="text-sm font-semibold text-[#5D5D5D]">
-                    المميزات
-                  </Label>
-                  <Textarea
-                    placeholder="اكتب مميزات المنتج..."
-                    value={form.featuresAr}
-                    onChange={(e) =>
-                      setForm({ ...form, featuresAr: e.target.value })
-                    }
-                    rows={3}
-                    className="bg-white border-[#E8E0D8] text-base"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-sm font-semibold text-[#5D5D5D]">
-                    طريقة الاستخدام
-                  </Label>
-                  <Textarea
-                    placeholder="كيف يستخدم؟..."
-                    value={form.usageAr}
-                    onChange={(e) =>
-                      setForm({ ...form, usageAr: e.target.value })
-                    }
-                    rows={3}
-                    className="bg-white border-[#E8E0D8] text-base"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-sm font-semibold text-[#5D5D5D]">
-                    المكونات
-                  </Label>
-                  <Textarea
-                    placeholder="مما يتكون المنتج؟..."
-                    value={form.ingredientsAr}
-                    onChange={(e) =>
-                      setForm({ ...form, ingredientsAr: e.target.value })
-                    }
-                    rows={3}
-                    className="bg-white border-[#E8E0D8] text-base"
-                  />
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-
-          {/* 6. إعدادات إضافية (ظاهرة دائماً) */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between p-4 bg-[#FAF7F2] rounded-xl border border-[#E8E0D8]">
-              <div className="flex flex-col sm:flex-row gap-6">
-                <div className="flex items-center gap-3">
-                  <Switch
-                    checked={form.isFeatured}
-                    onCheckedChange={(checked) =>
-                      setForm({ ...form, isFeatured: checked })
-                    }
-                  />
-                  <Label className="cursor-pointer text-base">
-                    🌟 منتج مميز
-                  </Label>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Switch
-                    checked={form.isActive}
-                    onCheckedChange={(checked) =>
-                      setForm({ ...form, isActive: checked })
-                    }
-                  />
-                  <Label className="cursor-pointer text-base">
-                    ✅ نشط (ظاهر للمستخدمين)
-                  </Label>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* أزرار الحفظ */}
-          <div className="flex flex-col sm:flex-row gap-4 pt-4 border-t">
+          {/* ===== أزرار الحفظ ===== */}
+          <div className="sticky bottom-0 flex flex-col gap-2 border-t border-[var(--z-border)] bg-[var(--z-surface)]/95 py-3 backdrop-blur sm:flex-row">
             <Button
+              type="button"
               variant="outline"
-              size="lg"
-              className="flex-1 h-14 text-base"
               onClick={onClose}
+              className="h-11 flex-1"
             >
               إلغاء
             </Button>
             <Button
-              size="lg"
-              className="flex-1 h-14 text-base bg-[#C9A962] hover:bg-[#B8956E] text-white font-bold"
-              onClick={handleSave}
-              disabled={isSaving || isUploadingImages}
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={isSaving || uploading}
+              className="h-11 flex-1 gap-2 bg-[var(--z-primary)] text-white hover:bg-[var(--z-primary-soft)]"
             >
               {isSaving ? (
-                <RefreshCw className="h-5 w-5 animate-spin ml-2" />
+                <RefreshCw className="h-4 w-4 animate-spin" />
               ) : (
-                <Save className="h-5 w-5 ml-2" />
+                <Save className="h-4 w-4" />
               )}
               {selectedProduct ? "حفظ التغييرات" : "إضافة المنتج"}
             </Button>

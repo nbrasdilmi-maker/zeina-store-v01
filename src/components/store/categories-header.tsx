@@ -14,7 +14,24 @@ interface Category {
   parentId?: string | null;
   productCount?: number;
   _count?: { products: number };
-  children?: Array<unknown>;
+  children?: Category[];
+}
+
+function countCategories(categories: Category[]): number {
+  return categories.reduce(
+    (total, category) => total + 1 + countCategories(category.children || []),
+    0,
+  );
+}
+
+function descendantsWithDepth(
+  category: Category,
+  depth = 1,
+): Array<Category & { depth: number }> {
+  return (category.children || []).flatMap((child) => [
+    { ...child, depth },
+    ...descendantsWithDepth(child, depth + 1),
+  ]);
 }
 
 /** عنوان الأقسام + زر «الأقسام» + القائمة المنسدلة — الحالة تُمرَّر كـprops */
@@ -27,6 +44,7 @@ export function CategoriesHeader({
   open: boolean;
   setOpen: (value: boolean | ((prev: boolean) => boolean)) => void;
 }) {
+  const totalCategories = countCategories(categories);
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -57,7 +75,7 @@ export function CategoriesHeader({
           </span>
           <span className="text-sm font-bold text-[#3D3021]">الأقسام</span>
           <span className="rounded-full bg-[#C9A962]/10 px-2 py-0.5 text-[11px] font-bold text-[#8B7355]">
-            {categories.length}
+            {totalCategories}
           </span>
           <ChevronDown
             className={`h-4 w-4 text-[#C9A962] transition-transform ${
@@ -108,7 +126,7 @@ export function CategoriesHeader({
                     </p>
                   </div>
                   <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#8B7355] shadow-sm">
-                    {categories.length} قسماً
+                    {totalCategories} قسماً
                   </span>
                 </div>
 
@@ -118,37 +136,57 @@ export function CategoriesHeader({
                       {categories.map((category) => {
                         const productCount =
                           category.productCount ?? category._count?.products ?? 0;
+                        const descendants = descendantsWithDepth(category);
                         return (
-                          <Link
+                          <div
                             key={category.id}
-                            href={`/products?category=${category.slug}`}
-                            onClick={() => setOpen(false)}
-                            className="group flex items-center gap-3 rounded-2xl border border-[#EDE5DA] bg-white p-3 shadow-sm transition-all hover:border-[#C9A962]/60 hover:shadow-md"
+                            className="rounded-2xl border border-[#EDE5DA] bg-white p-3 shadow-sm transition-all hover:border-[#C9A962]/60 hover:shadow-md"
                           >
-                            <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl ring-1 ring-[#C9A962]/25">
-                              <OptimizedImage
-                                src={
-                                  category.image ||
-                                  "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200"
-                                }
-                                alt={category.nameAr || category.name}
-                                width={44}
-                                height={44}
-                                sizes="44px"
-                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                              />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-bold text-[#3D3021]">
-                                {category.nameAr || category.name}
+                            <Link
+                              href={`/products?category=${category.slug}`}
+                              onClick={() => setOpen(false)}
+                              className="group flex items-center gap-3"
+                            >
+                              <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl ring-1 ring-[#C9A962]/25">
+                                <OptimizedImage
+                                  src={
+                                    category.image ||
+                                    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200"
+                                  }
+                                  alt={category.nameAr || category.name}
+                                  width={44}
+                                  height={44}
+                                  sizes="44px"
+                                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                />
                               </span>
-                              <span className="mt-0.5 block text-[11px] text-[#A69B8D]">
-                                {productCount} منتج ·{" "}
-                                {category.children?.length || 0} فئات
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-bold text-[#3D3021]">
+                                  {category.nameAr || category.name}
+                                </span>
+                                <span className="mt-0.5 block text-[11px] text-[#A69B8D]">
+                                  {productCount} منتج · {descendants.length} فئات
+                                </span>
                               </span>
-                            </span>
-                            <ChevronLeft className="h-4 w-4 shrink-0 text-[#C9A962] opacity-50 transition-all group-hover:-translate-x-0.5 group-hover:opacity-100" />
-                          </Link>
+                              <ChevronLeft className="h-4 w-4 shrink-0 text-[#C9A962] opacity-50 transition-all group-hover:-translate-x-0.5 group-hover:opacity-100" />
+                            </Link>
+
+                            {descendants.length > 0 && (
+                              <div className="mt-2 flex flex-wrap gap-1 border-t border-[#F1E9DC] pt-2">
+                                {descendants.map((child) => (
+                                  <Link
+                                    key={child.id}
+                                    href={`/products?category=${child.slug}`}
+                                    onClick={() => setOpen(false)}
+                                    className="rounded-full bg-[#FAF7F2] px-2 py-0.5 text-[10px] font-semibold text-[#8B7355] transition-colors hover:bg-[#C9A962]/15 hover:text-[#3D3021]"
+                                  >
+                                    {child.depth > 1 ? "↳ " : ""}
+                                    {child.nameAr}
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
                     </div>
@@ -168,7 +206,7 @@ export function CategoriesHeader({
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F1E9DC] bg-white px-5 py-4">
                   <span className="text-xs text-[#A69B8D]">
-                    {categories.length} قسماً رئيسياً وفئات فرعية مختارة بعناية
+                    {totalCategories} قسماً رئيسياً وفئات فرعية مختارة بعناية
                   </span>
                   <div className="flex items-center gap-3">
                     <Link

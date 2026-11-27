@@ -154,7 +154,7 @@ export async function POST(request: NextRequest) {
         if (validatedData.role === "AGENT") {
             if (!validatedData.agentInviteToken) {
                 return NextResponse.json(
-                    { error: "رابط الدعوة مطلوب للتسجيل كمندوب" },
+                    { error: "رابط الدعوة مطلوب للتسجيل كمساعد" },
                     { status: 400 }
                 );
             }

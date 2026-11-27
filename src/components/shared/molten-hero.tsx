@@ -413,7 +413,7 @@ export default function MoltenHero() {
             alt="زينة"
             width={600}
             height={300}
-            priority
+            preload
             className={styles.heroLogo}
           />
         </div>

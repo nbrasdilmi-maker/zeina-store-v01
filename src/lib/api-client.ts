@@ -1,7 +1,7 @@
 /**
- * زينة ستور — عميل API موحّد (بديل نظام المحاسبة)
- * - fetchWithAuth: يضيف توكن الدخول تلقائياً
- * - hasPermission: فحص صلاحيات مبسّط حسب الدور
+ * زينة ستور — عميل API موحّد
+ * - fetchWithAuth: يضيف توكن الدخول تلقائياً ويجدّده عند الحاجة.
+ * - hasPermission: يقرأ الصلاحيات الفعلية المحمّلة من الخادم (نفس المحرك).
  */
 import { getAuthToken, readAnyUser, refreshAccessToken } from "@/lib/client-session";
 
@@ -29,33 +29,82 @@ export async function fetchWithAuth(
   return response;
 }
 
-/** الصلاحيات الخاصة بمنوحة المحاسبة (أُزيل النظام — نُبقي فحصاً بسيطاً) */
+/** أسماء الصلاحيات المسموح استخدامها من الواجهة (متوافقة مع الكتالوج). */
 export type AppPermission =
-  | "view_dashboard"
-  | "view_orders"
-  | "manage_products"
-  | "manage_inventory"
-  | "manage_financials"
-  | "manage_users";
+  | "viewOrders"
+  | "receiveOrders"
+  | "manageOrders"
+  | "confirmPayments"
+  | "transferOrders"
+  | "viewProducts"
+  | "manageProducts"
+  | "manageCategories"
+  | "viewGovernorates"
+  | "createGovernorates"
+  | "updateGovernorates"
+  | "deleteGovernorates"
+  | "manageGovernorates"
+  | "viewUsers"
+  | "manageUsers"
+  | "createUsers"
+  | "manageMerchants"
+  | "manageBanners"
+  | "manageAds"
+  | "manageNewsTicker"
+  | "manageStorage"
+  | "viewReports"
+  | "manageExpenses"
+  | "manageInvoices"
+  | "managePaymentAccounts"
+  | "manageStaff"
+  | "manageSettings"
+  | "viewCaptains"
+  | "viewCaptainStatus"
+  | "assignCaptain"
+  | "selectCaptain"
+  | "changeCaptain"
+  | "cancelCaptainAssignment"
+  | "reassignCaptain"
+  | "viewDeliveryFees"
+  | "setDeliveryFee"
+  | "modifyDeliveryFee"
+  | "collectDeliveryFee";
 
-const ROLE_PERMISSIONS: Record<string, AppPermission[]> = {
-  ADMIN: [
-    "view_dashboard",
-    "view_orders",
-    "manage_products",
-    "manage_inventory",
-    "manage_financials",
-    "manage_users",
-  ],
-  AGENT: ["view_dashboard", "view_orders", "manage_products"],
-  MERCHANT: ["view_dashboard", "view_orders", "manage_products"],
-  CUSTOMER: [],
-};
+let cachedPermissions: Set<string> | null = null;
 
-/** هل يملك المستخدم صلاحية معيّنة؟ */
+/** تُحدَّث من الخادم عند تسجيل الدخول/تحميل التطبيق. */
+export function setMyPermissions(list: string[]): void {
+  cachedPermissions = new Set(list);
+}
+
+export function clearMyPermissions(): void {
+  cachedPermissions = null;
+}
+
+/** يجلب الصلاحيات الفعلية من الخادم ويخزّنها في الذاكرة. */
+export async function loadMyPermissions(force = false): Promise<string[]> {
+  if (cachedPermissions && !force) return [...cachedPermissions];
+  if (typeof window === "undefined") return [];
+
+  const response = await fetchWithAuth("/api/me/permissions", {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    cachedPermissions = new Set();
+    return [];
+  }
+
+  const data = await response.json().catch(() => ({ permissions: [] }));
+  const list = Array.isArray(data?.permissions)
+    ? data.permissions.filter((p: unknown): p is string => typeof p === "string")
+    : [];
+  cachedPermissions = new Set(list);
+  return list;
+}
+
+/** فحص متزامن سريع — يعتمد على ما حمّلناه من الخادم. */
 export function hasPermission(permission: AppPermission): boolean {
   if (typeof window === "undefined") return false;
-  const user = readAnyUser();
-  if (!user) return false;
-  return (ROLE_PERMISSIONS[user.role] || []).includes(permission);
+  if (!readAnyUser()) return false;
+  return cachedPermissions?.has(permission) ?? false;
 }

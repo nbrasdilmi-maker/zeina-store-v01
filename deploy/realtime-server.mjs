@@ -185,6 +185,7 @@ io.on("connection", (socket) => {
     const allowed =
       channel === "store:public" ||
       channel === `user:${socket.data.userId}` ||
+      (channel === "role:ADMIN" && socket.data.role === "ADMIN") ||
       (channel.startsWith("conversation:") &&
         ["ADMIN", "AGENT"].includes(socket.data.role));
     if (!allowed) {
@@ -199,20 +200,22 @@ io.on("connection", (socket) => {
     socket.leave(channel);
   });
 
-  // إعادة توجيه أحداث العميل (مثل مؤشر الكتابة) إلى بقية أعضاء الغرفة
-  socket.on("client-typing", (payload) => {
+  // الأحداث المسموح للعميل إطلاقها فقط — كل شيء آخر يُرفض.
+  const CLIENT_EVENTS = new Set(["client-typing", "conversation:message-read"]);
+  const relayToJoinedRooms = (event, payload) => {
+    if (!CLIENT_EVENTS.has(event)) return;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return;
+    if (JSON.stringify(payload).length > 4096) return;
     for (const room of socket.rooms) {
       if (room === socket.id) continue;
-      socket.to(room).emit("client-typing", payload);
+      socket.to(room).emit(event, payload);
     }
-  });
+  };
 
-  socket.on("conversation:message-read", (payload) => {
-    for (const room of socket.rooms) {
-      if (room === socket.id) continue;
-      socket.to(room).emit("conversation:message-read", payload);
-    }
-  });
+  socket.on("client-typing", (payload) => relayToJoinedRooms("client-typing", payload));
+  socket.on("conversation:message-read", (payload) =>
+    relayToJoinedRooms("conversation:message-read", payload),
+  );
 
   socket.on("disconnect", (reason) => {
     console.log(`[realtime] عميل غادر: ${socket.id} (${reason})`);

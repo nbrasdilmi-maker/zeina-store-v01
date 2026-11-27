@@ -19,6 +19,12 @@ export const REALTIME_EVENTS = {
   STORE_UPDATED: "store:updated",
   NEW_NOTIFICATION: "user:notification",
   ORDER_UPDATED: "order:updated",
+  USER_UPDATED: "user:updated",
+  PERMISSION_CHANGED: "permission:changed",
+  ROLE_CHANGED: "role:changed",
+  CAPTAIN_ASSIGNED: "captain:assigned",
+  CAPTAIN_REASSIGNED: "captain:reassigned",
+  DELIVERY_COMPLETED: "delivery:completed",
 } as const;
 
 export interface RealtimeTriggerOptions {
@@ -74,6 +80,63 @@ export async function pushNotificationToUser(
     REALTIME_EVENTS.NEW_NOTIFICATION,
     payload,
   );
+}
+
+/**
+ * بث تغيير مستخدم/دور/حالة لقناة الإدارة فقط.
+ * الحمولة وصفية فقط (لا بيانات حساسة).
+ */
+export async function broadcastUserUpdate(payload: {
+  userId: string;
+  action: "created" | "updated" | "role_changed" | "status_changed";
+}) {
+  return triggerRealtime("role:ADMIN", REALTIME_EVENTS.USER_UPDATED, payload);
+}
+
+/** تغيير صلاحية — للوحة الإدارة فقط، بالمعرفات دون قيم حساسة. */
+export async function broadcastPermissionChanged(payload: {
+  userId: string;
+  changed: number;
+}) {
+  return triggerRealtime(
+    "role:ADMIN",
+    REALTIME_EVENTS.PERMISSION_CHANGED,
+    payload,
+  );
+}
+
+/** تغيير دور أساسي — للوحة الإدارة فقط. */
+export async function broadcastRoleChanged(payload: {
+  userId: string;
+  role: string;
+}) {
+  return triggerRealtime("role:ADMIN", REALTIME_EVENTS.ROLE_CHANGED, payload);
+}
+
+/** إسناد/تغيير/إلغاء كابتن — للوحة الإدارة فقط. */
+export async function broadcastCaptainEvent(payload: {
+  orderId: string;
+  action: "assigned" | "reassigned" | "canceled";
+}) {
+  const event =
+    payload.action === "reassigned"
+      ? REALTIME_EVENTS.CAPTAIN_REASSIGNED
+      : REALTIME_EVENTS.CAPTAIN_ASSIGNED;
+  return triggerRealtime("role:ADMIN", event, {
+    orderId: payload.orderId,
+    action: payload.action,
+  });
+}
+
+/** اكتمال التسليم — للوحة الإدارة فقط. */
+export async function broadcastDeliveryCompleted(payload: {
+  orderId: string;
+  captainId: string;
+}) {
+  return triggerRealtime("role:ADMIN", REALTIME_EVENTS.DELIVERY_COMPLETED, {
+    orderId: payload.orderId,
+    captainId: payload.captainId,
+  });
 }
 
 /** إشعار لحظي داخل محادثة */

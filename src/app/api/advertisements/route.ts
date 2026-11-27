@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 
 // 1. جلب جميع الإعلانات الترويجية (مع عزل الجلسة التجريبية)
 export async function GET(request: NextRequest) {
     try {
-        const user = await verifyAuth(request);
-
         const where: Record<string, unknown> = {};
         // Demo sessions only see their own ads; visitors see the base set.
 
@@ -25,12 +23,8 @@ export async function GET(request: NextRequest) {
 // 2. إضافة إعلان ترويجي جديد
 export async function POST(req: NextRequest) {
     try {
-        const user = await verifyAuth(req);
-        if (!user) {
-            return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-        }
-
-        const decoded = user as any;
+        const guard = await requirePermission(req, "manageAds");
+        if (!guard.ok) return guard.response;
 
         const body = await req.json();
 
@@ -59,12 +53,8 @@ export async function POST(req: NextRequest) {
 // 3. حذف إعلان نهائياً
 export async function DELETE(req: NextRequest) {
     try {
-        const user = await verifyAuth(req);
-        if (!user) {
-            return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-        }
-
-        const decoded = user as any;
+        const guard = await requirePermission(req, "manageAds");
+        if (!guard.ok) return guard.response;
 
         const { searchParams } = new URL(req.url);
         const id = searchParams.get("id");

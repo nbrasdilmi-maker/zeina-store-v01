@@ -12,6 +12,7 @@ import {
 import { createVerificationCode } from "@/lib/auth";
 import { sendVerificationEmail } from "@/lib/email";
 import { z } from "zod";
+import { MERCHANT_FREEZE_MESSAGE, MERCHANT_ROLE_FROZEN } from "@/lib/role-freeze";
 
 // International phone validation - supports multiple country formats
 const phoneSchema = z.string()
@@ -79,6 +80,13 @@ export async function POST(request: NextRequest) {
     const userAgent = request.headers.get("user-agent") || "unknown";
 
     try {
+        if (MERCHANT_ROLE_FROZEN) {
+            return NextResponse.json(
+                { error: MERCHANT_FREEZE_MESSAGE },
+                { status: 403 }
+            );
+        }
+
         const body = await request.json();
 
         // Sanitize input object

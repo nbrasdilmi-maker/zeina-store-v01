@@ -41,6 +41,8 @@ model User {
   uploadedMedia       MediaAsset[]
   deliveryOrders      Order[]                  @relation("DeliveryAgentOrders")
   assignedOrders      Order[]                  @relation("DeliveryAssignerOrders")
+  assignedAgentOrders Order[]                  @relation("AssignedToAgentBy")
+  preparedOrders      Order[]                  @relation("PreparedBy")
   expenses            Expense[]                @relation("ExpenseAuthor")
   returns             OrderReturn[]            @relation("ReturnAuthor")
   invoices            Invoice[]                @relation("InvoiceIssuer")
@@ -159,6 +161,20 @@ model Category {
   @@map("categories")
 }
 
+model Brand {
+  id        String   @id @default(cuid())
+  name      String
+  nameAr    String
+  slug      String   @unique
+  logo      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products Product[]
+
+  @@map("brands")
+}
+
 model Product {
   id            String  @id @default(cuid())
   name          String
@@ -191,12 +207,14 @@ model Product {
   // =================================================================
 
   categoryId String?
+  brandId    String?
   agentId    String? // المندوبة التي أضافت المنتج (اختياري)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   // Relations
   category       Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  brand          Brand?          @relation(fields: [brandId], references: [id], onDelete: SetNull)
   agent          User?           @relation(fields: [agentId], references: [id])
   merchant       Merchant?       @relation(fields: [merchantId], references: [id])
   orderItems     OrderItem[]
@@ -205,6 +223,7 @@ model Product {
   advertisements Advertisement[]
   banners        BannerImage[]
 
+  @@index([brandId])
   @@map("products")
 }
 
@@ -731,4 +750,22 @@ model UserPermissionOverride {
 
   @@unique([userId, permissionKey])
   @@map("user_permission_overrides")
+}
+
+// ==================== Audit Log (Append-only) ====================
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actorName  String?
+  action     String
+  targetType String
+  targetId   String?
+  result     String   @default("SUCCESS")
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([action])
+  @@map("audit_logs")
 }

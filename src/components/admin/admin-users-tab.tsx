@@ -39,6 +39,11 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useLuxuryToast } from "@/components/shared/luxury-toaster";
 import { useConfirm } from "@/components/shared/confirm-dialog";
+import { roleLabel } from "@/lib/role-labels";
+import { MERCHANT_ROLE_FROZEN } from "@/lib/role-freeze";
+import { useUsersQuery } from "@/hooks/use-users-query";
+import { AdminUsersMobileCards } from "./admin-users-mobile-cards";
+import { AccountCreateDialog } from "./account-create-dialog";
 
 interface User {
     id: string;
@@ -58,6 +63,7 @@ interface User {
 
 interface AdminUsersTabProps {
     users: User[];
+    initialRole?: string;
     onRefresh: () => void;
     handleToggleUserStatus: (userId: string, isActive: boolean) => void;
     handleUpdateRole: (userId: string, newRole: string) => void; // 👈 الدالة الجديدة الشاملة
@@ -92,18 +98,31 @@ const generateAutoEmail = (fullName: string, storeName?: string) => {
 };
 export function AdminUsersTab({
     users,
+    initialRole = "",
     onRefresh,
     handleToggleUserStatus,
     handleUpdateRole, // 👈 أضفنا الدالة الجديدة هنا
     formatDate
 }: AdminUsersTabProps) {
-    const [searchTerm, setSearchTerm] = useState("");
+    const {
+        users: queryUsers,
+        total,
+        totalPages,
+        page,
+        setPage,
+        query: searchTerm,
+        setQuery: setSearchTerm,
+        loading: usersLoading,
+        error: usersError,
+        refresh: refreshUsers,
+    } = useUsersQuery(initialRole);
     const toast = useLuxuryToast();
     const confirm = useConfirm();
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     // حالات التحكم في نوافذ إنشاء الحسابات الجديدة
     const [isAddMerchantOpen, setIsAddMerchantOpen] = useState(false);
     const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
+    const [isAccountDialogOpen, setIsAccountDialogOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false); // حالة التحميل أثناء الإنشاء
     // AUD-1A-03: نافذة إعادة إثبات هوية المدير قبل إرسال رمز إعادة التعيين
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -134,16 +153,12 @@ export function AdminUsersTab({
         confirmPassword: ""
     });
 
-    const filteredUsers = users.filter(u =>
-        u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.phone.includes(searchTerm)
-    );
+    const filteredUsers = queryUsers;
 
     const getRoleBadge = (role: string) => {
         const roleMap: Record<string, { label: string; className: string }> = {
             ADMIN: { label: "الإدارة", className: "bg-[var(--gold)]" },
-            AGENT: { label: "مندوبة", className: "bg-purple-500" },
+            AGENT: { label: roleLabel("AGENT"), className: "bg-purple-500" },
             CUSTOMER: { label: "عميلة", className: "bg-[var(--rose)]" },
         };
         const r = roleMap[role] || { label: role, className: "bg-[var(--z-text-muted)]" };
@@ -188,6 +203,7 @@ export function AdminUsersTab({
                 setMerchantForm({ fullName: "", storeName: "", storeType: "", phone: "", email: "", password: "", confirmPassword: "" });
                 setGeneratedAccounts(prev => [{ name: merchantForm.fullName, email: merchantForm.email, role: "MERCHANT", password: merchantForm.password }, ...prev]);
                 onRefresh(); // تحديث قائمة المستخدمين لرؤية التاجر الجديد
+                refreshUsers();
             } else {
                 throw new Error(data.error || "فشل إنشاء الحساب");
             }
@@ -231,11 +247,12 @@ export function AdminUsersTab({
             const data = await response.json();
 
             if (data.success) {
-                toast.success("تم الإنشاء", `تم إنشاء حساب ${targetRole === "AGENT" ? "مندوبة" : "عميلة"} بنجاح`);
+                toast.success("تم الإنشاء", `تم إنشاء حساب ${roleLabel(targetRole === "AGENT" ? "AGENT" : "CUSTOMER")} بنجاح`);
                 setIsAddCustomerOpen(false);
                 setCustomerForm({ fullName: "", phone: "", email: "", address: "", password: "", confirmPassword: "" });
                 setGeneratedAccounts(prev => [{ name: customerForm.fullName, email: customerForm.email, role: targetRole, password: customerForm.password }, ...prev]);
                 onRefresh();
+                refreshUsers();
             } else {
                 throw new Error(data.error || "فشل إنشاء الحساب");
             }
@@ -305,22 +322,34 @@ export function AdminUsersTab({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        {/* زر إنشاء حساب تاجر */}
-                        <Button
-                            onClick={() => setIsAddMerchantOpen(true)}
-                            className="bg-[var(--gold)] hover:bg-[var(--gold-dark)] text-[var(--z-on-accent)] shadow-sm gap-2"
-                        >
-                            <Store className="h-4 w-4" />
-                            <span>إنشاء حساب تاجر</span>
-                        </Button>
+                        {/* زر إنشاء حساب تاجر — مجمّد مؤقتاً */}
+                        {!MERCHANT_ROLE_FROZEN && (
+                            <Button
+                                onClick={() => setIsAddMerchantOpen(true)}
+                                className="bg-[var(--gold)] hover:bg-[var(--gold-dark)] text-[var(--z-on-accent)] shadow-sm gap-2"
+                            >
+                                <Store className="h-4 w-4" />
+                                <span>إنشاء حساب تاجر</span>
+                            </Button>
+                        )}
 
-                        {/* زر إنشاء حساب عميل/مندوب */}
+                        {/* زر إنشاء حساب موحّد: عميل / مساعد / كابتن */}
                         <Button
-                            onClick={() => setIsAddCustomerOpen(true)}
-                            className="bg-purple-600 hover:bg-purple-700 text-[var(--z-on-accent)] shadow-sm gap-2"
+                            onClick={() => setIsAccountDialogOpen(true)}
+                            className="bg-[var(--z-accent-cta)] hover:bg-[var(--z-accent-cta-hover)] text-[var(--z-on-cta)] shadow-sm gap-2"
                         >
                             <UserPlus className="h-4 w-4" />
-                            <span>إنشاء عميل/مندوب</span>
+                            <span>إنشاء حساب</span>
+                        </Button>
+
+                        {/* زر إنشاء حساب عميل/مساعد (القديم) */}
+                        <Button
+                            onClick={() => setIsAddCustomerOpen(true)}
+                            variant="outline"
+                            className="gap-2"
+                        >
+                            <UserPlus className="h-4 w-4" />
+                            <span>إنشاء عميل/مساعد</span>
                         </Button>
 
                         {/* زر سجل الحسابات المولدة (أيقونة الأرشيف) */}
@@ -350,7 +379,7 @@ export function AdminUsersTab({
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
-                    <div className="w-full overflow-x-auto h-[600px] overflow-y-auto rounded-lg border">
+                    <div className="hidden md:block w-full overflow-x-auto h-[600px] overflow-y-auto rounded-lg border">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -422,6 +451,39 @@ export function AdminUsersTab({
                             </TableBody>
                         </Table>
                     </div>
+
+                    <div className="md:hidden">
+                        <AdminUsersMobileCards
+                            users={filteredUsers}
+                            formatDate={formatDate}
+                            renderRoleBadge={getRoleBadge}
+                            onView={(u) => setSelectedUser(u)}
+                            onResetPassword={openResetPasswordDialog}
+                            onPromote={(id) => handleUpdateRole(id, "AGENT")}
+                            onDemote={(id) => handleUpdateRole(id, "CUSTOMER")}
+                            onToggleStatus={handleToggleUserStatus}
+                        />
+                    </div>
+
+                    {usersLoading && (
+                        <p className="text-xs text-[var(--z-text-muted)] pt-2">جارٍ تحميل المستخدمين…</p>
+                    )}
+                    {usersError && (
+                        <p className="text-xs text-[var(--z-danger)] pt-2">{usersError}</p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+                        <span className="text-xs text-[var(--z-text-muted)]">
+                            الإجمالي: {total} — صفحة {page} من {totalPages}
+                        </span>
+                        <div className="flex gap-2">
+                            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                                السابق
+                            </Button>
+                            <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                                التالي
+                            </Button>
+                        </div>
+                    </div>
                 </CardContent>
             </Card>
 
@@ -491,8 +553,10 @@ export function AdminUsersTab({
                                             </SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="CUSTOMER">عميلة (زبون عادي)</SelectItem>
-                                                <SelectItem value="AGENT">مندوبة (توصيل/تسويق)</SelectItem>
-                                                <SelectItem value="MERCHANT">تاجر (صاحب متجر)</SelectItem>
+                                                <SelectItem value="AGENT">مساعد (طلبات/منتجات)</SelectItem>
+                                                {!MERCHANT_ROLE_FROZEN && (
+                                                    <SelectItem value="MERCHANT">تاجر (صاحب متجر)</SelectItem>
+                                                )}
                                                 <SelectItem value="ADMIN">مدير (صلاحيات كاملة)</SelectItem>
                                             </SelectContent>
                                         </Select>
@@ -590,7 +654,7 @@ export function AdminUsersTab({
                 <DialogContent className="max-w-lg rounded-2xl p-0 overflow-hidden border-none shadow-2xl">
                     <DialogHeader className="p-6 bg-gradient-to-r from-purple-700 to-purple-500 text-[var(--z-on-accent)]">
                         <DialogTitle className="text-2xl font-black flex items-center gap-2">
-                            <UserPlus className="h-6 w-6" /> إنشاء حساب جديد (عميل / مندوب)
+                            <UserPlus className="h-6 w-6" /> إنشاء حساب جديد (عميل / مساعد)
                         </DialogTitle>
                         <DialogDescription className="text-[var(--z-on-accent)]/80 font-medium">
                             أدخل بيانات المستخدم ليتم توليد بريد إلكتروني رسمي له فوراً
@@ -688,12 +752,13 @@ export function AdminUsersTab({
                             onClick={() => handleSaveCustomer("AGENT")}
                             disabled={isSubmitting}
                         >
-                            {isSubmitting ? <RefreshCw className="h-4 w-4 animate-spin ml-2" /> : "إنشاء كمندوبة 🚀"}
+                            {isSubmitting ? <RefreshCw className="h-4 w-4 animate-spin ml-2" /> : "إنشاء كمساعد 🚀"}
                         </Button>
                     </div>
                 </DialogContent>
             </Dialog>
-            {/* 🏪 نافذة إنشاء حساب تاجر جديد */}
+            {/* 🏪 نافذة إنشاء حساب تاجر جديد — مجمّدة مؤقتاً */}
+            {!MERCHANT_ROLE_FROZEN && (
             <Dialog open={isAddMerchantOpen} onOpenChange={setIsAddMerchantOpen}>
                 <DialogContent className="max-w-lg rounded-2xl p-0 overflow-hidden border-none shadow-2xl">
                     <DialogHeader className="p-6 bg-gradient-to-r from-[var(--gold-dark)] to-[var(--gold)] text-[var(--z-on-accent)]">
@@ -807,6 +872,7 @@ export function AdminUsersTab({
                     </div>
                 </DialogContent>
             </Dialog>
+            )}
 
             {/* AUD-1A-03: إعادة إثبات هوية المدير قبل إرسال رمز إعادة تعيين لمرة واحدة */}
             <Dialog open={isResetDialogOpen} onOpenChange={(open) => {
@@ -847,6 +913,15 @@ export function AdminUsersTab({
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <AccountCreateDialog
+                open={isAccountDialogOpen}
+                onOpenChange={setIsAccountDialogOpen}
+                onSuccess={() => {
+                    onRefresh();
+                    refreshUsers();
+                }}
+            />
         </>
     );
 }

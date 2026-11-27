@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { z } from "zod";
 import { verifyAuth } from "@/lib/auth";
 import { currentSessionId, isStepUpFresh, revokeAllUserSessions } from "@/lib/session";
+import {
+  broadcastUserUpdate,
+  REALTIME_EVENTS,
+  triggerRealtime,
+} from "@/lib/realtime-server";
+import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
 export const dynamic = "force-dynamic";
 
 const updateSchema = z.object({
@@ -11,7 +18,7 @@ const updateSchema = z.object({
   phone: z.string().min(6).optional(),
   address: z.string().max(200).optional(),
   isActive: z.boolean().optional(),
-  role: z.enum(["ADMIN", "AGENT", "MERCHANT", "CUSTOMER"]).optional(),
+  role: z.enum(["ADMIN", "AGENT", "MERCHANT", "CUSTOMER", "DELIVERY_AGENT"]).optional(),
 });
 
 /**
@@ -36,43 +43,75 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const role = searchParams.get("role");
+    const VALID_ROLES = ["ADMIN", "AGENT", "MERCHANT", "CUSTOMER", "DELIVERY_AGENT"];
+    const roleParam = searchParams.get("role");
+    const role = roleParam && VALID_ROLES.includes(roleParam) ? roleParam : null;
+    const q = searchParams.get("q")?.trim() || "";
+    const status = searchParams.get("status");
+    const governorate = searchParams.get("governorate")?.trim() || "";
+    const dateFrom = searchParams.get("dateFrom");
+    const dateTo = searchParams.get("dateTo");
+    const page = Math.max(1, Number(searchParams.get("page")) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(searchParams.get("pageSize")) || 20));
 
-    // غيرنا النوع إلى any عشان يقبل الفلتر المتقدم
-    const where: any = {};
-    
-    if (role) {
-      where.role = role;
-    } else {
-      // --- إضافة سحرية: إذا الإدارة طلبت كل المستخدمين، نستثني الزوار (GUEST) ---
-      where.role = { not: "GUEST" };
+    const where: Prisma.UserWhereInput = {
+      role: role ? (role as Prisma.UserWhereInput["role"]) : { not: "GUEST" },
+    };
+
+    if (q) {
+      where.OR = [
+        { name: { contains: q, mode: "insensitive" } },
+        { email: { contains: q, mode: "insensitive" } },
+        { phone: { contains: q, mode: "insensitive" } },
+      ];
+    }
+    if (status === "active") where.isActive = true;
+    if (status === "inactive") where.isActive = false;
+    if (governorate) {
+      where.address = { contains: governorate, mode: "insensitive" };
+    }
+    if (dateFrom || dateTo) {
+      where.createdAt = {
+        ...(dateFrom && !Number.isNaN(Date.parse(dateFrom))
+          ? { gte: new Date(dateFrom) }
+          : {}),
+        ...(dateTo && !Number.isNaN(Date.parse(dateTo))
+          ? { lte: new Date(dateTo) }
+          : {}),
+      };
     }
 
-    const users = await db.user.findMany({
-      where,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        address: true,
-        role: true,
-        isVerified: true,
-        isActive: true,
-        createdAt: true,
-        _count: {
-          select: {
-            products: true,
-            orders: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    const select = {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      address: true,
+      role: true,
+      isVerified: true,
+      isActive: true,
+      createdAt: true,
+      _count: { select: { products: true, orders: true } },
+    } satisfies Prisma.UserSelect;
 
-    return NextResponse.json({ users });
+    const [users, total] = await Promise.all([
+      db.user.findMany({
+        where,
+        select,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      db.user.count({ where }),
+    ]);
+
+    return NextResponse.json({
+      users,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize),
+    });
   } catch (error) {
     console.error("Get users error:", error);
     return NextResponse.json(
@@ -159,6 +198,38 @@ export async function PUT(request: NextRequest) {
         isVerified: true,
         isActive: true,
         createdAt: true,
+      },
+    });
+
+    const auditAction =
+      data.role !== undefined
+        ? AUDIT_ACTIONS.ROLE_CHANGED
+        : data.isActive !== undefined
+          ? AUDIT_ACTIONS.STATUS_CHANGED
+          : AUDIT_ACTIONS.USER_UPDATED;
+
+    await Promise.allSettled([
+      broadcastUserUpdate({
+        userId: updatedUser.id,
+        action: data.role !== undefined ? "role_changed" : data.isActive !== undefined ? "status_changed" : "updated",
+      }),
+      ...(data.role !== undefined
+        ? [
+            triggerRealtime("role:ADMIN", REALTIME_EVENTS.ROLE_CHANGED, {
+              userId: updatedUser.id,
+            }),
+          ]
+        : []),
+    ]);
+    await logAudit({
+      actorId: user.id,
+      actorName: user.name,
+      action: auditAction,
+      targetType: "User",
+      targetId: updatedUser.id,
+      metadata: {
+        ...(data.role !== undefined ? { role: data.role } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
       },
     });
 

@@ -26,6 +26,8 @@ const ROLE_POLICY: Record<string, RolePolicy> = {
   AGENT:    { accessSeconds: 900,  idleMs: 30 * 60_000,     absoluteMs: 12 * 60 * 60_000 },
   MERCHANT: { accessSeconds: 900,  idleMs: 7 * MS_PER_DAY,  absoluteMs: 30 * MS_PER_DAY },
   CUSTOMER: { accessSeconds: 900,  idleMs: 30 * MS_PER_DAY, absoluteMs: 90 * MS_PER_DAY },
+  // الكابتن بنفس زمن جلسة العميل صراحةً (لا يعتمد على القيمة الافتراضية).
+  DELIVERY_AGENT: { accessSeconds: 900, idleMs: 30 * MS_PER_DAY, absoluteMs: 90 * MS_PER_DAY },
 };
 const DEFAULT_POLICY: RolePolicy = ROLE_POLICY.CUSTOMER;
 function policyFor(role?: string | null): RolePolicy {

@@ -23,6 +23,7 @@ const updateSchema = z
     images: z.union([z.string(), z.array(z.string())]).optional(),
     stock: z.coerce.number().int().nonnegative().optional(),
     categoryId: z.string().nullable().optional(),
+    brandId: z.string().nullable().optional(),
     agentId: z.string().optional(),
     merchantId: z.string().optional(),
     isFeatured: z.boolean().optional(),
@@ -104,7 +105,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       } else if (writer.role === "AGENT") {
         if (body.agentId !== writer.userId) {
           return NextResponse.json(
-            { error: "لا يمكن تغيير المندوب من الطلب" },
+            { error: "لا يمكن تغيير المساعد من الطلب" },
             { status: 400 },
           );
         }
@@ -112,12 +113,25 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       } else if (body.agentId !== existing.agentId) {
         // MERCHANT: لا يغيّر الإسناد؛ الإرسال المختلف مرفوض.
         return NextResponse.json(
-          { error: "لا يمكن تغيير المندوب من الطلب" },
+          { error: "لا يمكن تغيير المساعد من الطلب" },
           { status: 400 },
         );
       }
     } else if (writer.role === "AGENT") {
       agentId = writer.userId;
+    }
+
+    if (body.brandId) {
+      const brand = await db.brand.findUnique({
+        where: { id: body.brandId },
+        select: { id: true },
+      });
+      if (!brand) {
+        return NextResponse.json(
+          { error: "الماركة المحددة غير موجودة" },
+          { status: 400 },
+        );
+      }
     }
 
     const updatedProduct = await db.product.update({
@@ -139,6 +153,12 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
             : body.categoryId === ""
               ? null
               : body.categoryId,
+        brandId:
+          body.brandId === undefined
+            ? undefined
+            : body.brandId === ""
+              ? null
+              : body.brandId,
         agentId,
         isFeatured: body.isFeatured ?? existing.isFeatured,
         colors: serialize(body.colors),
@@ -155,6 +175,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       },
       include: {
         category: true,
+        brand: true,
         agent: {
           select: { id: true, name: true, email: true },
         },

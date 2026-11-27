@@ -73,6 +73,42 @@ function buildTree(flatCategories: Category[]): Category[] {
     }));
 }
 
+function flattenTree(categories: Category[]): Category[] {
+  return categories.flatMap((category) => [
+    category,
+    ...flattenTree(category.children || []),
+  ]);
+}
+
+function findCategoryBySlug(
+  categories: Category[],
+  slug: string,
+): Category | undefined {
+  for (const category of categories) {
+    if (category.slug === slug) return category;
+    const found = findCategoryBySlug(category.children || [], slug);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function collectCategoryIds(category: Category): string[] {
+  return [
+    category.id,
+    ...(category.children || []).flatMap((child) => collectCategoryIds(child)),
+  ];
+}
+
+function descendantsWithDepth(
+  category: Category,
+  depth = 1,
+): Array<Category & { depth: number }> {
+  return (category.children || []).flatMap((child) => [
+    { ...child, depth },
+    ...descendantsWithDepth(child, depth + 1),
+  ]);
+}
+
 export default function CategoriesPage() {
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -168,25 +204,15 @@ export default function CategoriesPage() {
     window.open(url, "_blank");
   };
 
-  const activeParent = selectedCategory
-    ? categories.find(
-        (category) =>
-          category.slug === selectedCategory ||
-          category.children?.some(
-            (child) => child.slug === selectedCategory,
-          ),
-      )
-    : null;
+  const allCategories = flattenTree(categories);
+  const activeNode = selectedCategory
+    ? findCategoryBySlug(categories, selectedCategory)
+    : undefined;
+  const activeParentNode = activeNode?.parentId
+    ? allCategories.find((category) => category.id === activeNode.parentId)
+    : undefined;
 
-  const activeChild = activeParent?.children?.find(
-    (child) => child.slug === selectedCategory,
-  );
-
-  const selectedIds = activeParent
-    ? activeChild
-      ? [activeChild.id]
-      : [activeParent.id, ...(activeParent.children || []).map((child) => child.id)]
-    : [];
+  const selectedIds = activeNode ? collectCategoryIds(activeNode) : [];
 
   const filteredProducts = selectedCategory
     ? products.filter(
@@ -262,7 +288,7 @@ export default function CategoriesPage() {
               </motion.div>
               <p className="text-[#8B7355] mt-4">جاري التحميل...</p>
             </div>
-          ) : selectedCategory && activeParent ? (
+          ) : selectedCategory && activeNode ? (
             /* Products inside the selected section / subcategory */
             <div>
               <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -276,11 +302,11 @@ export default function CategoriesPage() {
                     كل الأقسام
                   </button>
                   <h2 className="text-2xl md:text-3xl font-bold text-[#3D3021]">
-                    {activeChild?.nameAr || activeParent.nameAr}
+                    {activeNode.nameAr}
                   </h2>
                   <p className="text-[#8B7355] mt-1">
                     {filteredProducts.length} منتج
-                    {activeChild ? ` في ${activeParent.nameAr}` : ""}
+                    {activeParentNode ? ` في ${activeParentNode.nameAr}` : ""}
                   </p>
                 </div>
                 <Button
@@ -292,30 +318,27 @@ export default function CategoriesPage() {
                 </Button>
               </div>
 
-              {/* Subcategory chips */}
+              {/* Subcategory chips — every nested level is listed */}
               <div className="mb-8 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => setSelectedCategory(activeParent.slug)}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                    !activeChild
-                      ? "bg-gradient-to-r from-[#C9A962] to-[#B8956E] text-white"
-                      : "border border-[#E8E0D8] bg-white text-[#8B7355] hover:border-[#C9A962]"
-                  }`}
+                  onClick={() => setSelectedCategory(activeNode.slug)}
+                  className="rounded-full bg-gradient-to-r from-[#C9A962] to-[#B8956E] px-4 py-2 text-sm font-semibold text-white"
                 >
-                  كل {activeParent.nameAr}
+                  كل {activeNode.nameAr}
                 </button>
-                {activeParent.children?.map((child) => (
+                {descendantsWithDepth(activeNode).map((child) => (
                   <button
                     key={child.id}
                     type="button"
                     onClick={() => setSelectedCategory(child.slug)}
                     className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                      activeChild?.id === child.id
+                      selectedCategory === child.slug
                         ? "bg-gradient-to-r from-[#C9A962] to-[#B8956E] text-white"
                         : "border border-[#E8E0D8] bg-white text-[#8B7355] hover:border-[#C9A962]"
                     }`}
                   >
+                    {child.depth > 1 ? "↳ " : ""}
                     {child.nameAr}
                   </button>
                 ))}
@@ -425,6 +448,25 @@ export default function CategoriesPage() {
                 </div>
               )}
             </div>
+          ) : categories.length === 0 ? (
+            <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-[#E8E0D8] bg-white px-6 py-16 text-center shadow-sm">
+              <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#FAF7F2] text-[#C9A962]">
+                <Sparkles className="h-8 w-8" />
+              </span>
+              <h2 className="mt-4 text-xl font-bold text-[#3D3021]">
+                الأقسام قيد التجهيز
+              </h2>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#8B7355]">
+                نرتّب لك تشكيلة جديدة من الأقسام. تفضّل بزيارة صفحة المنتجات
+                لاستكشاف كل ما هو متاح الآن.
+              </p>
+              <Button
+                onClick={() => router.push("/products")}
+                className="mt-5 h-11 gap-2 bg-[#C9A962] text-white hover:bg-[#B8956E]"
+              >
+                تصفح المنتجات
+              </Button>
+            </div>
           ) : (
             /* Section cards with their subcategories */
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -470,7 +512,7 @@ export default function CategoriesPage() {
                             </span>
                             <span className="h-1 w-1 rounded-full bg-[#D8CFC3]" />
                             <span>
-                              {category.children?.length || 0} فئة فرعية
+                              {descendantsWithDepth(category).length} فئة فرعية
                             </span>
                           </span>
                         </span>
@@ -482,16 +524,23 @@ export default function CategoriesPage() {
 
                       <CardContent className="border-t border-[#F4EEE5] px-3.5 pb-3.5 pt-3 md:px-4">
                         <div className="flex flex-wrap gap-1.5">
-                          {(category.children || []).map((child) => (
-                            <button
-                              key={child.id}
-                              type="button"
-                              onClick={() => setSelectedCategory(child.slug)}
-                              className="rounded-full border border-[#EDE5DA] bg-[#FAF7F2] px-2.5 py-1 text-[11px] font-semibold text-[#8B7355] transition-colors hover:border-[#C9A962] hover:bg-white hover:text-[#3D3021]"
-                            >
-                              {child.nameAr}
-                            </button>
-                          ))}
+                          {(category.children || []).length > 0 ? (
+                            descendantsWithDepth(category).map((child) => (
+                              <button
+                                key={child.id}
+                                type="button"
+                                onClick={() => setSelectedCategory(child.slug)}
+                                className="rounded-full border border-[#EDE5DA] bg-[#FAF7F2] px-2.5 py-1 text-[11px] font-semibold text-[#8B7355] transition-colors hover:border-[#C9A962] hover:bg-white hover:text-[#3D3021]"
+                              >
+                                {child.depth > 1 ? "↳ " : ""}
+                                {child.nameAr}
+                              </button>
+                            ))
+                          ) : (
+                            <span className="text-[11px] text-[#A69B8D]">
+                              لا توجد فئات فرعية بعد
+                            </span>
+                          )}
                         </div>
                       </CardContent>
                     </Card>

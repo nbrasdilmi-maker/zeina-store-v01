@@ -34,6 +34,12 @@ const createOrderSchema = z.object({
   address: z.string().min(2, "العنوان قصير جداً").max(200),
   phone: z.string().min(6, "رقم الهاتف غير صحيح").max(20),
   governorate: z.string().optional(),
+  governorateId: z.string().optional(),
+  deliveryFee: z.coerce
+    .number()
+    .min(0, "رسوم التوصيل لا يمكن أن تكون سالبة")
+    .max(1_000_000, "رسوم التوصيل غير واقعية")
+    .optional(),
   paymentMethod: z.enum(["transfer", "wallet"]).optional(),
   paymentDetails: z
     .object({
@@ -311,6 +317,31 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // رسوم التوصيل: عند الاختيار الآلي تُقرأ الرسوم من قاعدة البيانات
+    // (لا من العميل)، وفي الوضع اليدوي/الاتفاق تُستخدم القيمة المرسلة بسقف آمن.
+    let selectedGovernorateId: string | null = null;
+    let deliveryFee = 0;
+    let orderGovernorate = validatedData.governorate ?? null;
+
+    if (validatedData.governorateId) {
+      const governorate = await db.governorate.findFirst({
+        where: { id: validatedData.governorateId, isActive: true },
+        select: { id: true, nameAr: true, deliveryFee: true },
+      });
+      if (!governorate) {
+        return NextResponse.json(
+          { error: "المحافظة المختارة غير متاحة حالياً. يرجى اختيار محافظة أخرى." },
+          { status: 400 },
+        );
+      }
+      selectedGovernorateId = governorate.id;
+      deliveryFee = governorate.deliveryFee;
+      orderGovernorate = governorate.nameAr;
+    } else if (validatedData.deliveryFee !== undefined) {
+      deliveryFee = validatedData.deliveryFee;
+    }
+    totalAmount += deliveryFee;
+
     // تجميع بيانات المستلم والموقع داخل حقل الدفع
     const enrichedPaymentDetails = {
       ...(validatedData.paymentDetails || {}),
@@ -329,7 +360,9 @@ export async function POST(request: NextRequest) {
             notes: validatedData.notes,
             address: validatedData.address,
             phone: validatedData.phone,
-            governorate: validatedData.governorate,
+            governorate: orderGovernorate,
+            governorateId: selectedGovernorateId,
+            deliveryFee,
             paymentMethod: validatedData.paymentMethod || null,
             paymentDetails: encryptData(JSON.stringify(enrichedPaymentDetails)),
             items: {
@@ -666,7 +699,7 @@ export async function PUT(request: NextRequest) {
         });
 
         if (claim.count === 0) {
-          throw new OrderScopeError("تم استلام الطلب من مندوبة أخرى", 409);
+          throw new OrderScopeError("تم استلام الطلب من مساعد آخر", 409);
         }
       }
 
@@ -811,7 +844,7 @@ export async function PUT(request: NextRequest) {
     await sendNotificationToAdmins({
       type: "ORDER_CLAIMED",
       title: "تحديث حالة طلبية 📢",
-      message: `قام المندوب [${order.agent?.name || "الإدارة"}] بتغيير حالة الطلبية #${orderCode} إلى (${statusAr}).\n${orderDetails}`,
+      message: `قام المساعد [${order.agent?.name || "الإدارة"}] بتغيير حالة الطلبية #${orderCode} إلى (${statusAr}).\n${orderDetails}`,
       data: { orderId: order.id },
     });
 
@@ -843,7 +876,7 @@ export async function PUT(request: NextRequest) {
         userId: order.customerId,
         type: "ORDER_CONFIRMED",
         title: "بدأ تجهيز طلبك 🚀",
-        message: `المندوب [${claimerName}] استلم طلبك #${orderCode} وهو الآن قيد التجهيز.\nيمكنك التواصل معه مباشرة عبر الدردشة للاستفسار.`,
+        message: `المساعد [${claimerName}] استلم طلبك #${orderCode} وهو الآن قيد التجهيز.\nيمكنك التواصل معه مباشرة عبر الدردشة للاستفسار.`,
         data: { orderId: order.id, agentId: order.agentId },
       });
     } else if (validatedData.status) {

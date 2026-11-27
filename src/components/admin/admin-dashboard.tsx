@@ -3,10 +3,17 @@ import { getAuthToken } from "@/lib/client-session";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { fetchWithAuth, hasPermission } from "@/lib/api-client";
+import { fetchWithAuth, loadMyPermissions } from "@/lib/api-client";
+import {
+  getGovernorateCapabilities,
+  type GovernorateCapabilities,
+} from "@/lib/governorate-access";
 import { AdminHeader } from "./admin-header";
 import { AdminNav } from "./admin-nav";
 import { AdminOverview } from "./admin-overview";
+import { AdminUserStatsCards } from "./admin-user-stats-cards";
+import { StaffTab } from "./staff-tab";
+import { AuditLogTab } from "./audit-log-tab";
 import { AdminToolbar } from "./admin-toolbar";
 import themeStyles from "./admin-theme.module.css";
 import { AdminOrdersTab } from "./admin-orders-tab";
@@ -14,9 +21,8 @@ import { AdminUsersTab } from "./admin-users-tab";
 import { AdsManager } from "./ads-manager";
 import { StorageTab } from "./storage-tab";
 import { motion, AnimatePresence } from "framer-motion";
-import { ProductsTab } from "./tabs/products-tab";
+import { CatalogTab } from "./tabs/catalog-tab";
 import { GovernoratesTab } from "./tabs/governorates-tab";
-import { CategoriesTab } from "./tabs/categories-tab";
 import { OrderDetailsDialog } from "./dialogs/order-details-dialog";
 import { MerchantsTab } from "./tabs/merchants-tab";
 import { NotificationBell } from "../layout/notification-bell";
@@ -26,27 +32,6 @@ import { useOrderStatusColors } from "./admin-chart-theme";
 import {
   ShieldCheck,
   Users,
-  ShoppingBag,
-  Package,
-  DollarSign,
-  MessageSquare,
-  HardDrive,
-  LogOut,
-  TrendingUp,
-  UserCheck,
-  Clock,
-  CheckCircle,
-  RefreshCw,
-  Mail,
-  Send,
-  Star,
-  Tag,
-  Home,
-  Store,
-  MapPin,
-  Megaphone,
-  Calculator,
-  Menu,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,6 +40,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { CategoryDialog } from "./dialogs/category-dialog";
+import { BrandDialog } from "./dialogs/brand-dialog";
 import { ProductFormDialog } from "@/components/shared/product-form-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { luxuryToast as toast } from "@/components/shared/luxury-toaster";
@@ -87,7 +73,7 @@ interface AdminDashboardProps {
 }
 
 interface Stats {
-  users: { total: number; customers: number; agents: number };
+  users: { total: number; customers: number; agents: number; merchants?: number; captains?: number };
   products: number;
   orders: {
     total: number;
@@ -131,7 +117,21 @@ interface Category {
   name: string;
   nameAr: string;
   slug: string;
-  image?: string;
+  image?: string | null;
+  parentId?: string | null;
+  productCount?: number;
+  _count?: { products: number };
+  children?: Category[];
+}
+
+interface Brand {
+  id: string;
+  name: string;
+  nameAr: string;
+  slug: string;
+  logo?: string | null;
+  productCount?: number;
+  _count?: { products: number };
 }
 
 interface Product {
@@ -141,16 +141,18 @@ interface Product {
   description?: string;
   descriptionAr?: string;
   price: number;
-  originalPrice?: number;
+  originalPrice?: number | null;
   mainImage: string;
-  images: string;
+  images?: string;
   stock: number;
   sku?: string;
   isActive: boolean;
   isFeatured: boolean;
-  categoryId?: string;
-  category?: Category;
-  createdAt: string;
+  categoryId?: string | null;
+  category?: Category | null;
+  brandId?: string | null;
+  brand?: Brand | null;
+  createdAt?: string;
 }
 
 interface Merchant {
@@ -190,6 +192,8 @@ interface Governorate {
   deliveryFee: number;
   isActive: boolean;
   createdAt: string;
+  updatedAt?: string;
+  _count?: { orders: number };
 }
 
 const decodeHtml = (html: string) => {
@@ -206,18 +210,31 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const confirm = useConfirm();
   const stepUp = useStepUp();
+  const isAdmin = user.role === "ADMIN";
+
+  // الموظف المصرّح له بالمحافظات يدخل لوحة مقيّدة على هذا القسم فقط.
+  const [isGovernoratesStaff, setIsGovernoratesStaff] = useState(false);
+  const [govCapabilities, setGovCapabilities] =
+    useState<GovernorateCapabilities>(() =>
+      getGovernorateCapabilities([], isAdmin),
+    );
   // جميع حالات useState والدوال كما هي بدون تغيير
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState(isAdmin ? "overview" : "shipping");
   const [stats, setStats] = useState<Stats | null>(null);
+  const [userRoleFilter, setUserRoleFilter] = useState("");
   const [users, setUsers] = useState<User[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryTree, setCategoryTree] = useState<Category[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [isSavingProduct, setIsSavingProduct] = useState(false);
+  const [productDefaultCategoryId, setProductDefaultCategoryId] =
+    useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(
     null,
   );
@@ -228,6 +245,16 @@ export function AdminDashboard({
     nameAr: "",
     slug: "",
     image: "",
+    parentId: "",
+  });
+  const [selectedBrand, setSelectedBrand] = useState<Brand | null>(null);
+  const [isBrandDialogOpen, setIsBrandDialogOpen] = useState(false);
+  const [isSavingBrand, setIsSavingBrand] = useState(false);
+  const [brandForm, setBrandForm] = useState({
+    name: "",
+    nameAr: "",
+    slug: "",
+    logo: "",
   });
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [merchantStats, setMerchantStats] = useState({
@@ -243,12 +270,7 @@ export function AdminDashboard({
     "all" | "pending" | "approved"
   >("all");
   const [governorates, setGovernorates] = useState<Governorate[]>([]);
-  const [govForm, setGovForm] = useState({
-    name: "",
-    nameAr: "",
-    deliveryFee: "",
-  });
-  const [isSavingGov, setIsSavingGov] = useState(false);
+  const [isLoadingGovernorates, setIsLoadingGovernorates] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [adminQuery, setAdminQuery] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -265,54 +287,15 @@ export function AdminDashboard({
     hasBaseline: false,
   });
 
-  // (جميع دوال useEffect و fetch كما هي بدون تغيير)
-  useEffect(() => {
-    fetchStats();
-    fetchCategories();
-    fetchOrders();
-    fetchUsers();
-  }, []);
-  // ⚡ التحديث اللحظي: يغطي كل التبويبات — أي تغيير في المتجر
-  // (طلب جديد، منتج، تاجر…) ينعكس على اللوحة فوراً بدون تحديث الصفحة.
-  useEffect(() => {
-    const refreshVisible = () => {
-      fetchStats();
-      fetchOrders();
-      if (activeTab === "products") fetchProducts();
-      if (activeTab === "categories") fetchCategories();
-      if (activeTab === "users") fetchUsers();
-      if (activeTab === "merchants")
-        fetchMerchants(merchantFilter === "all" ? undefined : merchantFilter);
-    };
-
-    const unsubscribeStore = subscribeToChannel(
-      CHANNELS.PUBLIC,
-      "store:updated",
-      () => {
-        refreshVisible();
-      },
-    );
-
-    const unsubscribeUser = subscribeToChannel(
-      CHANNELS.user(user.id),
-      "user:notification",
-      () => {
-        refreshVisible();
-      },
-    );
-
-    return () => {
-      unsubscribeStore();
-      unsubscribeUser();
-    };
-  }, [user.id, activeTab, merchantFilter]);
-
-  // تحديث دوري احتياطي (60 ثانية) لضمان التوازن
-  useEffect(() => {
-    const timer = setInterval(() => refreshAll(true), 60000);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const fetchBrands = async () => {
+    try {
+      const response = await fetch("/api/brands");
+      const data = await response.json();
+      setBrands(data.brands || []);
+    } catch {
+      setBrands([]);
+    }
+  };
 
   // ====== حساب بيانات الرسوم البيانية ونسب النمو (من الطلبات الحقيقية) ======
   const computeCharts = (
@@ -451,22 +434,14 @@ export function AdminDashboard({
     }
   };
   const fetchCategories = async () => {
-    /* ... بدون تغيير */ try {
+    try {
       const response = await fetch("/api/categories");
       const data = await response.json();
       setCategories(data.categories || []);
+      setCategoryTree(data.tree || []);
     } catch {
-      setCategories([
-        { id: "perfumes", name: "Perfumes", nameAr: "عطور", slug: "perfumes" },
-        { id: "makeup", name: "Makeup", nameAr: "مكياج", slug: "makeup" },
-        {
-          id: "accessories",
-          name: "Accessories",
-          nameAr: "أكسسوارات",
-          slug: "accessories",
-        },
-        { id: "skincare", name: "Skincare", nameAr: "عناية", slug: "skincare" },
-      ]);
+      setCategories([]);
+      setCategoryTree([]);
     }
   };
   const fetchMerchants = async (status?: "pending" | "approved") => {
@@ -486,52 +461,32 @@ export function AdminDashboard({
     }
   };
   const fetchGovernorates = async () => {
-    /* ... بدون تغيير */ try {
-      const token = getAuthToken();
-      const response = await fetch("/api/governorates", {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      const data = await response.json();
-      if (data.success) setGovernorates(data.governorates);
-    } catch {}
-  };
-  const handleAddGovernorate = async () => {
-    /* ... بدون تغيير */ if (
-      !govForm.name ||
-      !govForm.nameAr ||
-      !govForm.deliveryFee
-    ) {
-      toast.error("خطأ", "يرجى ملء جميع الحقول");
-      return;
-    }
-    setIsSavingGov(true);
+    setIsLoadingGovernorates(true);
     try {
-      const token = getAuthToken();
-      const response = await fetch("/api/governorates", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(govForm),
+      const response = await fetchWithAuth("/api/governorates?all=true", {
+        cache: "no-store",
       });
-      const data = await response.json();
-      if (data.success) {
-        toast.success("تم", "تم إضافة المحافظة بنجاح");
-        setGovForm({ name: "", nameAr: "", deliveryFee: "" });
-        fetchGovernorates();
-      } else {
-        toast.error("خطأ");
+      if (!response.ok) {
+        setGovernorates([]);
+        return;
       }
+      const data = await response.json();
+      setGovernorates(data.success ? data.governorates || [] : []);
     } catch {
-      toast.error("خطأ", "حدث خطأ في الاتصال");
+      setGovernorates([]);
     } finally {
-      setIsSavingGov(false);
+      setIsLoadingGovernorates(false);
     }
   };
-  const openNewCategory = () => {
+  const openNewCategory = (parent?: Category) => {
     setSelectedCategory(null);
-    setCategoryForm({ name: "", nameAr: "", slug: "", image: "" });
+    setCategoryForm({
+      name: "",
+      nameAr: "",
+      slug: "",
+      image: "",
+      parentId: parent?.id || "",
+    });
     setIsCategoryDialogOpen(true);
   };
   const openEditCategory = (category: Category) => {
@@ -541,15 +496,22 @@ export function AdminDashboard({
       nameAr: category.nameAr,
       slug: category.slug,
       image: category.image || "",
+      parentId: category.parentId || "",
     });
     setIsCategoryDialogOpen(true);
   };
   const resetCategoryForm = () => {
-    setCategoryForm({ name: "", nameAr: "", slug: "", image: "" });
+    setCategoryForm({
+      name: "",
+      nameAr: "",
+      slug: "",
+      image: "",
+      parentId: "",
+    });
     setSelectedCategory(null);
   };
   const handleSaveCategory = async () => {
-    /* ... بدون تغيير */ if (!categoryForm.name || !categoryForm.nameAr) {
+    if (!categoryForm.name || !categoryForm.nameAr) {
       toast.error("خطأ", "يرجى ملء اسم التصنيف بالعربي والإنجليزي");
       return;
     }
@@ -567,12 +529,13 @@ export function AdminDashboard({
       });
       const data = await response.json();
       if (data.success) {
-        toast.info("تم");
+        toast.success("تم", selectedCategory ? "تم تحديث القسم" : "تم إنشاء القسم");
         setIsCategoryDialogOpen(false);
         resetCategoryForm();
         fetchCategories();
+        fetchProducts();
       } else {
-        toast.error("خطأ");
+        toast.error("تعذّر الحفظ", data.error || "حدث خطأ غير متوقع");
       }
     } catch {
       toast.error("خطأ", "حدث خطأ في الاتصال");
@@ -581,28 +544,112 @@ export function AdminDashboard({
     }
   };
   const handleDeleteCategory = async (categoryId: string) => {
+    const category = categories.find((item) => item.id === categoryId);
     const confirmed = await confirm({
-      title: "تأكيد حذف التصنيف",
-      description: "سيتم حذف هذا التصنيف وكل المنتجات المرتبطة به. لا يمكن التراجع عن هذه الخطوة.",
-      confirmText: "حذف التصنيف",
+      title: "تأكيد حذف القسم",
+      description:
+        "لن يُحذف أي قسم يحتوي على منتجات أو أقسام فرعية. احذف أو انقل المحتوى أولاً.",
+      confirmText: "حذف القسم",
       variant: "danger",
     });
     if (!confirmed) return;
     try {
-      const response = await fetchWithAuth(`/api/categories?categoryId=${categoryId}`, {
-        method: "DELETE",
-      });
+      const response = await fetchWithAuth(
+        `/api/categories?categoryId=${categoryId}`,
+        { method: "DELETE" },
+      );
       const data = await response.json();
       if (data.success) {
-        toast.success("تم", "تم حذف التصنيف");
+        toast.success("تم", `تم حذف قسم «${category?.nameAr || ""}»`);
         fetchCategories();
+        fetchProducts();
       } else {
-        toast.error("خطأ");
+        toast.error("تعذّر الحذف", data.error || "حدث خطأ غير متوقع");
       }
     } catch {
       toast.error("خطأ", "حدث خطأ أثناء الحذف");
     }
   };
+  const openNewBrand = () => {
+    setSelectedBrand(null);
+    setBrandForm({ name: "", nameAr: "", slug: "", logo: "" });
+    setIsBrandDialogOpen(true);
+  };
+  const openEditBrand = (brand: Brand) => {
+    setSelectedBrand(brand);
+    setBrandForm({
+      name: brand.name,
+      nameAr: brand.nameAr,
+      slug: brand.slug,
+      logo: brand.logo || "",
+    });
+    setIsBrandDialogOpen(true);
+  };
+  const resetBrandForm = () => {
+    setBrandForm({ name: "", nameAr: "", slug: "", logo: "" });
+    setSelectedBrand(null);
+  };
+  const handleSaveBrand = async () => {
+    if (!brandForm.name.trim() || !brandForm.nameAr.trim()) {
+      toast.error("بيانات ناقصة", "اسم الماركة بالعربي والإنجليزي مطلوب");
+      return;
+    }
+    setIsSavingBrand(true);
+    try {
+      const response = await fetchWithAuth(
+        selectedBrand ? `/api/brands/${selectedBrand.id}` : "/api/brands",
+        {
+          method: selectedBrand ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(brandForm),
+        },
+      );
+      const data = await response.json();
+      if (data.success) {
+        toast.success(
+          "تم",
+          selectedBrand ? "تم تحديث الماركة" : "تمت إضافة الماركة",
+        );
+        setIsBrandDialogOpen(false);
+        resetBrandForm();
+        fetchBrands();
+        fetchProducts();
+      } else {
+        toast.error("تعذّر الحفظ", data.error || "حدث خطأ غير متوقع");
+      }
+    } catch {
+      toast.error("خطأ", "حدث خطأ أثناء حفظ الماركة");
+    } finally {
+      setIsSavingBrand(false);
+    }
+  };
+  const handleDeleteBrand = async (brandId: string) => {
+    const brand = brands.find((item) => item.id === brandId);
+    const confirmed = await confirm({
+      title: "حذف الماركة",
+      description:
+        "لا يمكن حذف ماركة مرتبطة بمنتجات. أزل الماركة من منتجاتها أولاً.",
+      confirmText: "حذف الماركة",
+      variant: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      const response = await fetchWithAuth(`/api/brands/${brandId}`, {
+        method: "DELETE",
+      });
+      const data = await response.json();
+      if (data.success) {
+        toast.success("تم", `تم حذف ماركة «${brand?.nameAr || ""}»`);
+        fetchBrands();
+        fetchProducts();
+      } else {
+        toast.error("تعذّر الحذف", data.error || "حدث خطأ غير متوقع");
+      }
+    } catch {
+      toast.error("خطأ", "حدث خطأ أثناء حذف الماركة");
+    }
+  };
+
   const handleMerchantApproval = async (
     merchantId: string,
     approved: boolean,
@@ -639,18 +686,28 @@ export function AdminDashboard({
       setProducts(data.products || []);
     } catch {}
   };
+  const refreshCatalog = () => {
+    void fetchProducts();
+    void fetchCategories();
+    void fetchBrands();
+  };
+  const handleToolbarRefresh = () => {
+    void refreshAll(true);
+    if (activeTab === "catalog") refreshCatalog();
+  };
   useEffect(() => {
-    if (activeTab === "products" && products.length === 0) fetchProducts();
-  }, [activeTab, products.length]);
+    void Promise.resolve().then(() => {
+      if (activeTab === "users" && users.length === 0) fetchUsers();
+      if (activeTab === "orders" && orders.length === 0) fetchOrders();
+      if (activeTab === "shipping" && (isAdmin || isGovernoratesStaff))
+        void fetchGovernorates();
+    });
+  }, [activeTab, users.length, orders.length, isAdmin, isGovernoratesStaff]);
   useEffect(() => {
-    if (activeTab === "users" && users.length === 0) fetchUsers();
-    if (activeTab === "orders" && orders.length === 0) fetchOrders();
-    if (activeTab === "governorates" && governorates.length === 0)
-      fetchGovernorates();
-  }, [activeTab, users.length, orders.length, governorates.length]);
-  useEffect(() => {
-    if (activeTab === "merchants")
+    if (activeTab !== "merchants") return;
+    void Promise.resolve().then(() => {
       fetchMerchants(merchantFilter === "all" ? undefined : merchantFilter);
+    });
   }, [activeTab, merchantFilter]);
   const handleToggleUserStatus = async (userId: string, isActive: boolean) => {
     /* ... بدون تغيير */ try {
@@ -803,16 +860,18 @@ export function AdminDashboard({
       hour: "2-digit",
       minute: "2-digit",
     });
-  const openNewProduct = () => {
+  const openNewProduct = (categoryId?: string) => {
     setSelectedProduct(null);
+    setProductDefaultCategoryId(categoryId || "");
     setIsProductDialogOpen(true);
   };
   const openEditProduct = (product: Product) => {
     setSelectedProduct(product);
+    setProductDefaultCategoryId(product.categoryId || "");
     setIsProductDialogOpen(true);
   };
   const handleSaveProduct = async (productData: any) => {
-    /* ... بدون تغيير */ setIsSavingProduct(true);
+    setIsSavingProduct(true);
     try {
       const isEditing = !!selectedProduct;
       const url = isEditing
@@ -826,13 +885,19 @@ export function AdminDashboard({
       });
       const data = await response.json();
       if (data.success) {
-        toast.info("تم");
+        toast.success(
+          "تم",
+          isEditing ? "تم تحديث المنتج" : "تمت إضافة المنتج",
+        );
         setIsProductDialogOpen(false);
         setSelectedProduct(null);
+        setProductDefaultCategoryId("");
         fetchProducts();
+        fetchCategories();
+        fetchBrands();
         fetchStats();
       } else {
-        toast.error("خطأ");
+        toast.error("تعذّر الحفظ", data.error || "حدث خطأ غير متوقع");
       }
     } catch {
       toast.error("خطأ", "حدث خطأ في الاتصال");
@@ -856,54 +921,122 @@ export function AdminDashboard({
       if (data.success) {
         toast.success("تم", "تم حذف المنتج");
         fetchProducts();
+        fetchCategories();
         fetchStats();
+      } else {
+        toast.error("تعذّر الحذف", data.error || "حدث خطأ غير متوقع");
       }
     } catch {
       toast.error("خطأ", "حدث خطأ أثناء الحذف");
     }
   };
   const handleToggleFeatured = async (product: Product) => {
-    /* ... بدون تغيير */ try {
-      const response = await fetchWithAuth("/api/products", {
+    try {
+      const response = await fetchWithAuth(`/api/products/${product.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: product.id,
-          isFeatured: !product.isFeatured,
-        }),
+        body: JSON.stringify({ isFeatured: !product.isFeatured }),
       });
-      if (response.ok) {
-        toast.info("تم");
+      const data = await response.json();
+      if (data.success) {
+        toast.success(
+          "تم",
+          product.isFeatured ? "أُزيل تمييز المنتج" : "تم تمييز المنتج",
+        );
         fetchProducts();
+      } else {
+        toast.error("تعذّر التحديث", data.error || "حدث خطأ غير متوقع");
       }
-    } catch {}
+    } catch {
+      toast.error("خطأ", "حدث خطأ أثناء تحديث المنتج");
+    }
   };
 
-  const tabItems = [
-    { id: "overview", label: "نظرة عامة", icon: TrendingUp },
-    { id: "users", label: "المستخدمين", icon: Users },
-    { id: "orders", label: "الطلبات", icon: Package },
-    { id: "products", label: "المنتجات", icon: ShoppingBag },
-    { id: "categories", label: "التصنيفات", icon: Tag },
-    {
-      id: "merchants",
-      label: "التجار",
-      icon: Store,
-      badge: merchantStats.pending,
-    },
-    { id: "governorates", label: "المحافظات", icon: MapPin },
-    { id: "ads", label: "الواجهة والإعلانات", icon: Megaphone },
-    { id: "storage", label: "التخزين", icon: HardDrive },
-  ];
+  // صلاحيات الموظف: تُحمّل من نفس محرك الخادم، وتحدد هل يدخل لوحة مقيّدة.
+  // وُضعت بعد تعريف دوال الجلب لتفادي قراءتها قبل تعريفها.
+  useEffect(() => {
+    let active = true;
+    void loadMyPermissions(true).then((list) => {
+      if (!active) return;
+      const capabilities = getGovernorateCapabilities(list, isAdmin);
+      setGovCapabilities(capabilities);
+      setIsGovernoratesStaff(!isAdmin && capabilities.canView);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin]);
+
+  // (جميع دوال useEffect و fetch كما هي بدون تغيير)
+  useEffect(() => {
+    if (!isAdmin) return;
+    void Promise.resolve().then(() => {
+      fetchStats();
+      fetchCategories();
+      fetchOrders();
+      fetchUsers();
+    });
+  }, [isAdmin]);
+
+  // ⚡ التحديث اللحظي: يغطي كل التبويبات — أي تغيير في المتجر
+  // (طلب جديد، منتج، تاجر…) ينعكس على اللوحة فوراً بدون تحديث الصفحة.
+  useEffect(() => {
+    const refreshVisible = () => {
+      if (isGovernoratesStaff || activeTab === "shipping") {
+        void fetchGovernorates();
+        return;
+      }
+      if (!isAdmin) return;
+      fetchStats();
+      fetchOrders();
+      if (activeTab === "catalog") {
+        fetchProducts();
+        fetchCategories();
+        fetchBrands();
+      }
+      if (activeTab === "users") fetchUsers();
+      if (activeTab === "merchants")
+        fetchMerchants(merchantFilter === "all" ? undefined : merchantFilter);
+    };
+
+    const unsubscribeStore = subscribeToChannel(
+      CHANNELS.PUBLIC,
+      "store:updated",
+      () => {
+        refreshVisible();
+      },
+    );
+
+    const unsubscribeUser = subscribeToChannel(
+      CHANNELS.user(user.id),
+      "user:notification",
+      () => {
+        refreshVisible();
+      },
+    );
+
+    return () => {
+      unsubscribeStore();
+      unsubscribeUser();
+    };
+  }, [user.id, activeTab, merchantFilter, isAdmin, isGovernoratesStaff]);
+
+  // تحديث دوري احتياطي (60 ثانية) لضمان التوازن
+  useEffect(() => {
+    if (!isAdmin) return;
+    const timer = setInterval(() => refreshAll(true), 60000);
+    return () => clearInterval(timer);
+  }, [isAdmin]);
 
   const TAB_TITLES: Record<string, string> = {
     overview: "نظرة عامة",
     orders: "الطلبات",
     users: "المستخدمون",
-    products: "المنتجات",
-    categories: "التصنيفات",
+    staff: "الصلاحيات والأدوار",
+    audit: "سجل التدقيق",
+    catalog: "الكتالوج",
     merchants: "التجار",
-    shipping: "المحافظات",
+    shipping: "المحافظات والتوصيل",
     ads: "الإعلانات",
     storage: "التخزين",
   };
@@ -942,6 +1075,7 @@ export function AdminDashboard({
           <AdminNav
             activeTab={activeTab}
             onSelect={setActiveTab}
+            allowedTabs={isGovernoratesStaff ? ["shipping"] : undefined}
             onViewStore={() => {
               onViewStore?.();
               setIsSidebarOpen(false);
@@ -949,7 +1083,9 @@ export function AdminDashboard({
           />
 
           {/* SEC-029: روابط الأمان — الأجهزة + إعادة التحقق */}
-          <div className="mt-auto flex flex-col gap-2 border-t pt-3">
+          <div
+            className={`mt-auto flex flex-col gap-2 border-t pt-3 ${isGovernoratesStaff ? "hidden" : ""}`}
+          >
             <Link
               href="/dashboard/devices"
               className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-[var(--z-surface)]"
@@ -991,24 +1127,39 @@ export function AdminDashboard({
           <main className="mx-auto w-full max-w-[1500px] flex-1 px-3 py-4 sm:px-4 lg:px-6 lg:py-6">
             <Tabs
               value={activeTab}
-              onValueChange={setActiveTab}
+              onValueChange={(value) => {
+                setActiveTab(value);
+                if (value === "catalog") refreshCatalog();
+              }}
               dir="rtl"
             >
-              <AdminToolbar
-                query={adminQuery}
-                onQueryChange={setAdminQuery}
-                onRefresh={() => refreshAll(true)}
-                refreshing={isRefreshing}
-                searchHint={
-                  activeTab === "users"
-                    ? "بحث في المستخدمين"
-                    : activeTab === "orders"
-                      ? "بحث في الطلبات"
-                      : "بحث في الطلبات والمستخدمين"
-                }
-              />
+              {!isGovernoratesStaff && activeTab !== "shipping" && (
+                <AdminToolbar
+                  query={adminQuery}
+                  onQueryChange={setAdminQuery}
+                  onRefresh={handleToolbarRefresh}
+                  refreshing={isRefreshing}
+                  searchHint={
+                    activeTab === "users"
+                      ? "بحث في المستخدمين"
+                      : activeTab === "orders"
+                        ? "بحث في الطلبات"
+                        : activeTab === "catalog"
+                          ? "بحث في الكتالوج"
+                          : "بحث في الطلبات والمستخدمين"
+                  }
+                />
+              )}
           {/* Overview Tab */}
           <TabsContent value="overview">
+            <AdminUserStatsCards
+              users={stats?.users}
+              onSelect={(role) => {
+                setUserRoleFilter(role);
+                setActiveTab("users");
+              }}
+            />
+            <div className="mt-4">
             <AdminOverview
               loading={isLoading}
               stats={stats}
@@ -1021,15 +1172,23 @@ export function AdminDashboard({
               formatDate={formatDate}
               onNavigate={setActiveTab}
             />
+            </div>
           </TabsContent>
                     <TabsContent value="users">
             <AdminUsersTab
               users={users}
+              initialRole={userRoleFilter}
               onRefresh={fetchUsers}
               handleToggleUserStatus={handleToggleUserStatus}
               handleUpdateRole={handleUpdateRole}
               formatDate={formatDate}
             />
+          </TabsContent>
+          <TabsContent value="staff">
+            <StaffTab />
+          </TabsContent>
+          <TabsContent value="audit">
+            <AuditLogTab />
           </TabsContent>
           <TabsContent value="orders">
             <AdminOrdersTab
@@ -1042,32 +1201,34 @@ export function AdminDashboard({
               getStatusBadge={getStatusBadge}
             />
           </TabsContent>
-          <TabsContent value="products">
-            <ProductsTab
+          <TabsContent value="catalog">
+            <CatalogTab
+              categories={categoryTree}
+              brands={brands}
               products={products}
-              onRefresh={fetchProducts}
+              onRefresh={() => {
+                fetchProducts();
+                fetchCategories();
+                fetchBrands();
+              }}
+              onNewCategory={() => openNewCategory()}
+              onAddSubcategory={(parent) => openNewCategory(parent)}
+              onEditCategory={openEditCategory}
+              onDeleteCategory={handleDeleteCategory}
               onNewProduct={openNewProduct}
               onEditProduct={openEditProduct}
               onDeleteProduct={handleDeleteProduct}
               onToggleFeatured={handleToggleFeatured}
-            />
-          </TabsContent>
-          <TabsContent value="categories">
-            <CategoriesTab
-              categories={categories}
-              onRefresh={fetchCategories}
-              onNewCategory={openNewCategory}
-              onEditCategory={openEditCategory}
-              onDeleteCategory={handleDeleteCategory}
+              onNewBrand={openNewBrand}
+              onEditBrand={openEditBrand}
+              onDeleteBrand={handleDeleteBrand}
             />
           </TabsContent>
           <TabsContent value="shipping">
             <GovernoratesTab
               governorates={governorates}
-              govForm={govForm}
-              setGovForm={setGovForm}
-              isSavingGov={isSavingGov}
-              onAddGovernorate={handleAddGovernorate}
+              capabilities={govCapabilities}
+              isLoading={isLoadingGovernorates}
               onRefresh={fetchGovernorates}
             />
           </TabsContent>
@@ -1133,6 +1294,7 @@ export function AdminDashboard({
             <AdminNav
               activeTab={activeTab}
               onSelect={setActiveTab}
+              allowedTabs={isGovernoratesStaff ? ["shipping"] : undefined}
               onViewStore={() => {
                 onViewStore?.();
                 setIsSidebarOpen(false);
@@ -1156,9 +1318,12 @@ export function AdminDashboard({
         onClose={() => {
           setIsProductDialogOpen(false);
           setSelectedProduct(null);
+          setProductDefaultCategoryId("");
         }}
         categories={categories}
+        brands={brands}
         selectedProduct={selectedProduct}
+        defaultCategoryId={productDefaultCategoryId}
         userId={user.id}
         isSaving={isSavingProduct}
         onSave={handleSaveProduct}
@@ -1169,9 +1334,20 @@ export function AdminDashboard({
         categoryForm={categoryForm}
         setCategoryForm={setCategoryForm}
         selectedCategory={selectedCategory}
+        categories={categoryTree}
         isSaving={isSavingCategory}
         onSave={handleSaveCategory}
         onReset={resetCategoryForm}
+      />
+      <BrandDialog
+        isOpen={isBrandDialogOpen}
+        onOpenChange={setIsBrandDialogOpen}
+        brandForm={brandForm}
+        setBrandForm={setBrandForm}
+        selectedBrand={selectedBrand}
+        isSaving={isSavingBrand}
+        onSave={handleSaveBrand}
+        onReset={resetBrandForm}
       />
       <MerchantDetailsDialog
         isOpen={isMerchantDialogOpen}

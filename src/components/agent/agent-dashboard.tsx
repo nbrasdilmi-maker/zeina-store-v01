@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Agent Dashboard (المندوبة)
  * Allows agents to manage products, view orders, and chat with customers
  */
@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from "react";
 import { fetchWithAuth, hasPermission } from "@/lib/api-client";
+import { roleLabel } from "@/lib/role-labels";
 import { motion } from "framer-motion";
 import { NotificationBell } from "../layout/notification-bell";
 import { ThemeToggle } from "@/components/admin/admin-theme-toggle";
@@ -76,6 +77,14 @@ import { useConfirm } from "@/components/shared/confirm-dialog";
 import { uploadImage } from "@/lib/upload";
 import { ProductFormDialog } from "@/components/shared/product-form-dialog";
 import panelStyles from "../customer/customer-dashboard.module.css";
+import {
+  AgentOrderSubTabs,
+  AgentStatsCards,
+  AgentStoreOrdersMobileCards,
+} from "./agent-professional";
+import professionalStyles from "./agent-professional.module.css";
+import { AgentDashboardHeader } from "./agent-shell";
+import { AgentMyOrders, type AgentOrderDTO } from "./agent-my-orders";
 
 // WhatsApp number
 const WHATSAPP_NUMBER = "967780655615";
@@ -162,13 +171,12 @@ export function AgentDashboard({
   const [activeTab, setActiveTab] = useState("products");
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [completedOrders, setCompletedOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<AgentOrderDTO[]>([]);
+  const [completedOrders, setCompletedOrders] = useState<AgentOrderDTO[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   // --- متغيرات جديدة لطلبيات المتجر (الخطوة الأولى) ---
   const [storeOrders, setStoreOrders] = useState<QueueOrder[]>([]); // طابور الطلبات المتاحة (AUD-1A-02)
   const [orderSubTab, setOrderSubTab] = useState("my-orders"); // للتبديل بين "طلبياتي" و "طلبيات المتجر"
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isOrderDialogOpen, setIsOrderDialogOpen] = useState(false);
 
   // Product dialog state
@@ -252,81 +260,18 @@ export function AgentDashboard({
         setStoreOrders(data.orders || []);
       }
 
-      // AUD-1A-01: GET /api/orders needs the session identity.
-      // النطاق من الخادم: طلبات المندوبة المسندة إليها فقط.
-      const ordersRes = await fetchWithAuth("/api/orders");
+      // DTO آمن من الخادم: بيانات تشغيلية فقط + إيراد مجمّع.
+      const ordersRes = await fetchWithAuth("/api/agent/orders");
       if (ordersRes.ok) {
         const data = await ordersRes.json();
-        const allOrders = data.orders || [];
-
-        // --- الإضافة الذكية: الفلترة والحساب ---
-        // 1. استخراج أسماء منتجات المندوب
-        const agentProductNames = agentProductsList.map((p) => p.nameAr);
-
-        // 2. جلب الطلبات اللي فيها منتج واحد على الأقل من منتجات المندوب
-        const agentOrders = allOrders.filter((order: Order) =>
-          order.items.some((item) =>
-            agentProductNames.includes(item.product?.nameAr),
-          ),
-        );
-
-        // 3. حساب الأرباح لمنتجات المندوب فقط داخل هذه الطلبات
-        let totalRevenue = 0;
-        agentOrders.forEach((order: Order) => {
-          if (order.status === "COMPLETED") {
-            order.items.forEach((item) => {
-              if (agentProductNames.includes(item.product?.nameAr)) {
-                totalRevenue += item.price * item.quantity;
-              }
-            });
-          }
-        });
-        // --- نهاية الإضافة ---
-
-        // // Separate pending and completed orders (نستخدم agentOrders بدلاً من allOrders)
-        // setOrders(agentOrders.filter((o: Order) => o.status !== "COMPLETED" && o.status !== "CANCELLED"));
-        // setCompletedOrders(agentOrders.filter((o: Order) => o.status === "COMPLETED"));
-        // setStats(prev => ({
-        //   ...prev,
-        //   orders: agentOrders.filter((o: Order) => o.status !== "COMPLETED").length,
-        //   revenue: totalRevenue // نستخدم الأرباح الصافية المحسوبة فوق
-        // }));
-
-        // --- فصل "طلبياتي" ---
-
-        // 1. طلبياتي: إما طلبات تحتوي على منتجاتي، أو طلبات قمت أنا باستلامها (agentId يطابقني)
-        const myOrders = allOrders.filter(
-          (order: Order) =>
-            (order as any).agentId === user.id ||
-            order.items.some((item) =>
-              agentProductNames.includes(item.product?.nameAr),
-            ),
-        );
-
-        // 2. طلبات المتجر العامة: هي كل الطلبات الباقية التي لا تخصني حالياً
-        const generalStoreOrders = allOrders.filter(
-          (order: Order) =>
-            !myOrders.some((myOrder) => myOrder.id === order.id),
-        );
-
-        // حفظ "طلبياتي"
-        setOrders(
-          myOrders.filter(
-            (o: Order) => o.status !== "COMPLETED" && o.status !== "CANCELLED",
-          ),
-        );
-        setCompletedOrders(
-          myOrders.filter((o: Order) => o.status === "COMPLETED"),
-        );
-
-        // تحديث إحصائيات المندوب لتشمل طلباته الخاصة فقط
+        const myOrders: AgentOrderDTO[] = Array.isArray(data.orders) ? data.orders : [];
+        setOrders(myOrders.filter((order) => order.status !== "COMPLETED" && order.status !== "CANCELLED"));
+        setCompletedOrders(myOrders.filter((order) => order.status === "COMPLETED"));
         setStats((prev) => ({
           ...prev,
-          orders: myOrders.filter((o: Order) => o.status !== "COMPLETED")
-            .length,
-          revenue: totalRevenue,
+          orders: myOrders.filter((order) => order.status !== "COMPLETED").length,
+          revenue: Number(data.revenue) || 0,
         }));
-        // --- نهاية التعديل ---
       }
     } catch (error) {
       console.error("Fetch error:", error);
@@ -455,7 +400,7 @@ export function AgentDashboard({
         toast.success("تم", "تم استلام الطلب وتحويله إلى عهدتك بنجاح 📦");
         fetchData(); // تحديث الواجهة فوراً
       } else if (response.status === 409) {
-        toast.error("الطلب محجوز", "سبقتك مندوبة أخرى إلى استلام هذا الطلب");
+        toast.error("الطلب محجوز", "سبقك مساعد آخر إلى استلام هذا الطلب");
         fetchData();
       } else {
         toast.error("خطأ", "تعذّر استلام الطلب، حاولي مرة أخرى");
@@ -480,126 +425,20 @@ export function AgentDashboard({
 
   return (
     <div className={`${panelStyles.panel} zpanel`} data-zpanel="">
-      {/* Header */}
-      <header className={panelStyles.header}>
-        <div className="container mx-auto px-4">
-          <div className={panelStyles.headerInner}>
-            <div className="flex items-center gap-2 min-w-0">
-              <OptimizedImage
-                src="/zeina-logo-header.webp"
-                alt="زينة"
-                width={600}
-                height={200}
-                sizes="120px"
-                loading="eager"
-                className={panelStyles.brandImg}
-              />
-              <Badge className={panelStyles.roleBadge}>مندوب</Badge>
-            </div>
-
-            <div className={panelStyles.actions}>
-              {/* View Store Button */}
-              {onViewStore && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={onViewStore}
-                  className={`${panelStyles.hideMobile} ${panelStyles.outlineBtn} gap-2 px-3`}
-                >
-                  <Home className="h-4 w-4" />
-                  المتجر
-                </Button>
-              )}
-              {/* زر رسوم التوصيل للمندوبة */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={openDeliveryDialog}
-                className={`${panelStyles.hideMobile} ${panelStyles.outlineBtn} gap-2 px-3`}
-              >
-                <MapPin className="h-4 w-4" />
-                رسوم التوصيل
-              </Button>
-
-              <ThemeToggle className={panelStyles.iconBtn} />
-              <NotificationBell userId={user.id} />
-
-              <div className="flex items-center gap-2">
-                <Avatar className={panelStyles.avatar}>
-                  <AvatarFallback className="bg-[var(--z-accent)] text-[var(--z-on-cta)]">
-                    {user.name.charAt(0)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="hidden md:block">
-                  <p className="text-sm font-medium">{user.name}</p>
-                  <p className="text-xs text-[var(--z-text-muted)]">
-                    مندوب
-                  </p>
-                </div>
-              </div>
-
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onLogout}
-                className={panelStyles.iconBtn}
-                aria-label="تسجيل الخروج"
-              >
-                <LogOut className="h-5 w-5" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <AgentDashboardHeader
+        userId={user.id}
+        userName={user.name}
+        onViewStore={onViewStore}
+        onOpenDeliveryDialog={openDeliveryDialog}
+        onLogout={onLogout}
+      />
 
       <div className={panelStyles.content}>
-        {/* === بطاقات الإحصائيات الجديدة === */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <Card className="border-0 shadow-md border-r-4 border-purple-500">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-sm text-[var(--muted-foreground)]">
-                  منتجاتي بالموقع
-                </p>
-                <p className="text-2xl font-bold mt-1">{stats.products}</p>
-              </div>
-              <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center">
-                <ShoppingBag className="h-5 w-5 text-purple-600" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-md border-r-4 border-blue-500">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-sm text-[var(--muted-foreground)]">
-                  طلبات قيد التنفيذ
-                </p>
-                <p className="text-2xl font-bold mt-1">{stats.orders}</p>
-              </div>
-              <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
-                <Package className="h-5 w-5 text-blue-600" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-md border-r-4 border-green-500">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-sm text-[var(--muted-foreground)]">
-                  مبيعاتي المنجزة
-                </p>
-                <p className="text-2xl font-bold mt-1 text-green-600">
-                  {formatCurrency(stats.revenue)}
-                </p>
-              </div>
-              <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center">
-                <DollarSign className="h-5 w-5 text-green-600" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-        {/* ================================== */}
+        <AgentStatsCards
+          stats={stats}
+          formatCurrency={formatCurrency}
+          onSelect={setActiveTab}
+        />
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className={panelStyles.tabsList}>
             <TabsTrigger value="products" className={`${panelStyles.tabTrigger} gap-2`}>
@@ -727,47 +566,24 @@ export function AgentDashboard({
           <TabsContent value="orders">
             {/* <div className="space-y-6"> */}
 
-            {/* --- 1. أزرار التبديل بين طلبياتي وطلبات المتجر (الخطوة الثالثة) --- */}
-            <div className="flex gap-2 mb-6 bg-white p-1 rounded-lg w-fit border shadow-sm">
-              <Button
-                variant={orderSubTab === "my-orders" ? "default" : "ghost"}
-                onClick={() => setOrderSubTab("my-orders")}
-                className={
-                  orderSubTab === "my-orders"
-                    ? "bg-purple-600 text-white hover:bg-purple-700"
-                    : "text-gray-600"
-                }
-                size="sm"
-              >
-                <Package className="h-4 w-4 ml-2" />
-                طلبياتي الخاصة
-              </Button>
-              <Button
-                variant={orderSubTab === "store-orders" ? "default" : "ghost"}
-                onClick={() => setOrderSubTab("store-orders")}
-                className={
-                  orderSubTab === "store-orders"
-                    ? "bg-blue-600 text-white hover:bg-blue-700"
-                    : "text-gray-600"
-                }
-                size="sm"
-              >
-                <Store className="h-4 w-4 ml-2" />
-                طلبات المتجر (للمساعدة)
-                {storeOrders.length > 0 && (
-                  <Badge className="mr-2 bg-red-500 text-white">
-                    {storeOrders.length}
-                  </Badge>
-                )}
-              </Button>
-            </div>
+            <AgentOrderSubTabs
+              active={orderSubTab}
+              storeCount={storeOrders.length}
+              onChange={setOrderSubTab}
+            />
 
             {/* --- 2. عرض طلبات المتجر (ستكون مخفية حتى يضغط المندوب على الزر) --- */}
             <div
               className={orderSubTab === "store-orders" ? "block" : "hidden"}
             >
-              {/* سيتم وضع جدول الإدارة الفخم هنا في الخطوة الرابعة */}
-              <Card className="border-0 shadow-lg mt-4 overflow-hidden">
+              <div className="md:hidden">
+                <AgentStoreOrdersMobileCards
+                  orders={storeOrders}
+                  onClaim={handleClaimOrder}
+                  busyId={null}
+                />
+              </div>
+              <Card className={`${professionalStyles.hideTableOnMobile} border-0 shadow-lg mt-4 overflow-hidden`}>
                 <CardHeader className="bg-blue-50/50 pb-4 border-b">
                   <CardTitle className="text-blue-900 flex items-center gap-2 text-lg">
                     <Store className="h-5 w-5 text-blue-600" />
@@ -876,212 +692,21 @@ export function AgentDashboard({
               </Card>
             </div>
 
-            {/* --- 3. عرض طلبياتي (الكود القديم محمي ومغلف داخل هذا الـ div الجديد) --- */}
-            <div
-              className={`space-y-6 ${orderSubTab === "my-orders" ? "block" : "hidden"}`}
-            >
-              {/* Pending Orders */}
-              <Card className="border-0 shadow-lg">
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle>الطلبات ({orders.length})</CardTitle>
-                  <Button onClick={fetchData} variant="outline" size="sm">
-                    <RefreshCw className="h-4 w-4 ml-2" />
-                    تحديث
-                  </Button>
-                </CardHeader>
-                <CardContent>
-                  {orders.length === 0 ? (
-                    <div className="text-center py-12 text-[var(--muted-foreground)]">
-                      <Package className="h-16 w-16 mx-auto text-gray-300 mb-4" />
-                      <p>لا توجد طلبات حالياً</p>
-                    </div>
-                  ) : (
-                    <ScrollArea className="h-[400px]">
-                      <div className="space-y-4">
-                        {orders.map((order) => (
-                          <div
-                            key={order.id}
-                            className="p-4 bg-white rounded-lg shadow border"
-                          >
-                            <div className="flex items-start justify-between mb-3">
-                              <div>
-                                <p className="font-mono text-sm text-gray-500">
-                                  #{order.id.slice(-8)}
-                                </p>
-                                <p className="font-bold">
-                                  {order.customer.name}
-                                </p>
-                                <p className="text-sm text-gray-500">
-                                  {order.customer.phone}
-                                </p>
-                              </div>
-                              {getStatusBadge(order.status)}
-                            </div>
-
-                            <div className="text-sm text-gray-600 mb-3">
-                              <p>
-                                <MapPin className="h-3 w-3 inline ml-1" />
-                                {order.governorate || "غير محدد"} -{" "}
-                                {order.address}
-                              </p>
-                              <p>
-                                <DollarSign className="h-3 w-3 inline ml-1" />
-                                {formatCurrency(order.totalAmount)}
-                              </p>
-                            </div>
-
-                            {/* Order Items */}
-                            <div className="border-t pt-3 mb-3">
-                              <p className="text-xs text-gray-500 mb-2">
-                                المنتجات:
-                              </p>
-                              <div className="flex flex-wrap gap-2">
-                                {order.items.map((item, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="flex items-center gap-1 text-xs bg-gray-50 px-2 py-1 rounded"
-                                  >
-                                    <span>{item.product.nameAr}</span>
-                                    <span className="text-gray-400">
-                                      x{item.quantity}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-
-                            {/* Payment Info */}
-                            {order.paymentMethod && (
-                              <div className="text-xs bg-blue-50 p-2 rounded mb-3">
-                                <p>
-                                  <strong>الدفع:</strong>{" "}
-                                  {order.paymentMethod === "transfer"
-                                    ? "حوالة"
-                                    : "محفظة"}
-                                </p>
-                                {order.paymentDetails && (
-                                  <p className="text-gray-600">
-                                    {order.paymentDetails}
-                                  </p>
-                                )}
-                              </div>
-                            )}
-
-                            {/* Actions */}
-                            <div className="flex gap-2 flex-wrap mt-2">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                className="bg-[var(--gold)]/10 text-[var(--gold-dark)] hover:bg-[var(--gold)]/20"
-                                onClick={() => setSelectedOrder(order)}
-                              >
-                                <Eye className="h-4 w-4 ml-1" />
-                                التفاصيل
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                  openWhatsApp(
-                                    order.customer.phone,
-                                    `مرحباً ${order.customer.name}، بخصوص طلبك #${order.id.slice(-8)}`,
-                                  )
-                                }
-                              >
-                                <Phone className="h-4 w-4 ml-1" />
-                                واتساب
-                              </Button>
-
-                              {order.status === "PENDING" && (
-                                <Button
-                                  size="sm"
-                                  className="bg-blue-500 hover:bg-blue-600"
-                                  onClick={() =>
-                                    handleUpdateOrderStatus(
-                                      order.id,
-                                      "PROCESSING",
-                                    )
-                                  }
-                                >
-                                  بدء التجهيز
-                                </Button>
-                              )}
-
-                              {order.status === "PROCESSING" && (
-                                <Button
-                                  size="sm"
-                                  className="bg-purple-500 hover:bg-purple-600"
-                                  onClick={() =>
-                                    handleUpdateOrderStatus(order.id, "SHIPPED")
-                                  }
-                                >
-                                  تم الشحن
-                                </Button>
-                              )}
-
-                              {order.status === "SHIPPED" && (
-                                <Button
-                                  size="sm"
-                                  className="bg-green-500 hover:bg-green-600"
-                                  onClick={() =>
-                                    handleUpdateOrderStatus(
-                                      order.id,
-                                      "COMPLETED",
-                                    )
-                                  }
-                                >
-                                  تم التسليم
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Completed Orders */}
-              {completedOrders.length > 0 && (
-                <Card className="border-0 shadow-lg">
-                  <CardHeader>
-                    <CardTitle className="text-green-600">
-                      طلبات منجزة ({completedOrders.length})
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ScrollArea className="h-[200px]">
-                      <div className="space-y-2">
-                        {completedOrders.map((order) => (
-                          <div
-                            key={order.id}
-                            className="p-3 bg-green-50 rounded-lg border border-green-200"
-                          >
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <p className="font-mono text-sm text-gray-500">
-                                  #{order.id.slice(-8)}
-                                </p>
-                                <p className="font-medium">
-                                  {order.customer.name}
-                                </p>
-                              </div>
-                              <div className="text-left">
-                                <Badge className="bg-green-500">منجز</Badge>
-                                <p className="font-bold text-green-700 mt-1">
-                                  {formatCurrency(order.totalAmount)}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                  </CardContent>
-                </Card>
-              )}
+            {/* --- 3. عرض طلبياتي — DTO تشغيلي بلا قيم مالية --- */}
+            <div className={`${orderSubTab === "my-orders" ? "block" : "hidden"}`}>
+              <AgentMyOrders
+                orders={orders}
+                onRefresh={fetchData}
+                onContact={(phone, name, orderId) =>
+                  openWhatsApp(
+                    phone,
+                    `مرحباً ${name}، بخصوص طلبك #${orderId.slice(-8)}`,
+                  )
+                }
+              />
             </div>
+
+            {/* old my-orders UI removed */}
           </TabsContent>
 
           {/* Messages Tab (Inbox) */}
@@ -1092,218 +717,6 @@ export function AgentDashboard({
         </Tabs>
       </div>
 
-      {/* نافذة تفاصيل الطلب للمندوبة (جديد) */}
-      <Dialog
-        open={!!selectedOrder}
-        onOpenChange={() => setSelectedOrder(null)}
-      >
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex justify-between items-center border-b pb-2">
-              <span>تفاصيل الطلب #{selectedOrder?.id.slice(-8)}</span>
-              {getStatusBadge(selectedOrder?.status || "")}
-            </DialogTitle>
-            {/* السطر الجديد المضاف أدناه */}
-            <DialogDescription className="sr-only">
-              عرض تفاصيل المنتجات وبيانات العميل للطلب المختار.
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedOrder && (
-            <div className="space-y-5 text-sm text-gray-800 mt-2">
-              {/* بيانات العميل والموقع */}
-              <div className="space-y-2">
-                <p className="font-bold text-lg text-[var(--gold-dark)]">
-                  👤 بيانات التوصيل:
-                </p>
-                <div className="pr-2 space-y-1 bg-gray-50 p-3 rounded-lg border border-gray-100">
-                  {(() => {
-                    let extraData: any = {};
-                    try {
-                      extraData =
-                        typeof selectedOrder.paymentDetails === "string"
-                          ? JSON.parse(selectedOrder.paymentDetails)
-                          : selectedOrder.paymentDetails || {};
-                    } catch (e) {}
-                    return (
-                      <>
-                        <p>
-                          •{" "}
-                          <span className="font-medium text-gray-700">
-                            العميل:
-                          </span>{" "}
-                          {selectedOrder.customer.name}
-                        </p>
-                        {extraData.customerName &&
-                          extraData.customerName !==
-                            selectedOrder.customer.name && (
-                            <p className="text-blue-700 font-bold bg-blue-50 p-1.5 rounded mt-1 w-fit border border-blue-100">
-                              🎁 المستلم: {extraData.customerName}
-                            </p>
-                          )}
-                        <p>
-                          • <span className="font-medium">الجوال:</span>{" "}
-                          <span dir="ltr">
-                            {selectedOrder.phone ||
-                              selectedOrder.customer.phone}
-                          </span>
-                        </p>
-                        <p>
-                          • <span className="font-medium">المحافظة:</span>{" "}
-                          {selectedOrder.governorate}
-                        </p>
-                        <p>
-                          • <span className="font-medium">العنوان:</span>{" "}
-                          {selectedOrder.address}
-                        </p>
-                        <p className="mt-2 pt-2 border-t border-gray-200">
-                          📍 <span className="font-medium">الموقع:</span>{" "}
-                          {extraData.locationLink ? (
-                            <a
-                              href={extraData.locationLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-600 underline font-bold hover:text-blue-800"
-                            >
-                              فتح الخريطة (Google Maps)
-                            </a>
-                          ) : (
-                            <span className="text-gray-400">لم يرفق</span>
-                          )}
-                        </p>
-                      </>
-                    );
-                  })()}
-                </div>
-              </div>
-
-              {/* المنتجات المطلوبة */}
-              <div className="space-y-2">
-                <p className="font-bold text-lg text-[var(--gold-dark)]">
-                  📦 المنتجات:
-                </p>
-                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                  {selectedOrder.items.map((item, index) => (
-                    <div
-                      key={index}
-                      className="flex items-start gap-3 p-2 bg-white rounded-lg border border-gray-100 shadow-sm"
-                    >
-                      <div className="relative w-14 h-14 rounded-md overflow-hidden bg-gray-100 shrink-0">
-                        {item.product?.mainImage ? (
-                          <OptimizedImage
-                            src={item.product.mainImage}
-                            alt="product"
-                            fill
-                            sizes="56px"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <Package className="h-6 w-6 text-gray-300 m-auto mt-4" />
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <p className="font-bold text-sm">
-                          {item.product?.nameAr || "منتج غير متاح"}
-                        </p>
-                        <div className="text-xs text-gray-600 mt-1 space-y-1">
-                          <p>
-                            🔹 العدد: {item.quantity} | السعر:{" "}
-                            {formatCurrency(item.price)}
-                          </p>
-                          {item.color && (
-                            <p className="text-xs text-purple-600 font-bold mt-1">
-                              🎨 اللون: {item.color}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <div className="text-left pr-2 flex items-center">
-                        <p className="font-bold text-sm text-[var(--gold-dark)]">
-                          {formatCurrency(item.price * item.quantity)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* بيانات الدفع والملاحظات (النسخة الكاملة مع الإغلاق) */}
-              <div className="space-y-2">
-                <p className="font-bold text-lg text-[var(--gold-dark)]">
-                  💳 الدفع والملاحظات:
-                </p>
-                <div className="pr-2 bg-blue-50 p-3 rounded-lg border border-blue-100 space-y-3">
-                  {/* إجمالي قيمة الطلب */}
-                  <div className="flex justify-between items-center border-b border-blue-200 pb-2">
-                    <span className="font-medium text-blue-900">
-                      إجمالي قيمة الطلب:
-                    </span>
-                    <span className="font-bold text-lg text-[var(--gold-dark)]">
-                      {formatCurrency(selectedOrder.totalAmount)}
-                    </span>
-                  </div>
-
-                  {/* المبلغ المطلوب تحصيله */}
-                  <div className="bg-white/50 p-2 rounded-md border border-blue-100">
-                    <p>
-                      🔹{" "}
-                      <span className="font-medium text-gray-700">
-                        المطلوب تحصيله من العميل:
-                      </span>{" "}
-                      <span className="font-bold text-red-600">
-                        {selectedOrder.paymentMethod === "transfer" ||
-                        selectedOrder.paymentMethod === "wallet"
-                          ? "0 ر.ي (مدفوع مسبقاً)"
-                          : formatCurrency(selectedOrder.totalAmount)}
-                      </span>
-                    </p>
-                  </div>
-
-                  {/* زر عرض إثبات الدفع */}
-                  {(() => {
-                    let pData: any = {};
-                    try {
-                      pData =
-                        typeof selectedOrder.paymentDetails === "string"
-                          ? JSON.parse(selectedOrder.paymentDetails)
-                          : selectedOrder.paymentDetails || {};
-                    } catch (e) {}
-
-                    if (pData.proofImage) {
-                      return (
-                        <div className="pt-1">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="w-full bg-white border-blue-300 text-blue-700 hover:bg-blue-50"
-                            onClick={() =>
-                              window.open(pData.proofImage, "_blank")
-                            }
-                          >
-                            <Eye className="h-4 w-4 ml-2" />
-                            فتح صورة إثبات الدفع من السحابة
-                          </Button>
-                        </div>
-                      );
-                    }
-                    return null;
-                  })()}
-
-                  {/* الملاحظات */}
-                  <div className="pt-2 border-t border-blue-200">
-                    <p className="text-gray-700">
-                      📝 <span className="font-medium">ملاحظات العميل:</span>{" "}
-                      <span className="italic">
-                        {(selectedOrder as any).notes || "لا يوجد"}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div> // إغلاق الـ div الأساسي للبيانات
-          )}
-        </DialogContent>
-      </Dialog>
       {/* Product Form Dialog (النافذة الجديدة المستقلة) */}
       <ProductFormDialog
         isOpen={isProductDialogOpen}
