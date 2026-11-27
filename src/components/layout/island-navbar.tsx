@@ -48,7 +48,8 @@ export function IslandNavbar() {
   }, []);
 
   const openAuth = () => {
-    window.location.href = "/?auth=login";
+    // فتح النافذة مباشرة عبر حدث محلي — بدون انتقال صفحة ولا شاشة تحميل
+    window.dispatchEvent(new Event("zeina:open-auth"));
   };
   const openDashboard = () => {
     window.location.href = "/?view=dashboard";

@@ -14,6 +14,9 @@ const nextConfig = {
     reactStrictMode: true,
     // تحسين صور المتجر تلقائيًا إلى AVIF/WebP عند استخدام next/image.
     images: {
+        // مؤقت: تعطيل مُحسِّن Next للصور حتى تُقدَّم /uploads مباشرة من Nginx داخل Docker.
+        // يُعاد تفعيله قبل الإنتاج — انظر: توثيق-المراحل-المؤجلة-قبل-الإنتاج.md
+        unoptimized: true,
         formats: ["image/avif", "image/webp"],
         // النطاق الخارجي الوحيد المستخدم حاليًا في الواجهات هو Unsplash.
         remotePatterns: [

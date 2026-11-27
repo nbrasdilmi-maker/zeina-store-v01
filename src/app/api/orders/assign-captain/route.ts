@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/admin-api";
+import { verifyAuth } from "@/lib/auth";
+import { getUserEffectivePermissions } from "@/lib/effective-permissions";
 import { REALTIME_EVENTS, triggerRealtime } from "@/lib/realtime-server";
 import { sendNotificationToUser } from "@/lib/notifications";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
@@ -30,17 +31,42 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "إجراء غير صالح" }, { status: 400 });
   }
 
-  const guard = await requirePermission(req, PERMISSION_FOR_ACTION[action]);
-  if (!guard.ok) return guard.response;
+  const auth = await verifyAuth(req);
+  if (!auth) {
+    return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  }
 
   const orderId = typeof body?.orderId === "string" ? body.orderId : "";
   if (!orderId) {
     return NextResponse.json({ error: "رقم الطلب مطلوب" }, { status: 400 });
   }
 
-  const order = await db.order.findUnique({ where: { id: orderId } });
+  const order = await db.order.findUnique({
+    where: { id: orderId },
+    select: {
+      id: true,
+      status: true,
+      deliveryStatus: true,
+      deliveryAgentId: true,
+      deliveryFeePaid: true,
+      deliveryFeeToCollect: true,
+      agentId: true,
+      preparedById: true,
+    },
+  });
   if (!order) {
     return NextResponse.json({ error: "الطلب غير موجود" }, { status: 404 });
+  }
+
+  const permissions = await getUserEffectivePermissions(auth.id, auth.role);
+  const actor = { id: auth.id, name: auth.name, role: auth.role, email: auth.email };
+  const isAdmin = auth.role === "ADMIN";
+  const hasPermission = permissions.includes(PERMISSION_FOR_ACTION[action]);
+  const isPreparer =
+    auth.role === "AGENT" &&
+    (order.preparedById === auth.id || order.agentId === auth.id);
+  if (!isAdmin && !hasPermission && !isPreparer) {
+    return NextResponse.json({ error: "لا تملك صلاحية هذا الإجراء" }, { status: 403 });
   }
   if (!ALLOWED_FROM[action].includes(order.deliveryStatus)) {
     return NextResponse.json(
@@ -89,7 +115,7 @@ export async function POST(req: NextRequest) {
         : {
             deliveryAgentId: captainId,
             deliveryStatus: "ASSIGNED",
-            deliveryAssignedById: guard.user.id,
+            deliveryAssignedById: actor.id,
             deliveryAssignedAt: new Date(),
             deliveryFeePaid,
             deliveryFeeToCollect,
@@ -163,8 +189,8 @@ export async function POST(req: NextRequest) {
           : AUDIT_ACTIONS.CAPTAIN_ASSIGNED;
 
   await logAudit({
-    actorId: guard.user.id,
-    actorName: guard.user.name,
+    actorId: actor.id,
+    actorName: actor.name,
     action: auditAction,
     targetType: "Order",
     targetId: orderId,

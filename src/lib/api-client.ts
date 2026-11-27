@@ -51,6 +51,7 @@ export type AppPermission =
   | "manageBanners"
   | "manageAds"
   | "manageNewsTicker"
+  | "manageBundles"
   | "manageStorage"
   | "viewReports"
   | "manageExpenses"

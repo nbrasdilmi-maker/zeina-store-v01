@@ -1,7 +1,7 @@
 /**
  * 📧 خدمة البريد الداخلية (Nodemailer → SMTP)
  * - محلياً: Mailpit (SMTP_HOST=mailpit) — ترى كل رسالة على http://localhost:8025
- * - إنتاجاً: Postfix داخل نفس السيرفر (SMTP_HOST=mail) → relay إلى Contabo Mail
+ * - إنتاجاً: Postfix داخل نفس السيرفر (SMTP_HOST=mail) → relay إلى Hostinger Mail أو خدمة خارجية
  * نفس التوقيع المستخدم في كل المسارات ⇒ تغيير صفر في بقية الكود.
  */
 import nodemailer, { type Transporter } from "nodemailer";
@@ -37,7 +37,7 @@ function getTransporter(): Transporter {
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_SECURE,
-    // بدون مصادقة في التطوير (Mailpit) — مع مصادقة في الإنتاج (Contabo Mail)
+    // بدون مصادقة في التطوير (Mailpit) — مع مصادقة في الإنتاج (Hostinger Mail أو خدمة خارجية)
     ...(SMTP_USER && SMTP_PASSWORD
       ? { auth: { user: SMTP_USER, pass: SMTP_PASSWORD } }
       : {}),

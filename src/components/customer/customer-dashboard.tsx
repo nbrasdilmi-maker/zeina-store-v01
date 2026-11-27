@@ -5,11 +5,11 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { ReuploadProofDialog } from "./reupload-proof-dialog";
 import { motion } from "framer-motion";
+import { useTheme } from "next-themes";
 import { NotificationBell } from "../layout/notification-bell";
-import { ThemeToggle } from "@/components/admin/admin-theme-toggle";
 import { CHANNELS, subscribeToChannel } from "@/lib/realtime-client";
 import {
   User,
@@ -27,11 +27,13 @@ import {
   Phone,
   Mail,
   MapPin,
-  ShoppingBag,
-  Home,
   AlertCircle,
   FileText,
   RefreshCw,
+  Sun,
+  Moon,
+  ChevronDown,
+  Store,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,12 +49,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useWishlist } from "@/contexts/wishlist-context";
 import { toast } from "@/hooks/use-toast";
 import { fetchWithAuth } from "@/lib/api-client";
 import Link from "next/link";
 import styles from "./customer-dashboard.module.css";
+import { OrderTracking } from "./order-tracking";
 
 interface CustomerDashboardProps {
   user: {
@@ -77,6 +88,13 @@ interface Order {
   paymentMethod?: string;
   paymentStatus?: string;
   paymentDetails?: string;
+  deliveryStatus?: string;
+  deliveryAgentId?: string | null;
+  deliveryAssignedAt?: string | null;
+  deliveredAt?: string | null;
+  preparedAt?: string | null;
+  deliveryFeePaid?: boolean;
+  deliveryFeeToCollect?: number;
   items: Array<{
     id: string;
     productId: string;
@@ -115,6 +133,28 @@ export function CustomerDashboard({
     address: user.address || "",
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const { resolvedTheme, setTheme } = useTheme();
+
+  useEffect(() => setMounted(true), []);
+
+  const isDark = mounted && resolvedTheme === "dark";
+
+  const activeOrders = useMemo(
+    () =>
+      orders.filter((order) =>
+        ["PENDING", "PROCESSING", "SHIPPED"].includes(order.status),
+      ).length,
+    [orders],
+  );
+
+  const deliveredOrders = useMemo(
+    () =>
+      orders.filter((order) =>
+        ["DELIVERED", "COMPLETED"].includes(order.status),
+      ).length,
+    [orders],
+  );
 
   // Fetch orders
   useEffect(() => {
@@ -253,22 +293,34 @@ export function CustomerDashboard({
   };
 
   return (
-    <div className={`${styles.panel} zpanel`} data-zpanel="">
+    <div
+      className={`${styles.panel} zpanel`}
+      data-zpanel=""
+      data-customer-panel=""
+    >
       {/* Header */}
       <header className={styles.header}>
-        <div className="container mx-auto px-4">
+        <div className={styles.headerContainer}>
           <div className={styles.headerInner}>
-            <Link href="/products" className={styles.brand} aria-label="زينة — الصفحة الرئيسية">
-              <OptimizedImage
-                src="/zeina-logo-header.webp"
-                alt="زينة"
-                width={600}
-                height={200}
-                sizes="120px"
-                loading="eager"
-                className={styles.brandImg}
-              />
-            </Link>
+            <div className={styles.brandGroup}>
+              <Link
+                href="/products"
+                className={styles.brand}
+                aria-label="زينة — الانتقال إلى المتجر"
+              >
+                <OptimizedImage
+                  src="/zeina-logo-header.webp"
+                  alt="زينة"
+                  width={600}
+                  height={200}
+                  sizes="120px"
+                  loading="eager"
+                  className={styles.brandImg}
+                />
+              </Link>
+              <span className={styles.brandDivider} aria-hidden="true" />
+              <span className={styles.brandLabel}>لوحة العميل</span>
+            </div>
 
             <div className={styles.actions}>
               {onViewStore && (
@@ -276,52 +328,145 @@ export function CustomerDashboard({
                   variant="outline"
                   size="sm"
                   onClick={onViewStore}
-                  className={`${styles.hideMobile} ${styles.outlineBtn} gap-2 px-3`}
+                  className={`${styles.hideMobile} ${styles.outlineBtn} gap-2 px-4`}
                 >
-                  <Home className="h-4 w-4" />
+                  <Store className="h-4 w-4" />
                   المتجر
                 </Button>
               )}
 
-              <Link href="/products" className={styles.hideMobile}>
-                <Button className={`${styles.ctaBtn} gap-2 px-4`}>
-                  <ShoppingBag className="h-4 w-4" />
-                  تسوق الآن
-                </Button>
-              </Link>
-
-              <ThemeToggle className={styles.iconBtn} />
               <NotificationBell userId={user.id} />
-              <Avatar className={styles.avatar}>
-                <AvatarFallback className="bg-[var(--z-accent)] text-[var(--z-on-cta)]">
-                  {user.name.charAt(0)}
-                </AvatarFallback>
-              </Avatar>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onLogout}
-                className={styles.iconBtn}
-                aria-label="تسجيل الخروج"
-                title="تسجيل الخروج"
-              >
-                <LogOut className="h-5 w-5" />
-              </Button>
+
+              <DropdownMenu dir="rtl">
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={styles.accountBtn}
+                    aria-label="قائمة الحساب"
+                  >
+                    <Avatar className={styles.avatar}>
+                      <AvatarFallback className="bg-[var(--z-accent)] text-[var(--z-on-cta)]">
+                        {user.name.charAt(0)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className={styles.accountName}>{user.name}</span>
+                    <ChevronDown
+                      className={styles.accountChevron}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  sideOffset={10}
+                  collisionPadding={12}
+                  className={styles.accountMenu}
+                >
+                  <DropdownMenuLabel className={styles.accountMenuHead}>
+                    <span className={styles.accountMenuName}>{user.name}</span>
+                    <span className={styles.accountMenuEmail}>{user.email}</span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {onViewStore && (
+                    <DropdownMenuItem
+                      className={styles.accountMenuItem}
+                      onClick={onViewStore}
+                    >
+                      <Store className="h-4 w-4" />
+                      العودة إلى المتجر
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    className={styles.accountMenuItem}
+                    onClick={() => setTheme(isDark ? "light" : "dark")}
+                  >
+                    {isDark ? (
+                      <Sun className="h-4 w-4" />
+                    ) : (
+                      <Moon className="h-4 w-4" />
+                    )}
+                    {isDark ? "الوضع النهاري" : "الوضع الليلي"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    className={styles.accountMenuItem}
+                    onClick={onLogout}
+                  >
+                    <LogOut className="h-4 w-4" />
+                    تسجيل الخروج
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Welcome Banner */}
-      <div className={styles.banner}>
-        <div className={styles.bannerInner}>
-          <h1 className={styles.bannerTitle}>أهلاً بكِ، {user.name}! 👋</h1>
-          <p className="opacity-90">اكتشفي أحدث المنتجات والعروض الحصرية</p>
-        </div>
-      </div>
-
       <div className={styles.content}>
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
+        {/* Welcome + quick summary */}
+        <section className={styles.welcome} aria-labelledby="customer-welcome">
+          <div className={styles.welcomeCopy}>
+            <p className={styles.eyebrow}>لوحة العميل</p>
+            <h1 id="customer-welcome" className={styles.welcomeTitle}>
+              أهلاً بكِ، {user.name}
+            </h1>
+            <p className={styles.welcomeHint}>
+              تابعي طلباتك، واحفظي منتجاتك المفضلة، وحدّثي بياناتك من مكان واحد.
+            </p>
+          </div>
+
+          <div className={styles.summaryGrid}>
+            <button
+              type="button"
+              className={styles.summaryCard}
+              onClick={() => setActiveTab("orders")}
+              aria-label={`عرض الطلبات قيد التنفيذ: ${activeOrders}`}
+            >
+              <span
+                className={`${styles.summaryIcon} ${styles.summaryIconGold}`}
+                aria-hidden="true"
+              >
+                <Package className="h-5 w-5" />
+              </span>
+              <span className={styles.summaryValue}>{activeOrders}</span>
+              <span className={styles.summaryLabel}>قيد التنفيذ</span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.summaryCard}
+              onClick={() => setActiveTab("orders")}
+              aria-label={`عرض الطلبات التي تم توصيلها: ${deliveredOrders}`}
+            >
+              <span
+                className={`${styles.summaryIcon} ${styles.summaryIconSuccess}`}
+                aria-hidden="true"
+              >
+                <CheckCircle className="h-5 w-5" />
+              </span>
+              <span className={styles.summaryValue}>{deliveredOrders}</span>
+              <span className={styles.summaryLabel}>تم التوصيل</span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.summaryCard}
+              onClick={() => setActiveTab("wishlist")}
+              aria-label={`عرض قائمة المفضلة: ${wishlist.itemCount}`}
+            >
+              <span
+                className={`${styles.summaryIcon} ${styles.summaryIconNeutral}`}
+                aria-hidden="true"
+              >
+                <Heart className="h-5 w-5" />
+              </span>
+              <span className={styles.summaryValue}>{wishlist.itemCount}</span>
+              <span className={styles.summaryLabel}>المفضلة</span>
+            </button>
+          </div>
+        </section>
+        <Tabs value={activeTab} onValueChange={setActiveTab} dir="rtl">
           <TabsList className={styles.tabsList}>
             <TabsTrigger value="orders" className={`${styles.tabTrigger} gap-2`}>
               <Package className="h-4 w-4" />
@@ -647,6 +792,12 @@ export function CustomerDashboard({
                 <span className="font-medium">الحالة:</span>
                 {getStatusBadge(selectedOrder.status)}
               </div>
+
+              <OrderTracking
+                order={selectedOrder}
+                formatDate={formatDate}
+                formatCurrency={formatCurrency}
+              />
 
               <div className={`${styles.infoBox} space-y-2`}>
                 <p className="font-medium">معلومات التوصيل</p>

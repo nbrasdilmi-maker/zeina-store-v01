@@ -242,6 +242,12 @@
   --z-border-gold: rgba(201, 169, 98, 0.26);
   --z-border-gold-soft: rgba(201, 169, 98, 0.14);
 
+  /* ====== استدارة موحّدة — متاحة لكل اللوحات (الإدارة + العميل) ====== */
+  --z-radius-sm: 10px;
+  --z-radius: 16px;
+  --z-radius-lg: 22px;
+  --z-radius-xl: 28px;
+
   /* ====== تدرّجات أيقونات KPI ====== */
   --z-kpi-gold-1: #f7efdf;
   --z-kpi-gold-2: #ecd9b4;
@@ -513,8 +519,11 @@ html[data-theme="dark"] body:has([data-zpanel]) {
   --sidebar-ring: #d4b36a;
 }
 
-
-
+/* إخفاء شريط التنقل السفلي العام داخل لوحة العميل.
+   التنقل داخل اللوحة يتم عبر تبويباتها العلوية، فلا يتكرر شريط المتجر. */
+body:has([data-customer-panel]) nav[data-global-bottom-nav] {
+  display: none;
+}
 
 
 @layer base {

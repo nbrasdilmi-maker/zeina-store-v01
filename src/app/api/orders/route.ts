@@ -518,6 +518,8 @@ export async function PUT(request: NextRequest) {
         paymentStatus: true,
         customerId: true,
         agentId: true,
+        assignedToAgentById: true,
+        preparedAt: true,
         status: true,
         paymentDetails: true,
       },
@@ -556,6 +558,18 @@ export async function PUT(request: NextRequest) {
     if (isAgent && existingOrder.agentId === null && !isClaimAttempt) {
       return NextResponse.json(
         { error: "غير مسموح لك بتعديل هذا الطلب" },
+        { status: 403 },
+      );
+    }
+
+    // طلب مُسند لمساعد محدد: لا يستطيع مساعد آخر استلامه.
+    if (
+      isClaimAttempt &&
+      existingOrder.assignedToAgentById &&
+      existingOrder.assignedToAgentById !== authUser.id
+    ) {
+      return NextResponse.json(
+        { error: "هذا الطلب مُسند لمساعد آخر" },
         { status: 403 },
       );
     }
@@ -695,6 +709,8 @@ export async function PUT(request: NextRequest) {
           data: {
             agentId: authUser.id,
             status: "PROCESSING",
+            preparedById: authUser.id,
+            preparedAt: new Date(),
           },
         });
 

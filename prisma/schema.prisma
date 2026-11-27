@@ -222,6 +222,7 @@ model Product {
   mediaAssets    MediaAsset[]
   advertisements Advertisement[]
   banners        BannerImage[]
+  bundleItems    BundleOfferItem[]
 
   @@index([brandId])
   @@map("products")
@@ -327,6 +328,13 @@ model Order {
   deliveredAt          DateTime?
   deliveryNote         String?
   paymentAccountId     String? // المحفظة/البنك الذي اختاره العميل للدفع
+
+  // ==================== إسناد التجهيز ====================
+  assignedToAgentById  String? // الأدمن/المصرح الذي أسند الطلب إلى مساعد
+  assignedToAgentAt    DateTime?
+  preparedById         String? // المساعد (أو الأدمن) الذي استلم الطلب وجهّزه
+  preparedAt           DateTime?
+  // ======================================================
   // ====================================================
 
   createdAt DateTime @default(now())
@@ -337,6 +345,8 @@ model Order {
   agent              User?           @relation("AgentOrders", fields: [agentId], references: [id], onDelete: SetNull)
   deliveryAgent      User?           @relation("DeliveryAgentOrders", fields: [deliveryAgentId], references: [id], onDelete: SetNull)
   deliveryAssignedBy User?           @relation("DeliveryAssignerOrders", fields: [deliveryAssignedById], references: [id], onDelete: SetNull)
+  assignedToAgentBy  User?           @relation("AssignedToAgentBy", fields: [assignedToAgentById], references: [id], onDelete: SetNull)
+  preparedBy         User?           @relation("PreparedBy", fields: [preparedById], references: [id], onDelete: SetNull)
   paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: SetNull)
   governorateRel     Governorate?    @relation(fields: [governorateId], references: [id])
   items              OrderItem[]
@@ -516,6 +526,44 @@ model Advertisement {
   @@index([slot])
   @@index([isActive])
   @@map("advertisements")
+}
+
+// ==================== العروض الجماعية (الباقات) ====================
+
+model BundleOffer {
+  id            String   @id @default(cuid())
+  titleAr       String
+  title         String?
+  descriptionAr String?
+  image         String?
+  videoUrl      String?
+  price         Float?
+  originalPrice Float?
+  startsAt      DateTime?
+  endsAt        DateTime?
+  durationType  String?
+  durationValue Int?
+  isActive      Boolean  @default(true)
+  archived      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items BundleOfferItem[]
+
+  @@index([isActive, archived])
+  @@map("bundle_offers")
+}
+
+model BundleOfferItem {
+  id        String @id @default(cuid())
+  offerId   String
+  productId String
+
+  offer   BundleOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  product Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([offerId, productId])
+  @@map("bundle_offer_items")
 }
 
 // ==================== Settings ====================

@@ -34,6 +34,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { IslandNavbar } from "@/components/layout/island-navbar";
+import { BundleTeaser } from "@/components/store/bundle-teaser";
 import { Footer } from "@/components/layout/footer";
 import { AuthModals } from "@/components/auth/auth-modals";
 import { CartPanel } from "@/components/cart/cart-panel";
@@ -490,6 +491,7 @@ export default function ProductDetailPage() {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6]">
       <IslandNavbar />
+      <BundleTeaser productId={product.id} />
 
       <AuthModals
         isOpen={isAuthOpen}

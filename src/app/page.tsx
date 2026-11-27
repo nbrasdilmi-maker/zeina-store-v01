@@ -55,6 +55,8 @@ import { ElegantLoading } from "@/components/store/elegant-loading";
 import { FeaturesStrip } from "@/components/store/features-strip";
 import { ReviewsMarquee } from "@/components/store/reviews-marquee";
 import { PromoAdsStrip } from "@/components/store/promo-ads-strip";
+import { AdSlot } from "@/components/store/ad-slot";
+import { NewsRibbon } from "@/components/store/news-ribbon";
 import { ProductCard } from "@/components/store/product-card";
 import { CategoryBannerSlider } from "@/components/store/category-banner-slider";
 import { ProductStripControls } from "@/components/store/product-strip-controls";
@@ -195,49 +197,8 @@ function HomeContent() {
     return ordered;
   }, [products, categories]);
 
-  // إعلانات حقيقية فقط — لا توجد أي بنرات احتياطية.
-  // الإعلان الموقوف من لوحة التحكم (isActive=false) لا يظهر في المتجر.
-  const storefrontAds = useMemo(() => {
-    return promoAds
-      .filter((ad) => ad?.image && ad.isActive !== false)
-      .map((ad) => ({
-        id: ad.id,
-        image: ad.image,
-        titleAr: ad.titleAr || "عروض زينة",
-        descriptionAr: ad.descriptionAr || "اكتشفي تشكيلتنا الفاخرة",
-        price: (ad.price ?? null) as number | null,
-        link: ad.link || "/products",
-        ctaAr: ad.ctaAr || "اكتشف العرض",
-      }));
-  }, [promoAds]);
-
   // بنرات الواجهة المرفوعة من الإدارة — تُعرض كما هي عبر شريط الإعلانات الحالي.
   const bannerAds = useMemo(() => toPromoAds(heroBanners), [heroBanners]);
-
-  // توزيع الإعلانات بين الشريط العلوي والبنرات بين مجموعات المنتجات
-  // دون تكرار الإعلان نفسه في أكثر من موضع.
-  const { heroAds, bannerByGap } = useMemo(() => {
-    const gapsCount = Math.max(0, groupedProducts.length - 1);
-    // نخصص للبنرات الداخلية نصف الإعلانات تقريبًا، وبحد أقصى عدد الفراغات المتاحة.
-    const groupAdsCount = Math.min(
-      gapsCount,
-      Math.floor(storefrontAds.length / 2),
-    );
-    const heroCount = storefrontAds.length - groupAdsCount;
-    const hero = storefrontAds.slice(0, heroCount);
-    const groupAds = storefrontAds.slice(heroCount);
-    const byGap = new Map<number, (typeof storefrontAds)[number]>();
-
-    if (groupAdsCount > 0) {
-      groupAds.forEach((ad, index) => {
-        // توزيع متساوٍ على الفراغات المتاحة بين المجموعات.
-        const gapIndex = Math.floor((index * gapsCount) / groupAdsCount);
-        byGap.set(gapIndex, ad);
-      });
-    }
-
-    return { heroAds: hero, bannerByGap: byGap };
-  }, [storefrontAds, groupedProducts.length]);
 
   // تمرير أفقي لشريط القسم (RTL)
   const stripRefsRef = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -430,6 +391,16 @@ function HomeContent() {
       window.history.replaceState({}, "", newUrl.toString());
     }
   }, [searchParams]);
+
+  // فتح نافذة الدخول فوراً من الهيدر بدون إعادة تحميل الصفحة ولا شاشة تحميل
+  useEffect(() => {
+    const handleOpenAuth = () => {
+      setAuthTab("login");
+      setIsAuthOpen(true);
+    };
+    window.addEventListener("zeina:open-auth", handleOpenAuth);
+    return () => window.removeEventListener("zeina:open-auth", handleOpenAuth);
+  }, []);
 
   // Fetch all products (grouped by category), categories, banners, and ads
   useEffect(() => {
@@ -674,10 +645,12 @@ function HomeContent() {
                       transition={{ duration: 1.2, ease: "easeInOut" }}
                       className="absolute inset-0"
                     >
-                      {activeHero === 0 ? <CinematicHero /> : <MoltenHero />}
+                      {activeHero === 0 ? <MoltenHero /> : <CinematicHero />}
                     </motion.div>
                   </AnimatePresence>  
                 </div>
+
+                <NewsRibbon />
 
                 {bannerAds.length > 0 && (
                   <PromoAdsStrip
@@ -686,7 +659,7 @@ function HomeContent() {
                   />
                 )}
 
-                <PromoAdsStrip ads={heroAds} onOpenLink={(link) => router.push(link)} />
+                <AdSlot slot={1} />
         {/* Categories Section */}
         <section className="py-16 md:py-28 bg-white">
           <div className="container mx-auto px-4">
@@ -735,33 +708,35 @@ function HomeContent() {
               <div className="space-y-10 md:space-y-14">
                 {groupedProducts.map((group, groupIndex) => {
                   const groupId = group.category?.id || "__other__";
-                  const currentBanner = bannerByGap.get(groupIndex);
+                  const slot = groupIndex + 2;
                   return (
-                    <ProductGroup
-                      key={groupId}
-                      group={group}
-                      groupIndex={groupIndex}
-                      totalGroups={groupedProducts.length}
-                      banner={currentBanner}
-                      variants={fadeInUp}
-                      stripRef={(el) => {
-                        if (el) stripRefsRef.current.set(groupId, el);
-                        else stripRefsRef.current.delete(groupId);
-                      }}
-                      progressRef={(el) => {
-                        if (el) progressRefsRef.current.set(groupId, el);
-                        else progressRefsRef.current.delete(groupId);
-                      }}
-                      onStripScroll={(el) => handleStripScroll(groupId, el)}
-                      scrollStrip={(dir) => scrollStrip(groupId, dir)}
-                      onOpenProduct={(id) => router.push(`/products/${id}`)}
-                      onAddToCart={handleAddToCart}
-                      onWhatsApp={openWhatsApp}
-                      onToggleWishlist={toggleWishlist}
-                      isInWishlist={isInWishlist}
-                      showToast={toast}
-                      onOpenBanner={(link) => router.push(link)}
-                    />
+                    <div key={groupId} className="space-y-10 md:space-y-14">
+                      <ProductGroup
+                        group={group}
+                        groupIndex={groupIndex}
+                        totalGroups={groupedProducts.length}
+                        banner={null}
+                        variants={fadeInUp}
+                        stripRef={(el) => {
+                          if (el) stripRefsRef.current.set(groupId, el);
+                          else stripRefsRef.current.delete(groupId);
+                        }}
+                        progressRef={(el) => {
+                          if (el) progressRefsRef.current.set(groupId, el);
+                          else progressRefsRef.current.delete(groupId);
+                        }}
+                        onStripScroll={(el) => handleStripScroll(groupId, el)}
+                        scrollStrip={(dir) => scrollStrip(groupId, dir)}
+                        onOpenProduct={(id) => router.push(`/products/${id}`)}
+                        onAddToCart={handleAddToCart}
+                        onWhatsApp={openWhatsApp}
+                        onToggleWishlist={toggleWishlist}
+                        isInWishlist={isInWishlist}
+                        showToast={toast}
+                        onOpenBanner={(link) => router.push(link)}
+                      />
+                      {slot <= 5 && <AdSlot slot={slot} />}
+                    </div>
                   );
                 })}
               </div>

@@ -185,6 +185,13 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     scope: "واجهة المتجر والإعلانات",
   },
   {
+    key: "manageBundles",
+    label: "إدارة العروض الجماعية",
+    description: "تجميع المنتجات في باقات وعروض مؤقتة وإدارتها.",
+    group: "المحتوى والتخزين",
+    scope: "واجهة المتجر والإعلانات",
+  },
+  {
     key: "manageStorage",
     label: "إدارة التخزين",
     description: "استعراض ملفات التخزين وتعديلها وحذفها.",

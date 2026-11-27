@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { uploadImage } from "@/lib/upload";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
@@ -143,13 +143,75 @@ const FIELD_ERROR_WORDS: Record<string, string[]> = {
     newPassword: ["كلمة المرور"],
 };
 
+// رأس الخطوة: أيقونة + عنوان + سطر مساعد — عرض فقط
+function RegisterStepHeader({ icon, title, description }: { icon: ReactNode; title: string; description: string }) {
+    return (
+        <div className="flex items-start gap-3 rounded-xl border border-[var(--gold)]/15 bg-[var(--muted)]/40 p-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--gold-light)]/20 text-[var(--gold-dark)]">
+                {icon}
+            </span>
+            <div className="min-w-0">
+                <p className="text-sm font-semibold text-[var(--foreground)]">{title}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted-foreground)]">{description}</p>
+            </div>
+        </div>
+    );
+}
+
+// شريط تقدّم من أربع مراحل — عرض فقط
+function RegisterProgress({ step }: { step: 1 | 2 | 3 | 4 }) {
+    return (
+        <div className="flex items-center gap-2" aria-label={`الخطوة ${step} من 4`}>
+            {([1, 2, 3, 4] as const).map((level) => (
+                <div
+                    key={level}
+                    className={`h-1 flex-1 rounded-full ${level <= step ? "bg-[var(--gold)]" : "bg-[var(--muted)]"}`}
+                />
+            ))}
+            <span className="shrink-0 text-xs tabular-nums text-[var(--muted-foreground)]">الخطوة {step} من 4</span>
+        </div>
+    );
+}
+
+// أزرار التنقل المشتركة بين الخطوات — عرض فقط
+function RegisterNavButtons({ showBack = true, isFinal = false, isLoading, onBack, onSubmit }: {
+    showBack?: boolean;
+    isFinal?: boolean;
+    isLoading: boolean;
+    onBack: () => void;
+    onSubmit: () => void;
+}) {
+    return (
+        <div className="flex gap-2 pt-1">
+            {showBack && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onBack}
+                    className="h-11 flex-1 border-[var(--gold)]/25 transition-transform active:scale-[0.96]"
+                >
+                    رجوع
+                </Button>
+            )}
+            <Button
+                type="button"
+                onClick={onSubmit}
+                disabled={isLoading}
+                className={`h-11 bg-gradient-to-r from-[var(--gold-light)] to-[var(--gold)] transition-transform hover:from-[var(--gold)] hover:to-[var(--gold-dark)] active:scale-[0.96] ${showBack ? "flex-[2]" : "w-full"}`}
+            >
+                {isFinal ? (isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : "إنشاء حساب") : "التالي"}
+            </Button>
+        </div>
+    );
+}
+
 export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModalsProps) {
     const prefersReducedMotion = useReducedMotion();
     const [activeTab, setActiveTab] = useState(defaultTab);
     // حالات واجهة فقط للعرض — لا تؤثر على بيانات الطلب ولا على دوال التحقق
     const [showPassword, setShowPassword] = useState(false);
     // حالة واجهة فقط لتقسيم نموذج "حساب جديد" إلى خطوتين — لا تؤثر على بيانات الطلب
-    const [registerStep, setRegisterStep] = useState<1 | 2>(1);
+    const [registerStep, setRegisterStep] = useState<1 | 2 | 3 | 4>(1);
     const [step, setStep] = useState<"form" | "verify">("form");
     const [userId, setUserId] = useState<string>("");
     const [isLoading, setIsLoading] = useState(false);
@@ -244,31 +306,17 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
         return errors.length === 0;
     };
 
-    // تحقق من حقول الخطوة الأولى فقط قبل الانتقال — التحقق النهائي يبقى كما هو
-    const validateRegisterStepOne = (): boolean => {
-        const errors: string[] = [];
-
-        if (!registerData.name || registerData.name.length < 2) {
-            errors.push("الاسم يجب أن يكون حرفين على الأقل");
-        }
-
-        if (!registerData.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(registerData.email)) {
-            errors.push("البريد الإلكتروني غير صحيح");
-        }
-
-        if (!registerData.phone || registerData.phone.length < 6) {
-            errors.push("رقم الهاتف غير صحيح");
-        }
-
-        setValidationErrors(errors);
-        return errors.length === 0;
+    // تنقّل بين خطوات العرض فقط — التحقق الوحيد يبقى في validateRegisterForm عند الإرسال النهائي
+    const goToNextRegisterStep = () => {
+        setServerError("");
+        setValidationErrors([]);
+        setRegisterStep((current) => (current < 4 ? ((current + 1) as 1 | 2 | 3 | 4) : current));
     };
 
-    const goToRegisterStepTwo = () => {
+    const goToPreviousRegisterStep = () => {
         setServerError("");
-        if (validateRegisterStepOne()) {
-            setRegisterStep(2);
-        }
+        setValidationErrors([]);
+        setRegisterStep((current) => (current > 1 ? ((current - 1) as 1 | 2 | 3 | 4) : current));
     };
 
     // Validate merchant form locally
@@ -553,7 +601,11 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                     description: "تم التحقق من بريدك الإلكتروني بنجاح",
                 });
 
-                onClose();
+                // إبقاء النافذة مفتوحة على تسجيل الدخول مع تعبئة بيانات الحساب الجديد تلقائياً
+                setLoginData({ email: registerData.email, password: registerData.password });
+                setRegisterStep(1);
+                setValidationErrors([]);
+                setServerError("");
                 setStep("form");
                 setActiveTab("login");
             }
@@ -1034,10 +1086,6 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
 
                                 {/* Register Tab */}
                                 <TabsContent value="register" className="space-y-3">
-                                    {/* الدخول عبر جوجل — المعيار المعتاد في أعلى النموذج */}
-                                    <GoogleAuthButton />
-                                    <AuthDivider />
-
                                     <AnimatePresence mode="wait" initial={false}>
                                         {registerStep === 1 ? (
                                             <motion.div
@@ -1048,32 +1096,14 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                 transition={{ duration: prefersReducedMotion ? 0.15 : 0.25, ease: "easeOut" }}
                                                 className="space-y-3"
                                             >
-                                                {/* مؤشر التقدّم */}
-                                                <div className="flex items-center gap-2" aria-label="الخطوة 1 من 2">
-                                                    <div className="h-1 flex-1 rounded-full bg-[var(--gold)]" />
-                                                    <div className="h-1 flex-1 rounded-full bg-[var(--muted)]" />
-                                                    <span className="shrink-0 text-xs text-[var(--muted-foreground)]">الخطوة 1 من 2</span>
-                                                </div>
-
-                                                <div className="space-y-2">
-                                                    <Label htmlFor="register-name">الاسم الكامل *</Label>
-                                                    <div className="relative">
-                                                        <User className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
-                                                        <Input
-                                                            id="register-name"
-                                                            type="text"
-                                                            placeholder="الاسم الكامل"
-                                                            autoComplete="name"
-                                                            maxLength={100}
-                                                            aria-invalid={!!fieldErrorFor("name")}
-                                                            value={registerData.name}
-                                                            onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
-                                                            className="h-11 pr-10"
-                                                        />
-                                                    </div>
-                                                    <FieldError message={fieldErrorFor("name")} />
-                                                </div>
-
+                                                <RegisterProgress step={1} />
+                                                <GoogleAuthButton />
+                                                <AuthDivider />
+                                                <RegisterStepHeader
+                                                    icon={<Mail className="h-4 w-4" />}
+                                                    title="لنبدأ ببريدك الإلكتروني"
+                                                    description="سنستخدمه لإرسال كود التحقق وتأكيد حسابك."
+                                                />
                                                 <div className="space-y-2">
                                                     <Label htmlFor="register-email">البريد الإلكتروني *</Label>
                                                     <div className="relative">
@@ -1093,7 +1123,41 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                     </div>
                                                     <FieldError message={fieldErrorFor("email")} />
                                                 </div>
-
+                                                <RegisterNavButtons showBack={false} isLoading={isLoading} onBack={goToPreviousRegisterStep} onSubmit={goToNextRegisterStep} />
+                                            </motion.div>
+                                        ) : registerStep === 2 ? (
+                                            <motion.div
+                                                key="register-step-2"
+                                                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 20 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
+                                                transition={{ duration: prefersReducedMotion ? 0.15 : 0.25, ease: "easeOut" }}
+                                                className="space-y-3"
+                                            >
+                                                <RegisterProgress step={2} />
+                                                <RegisterStepHeader
+                                                    icon={<User className="h-4 w-4" />}
+                                                    title="عرّفنا بنفسك"
+                                                    description="اسمك ورقم جوالك يبقيان مرتبطين بحسابك."
+                                                />
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="register-name">الاسم الكامل *</Label>
+                                                    <div className="relative">
+                                                        <User className="absolute right-3 top-3 h-5 w-5 text-[var(--muted-foreground)]" />
+                                                        <Input
+                                                            id="register-name"
+                                                            type="text"
+                                                            placeholder="الاسم الكامل"
+                                                            autoComplete="name"
+                                                            maxLength={100}
+                                                            aria-invalid={!!fieldErrorFor("name")}
+                                                            value={registerData.name}
+                                                            onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
+                                                            className="h-11 pr-10"
+                                                        />
+                                                    </div>
+                                                    <FieldError message={fieldErrorFor("name")} />
+                                                </div>
                                                 <div className="space-y-2">
                                                     <Label htmlFor="register-phone">رقم الهاتف *</Label>
                                                     <div className="relative">
@@ -1116,37 +1180,29 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                         مثال: +967712345678 (يمني) أو 0512345678 (سعودي)
                                                     </p>
                                                 </div>
-
-                                                <Button
-                                                    type="button"
-                                                    onClick={goToRegisterStepTwo}
-                                                    className="h-11 w-full bg-gradient-to-r from-[var(--gold-light)] to-[var(--gold)] transition-transform hover:from-[var(--gold)] hover:to-[var(--gold-dark)] active:scale-[0.96]"
-                                                >
-                                                    التالي
-                                                </Button>
+                                                <RegisterNavButtons isLoading={isLoading} onBack={goToPreviousRegisterStep} onSubmit={goToNextRegisterStep} />
                                             </motion.div>
-                                        ) : (
+                                        ) : registerStep === 3 ? (
                                             <motion.div
-                                                key="register-step-2"
+                                                key="register-step-3"
                                                 initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 20 }}
                                                 animate={{ opacity: 1, x: 0 }}
                                                 exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
                                                 transition={{ duration: prefersReducedMotion ? 0.15 : 0.25, ease: "easeOut" }}
                                                 className="space-y-3"
                                             >
-                                                <div className="flex items-center gap-2" aria-label="الخطوة 2 من 2">
-                                                    <div className="h-1 flex-1 rounded-full bg-[var(--gold)]" />
-                                                    <div className="h-1 flex-1 rounded-full bg-[var(--gold)]" />
-                                                    <span className="shrink-0 text-xs text-[var(--muted-foreground)]">الخطوة 2 من 2</span>
-                                                </div>
-
+                                                <RegisterProgress step={3} />
+                                                <RegisterStepHeader
+                                                    icon={<Lock className="h-4 w-4" />}
+                                                    title="احمِ حسابك"
+                                                    description="اختر كلمة مرور قوية لا يستخدمها أحد غيرك."
+                                                />
                                                 <Alert className="border-[var(--gold)]/20 bg-[var(--gold-light)]/10">
                                                     <Info className="h-4 w-4 text-[var(--gold-dark)]" />
                                                     <AlertDescription className="text-xs text-[var(--foreground)]">
                                                         كلمة المرور يجب أن تحتوي على: 8 أحرف، حرف كبير، حرف صغير، ورقم
                                                     </AlertDescription>
                                                 </Alert>
-
                                                 <div className="space-y-2">
                                                     <Label htmlFor="register-password">كلمة المرور *</Label>
                                                     <div className="relative">
@@ -1175,7 +1231,6 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                     </div>
                                                     <FieldError message={fieldErrorFor("password")} />
                                                 </div>
-
                                                 <div className="space-y-2">
                                                     <Label htmlFor="register-confirm">تأكيد كلمة المرور *</Label>
                                                     <div className="relative">
@@ -1204,8 +1259,6 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                     </div>
                                                     <FieldError message={fieldErrorFor("confirmPassword")} />
                                                 </div>
-
-                                                {/* مؤشر قوة كلمة المرور */}
                                                 {registerData.password && (
                                                     <div className="rounded-lg border border-[var(--gold)]/15 bg-[var(--muted)]/50 p-3">
                                                         <div className="mb-2 flex gap-1">
@@ -1241,7 +1294,23 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                         </div>
                                                     </div>
                                                 )}
-
+                                                <RegisterNavButtons isLoading={isLoading} onBack={goToPreviousRegisterStep} onSubmit={goToNextRegisterStep} />
+                                            </motion.div>
+                                        ) : (
+                                            <motion.div
+                                                key="register-step-4"
+                                                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 20 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
+                                                transition={{ duration: prefersReducedMotion ? 0.15 : 0.25, ease: "easeOut" }}
+                                                className="space-y-3"
+                                            >
+                                                <RegisterProgress step={4} />
+                                                <RegisterStepHeader
+                                                    icon={<MapPin className="h-4 w-4" />}
+                                                    title="آخر خطوة"
+                                                    description="أضف عنوانك إن أحببت، ثم راجع بياناتك قبل الإنشاء."
+                                                />
                                                 <div className="space-y-2">
                                                     <Label htmlFor="register-address">العنوان (اختياري)</Label>
                                                     <div className="relative">
@@ -1260,29 +1329,15 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                                     </div>
                                                     <FieldError message={fieldErrorFor("address")} />
                                                 </div>
-
-                                                <div className="flex gap-2">
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        onClick={() => {
-                                                            setValidationErrors([]);
-                                                            setServerError("");
-                                                            setRegisterStep(1);
-                                                        }}
-                                                        className="h-11 flex-1 border-[var(--gold)]/25 transition-transform active:scale-[0.96]"
-                                                    >
-                                                        رجوع
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        onClick={handleRegister}
-                                                        disabled={isLoading}
-                                                        className="h-11 flex-[2] bg-gradient-to-r from-[var(--gold-light)] to-[var(--gold)] transition-transform hover:from-[var(--gold)] hover:to-[var(--gold-dark)] active:scale-[0.96]"
-                                                    >
-                                                        {isLoading ? <Loader2 className="animate-spin h-5 w-5" /> : "إنشاء حساب"}
-                                                    </Button>
+                                                <div className="rounded-xl border border-[var(--gold)]/15 bg-[var(--muted)]/40 p-3 text-xs">
+                                                    <p className="mb-2 font-semibold text-[var(--foreground)]">ملخص بياناتك</p>
+                                                    <div className="space-y-1 text-[var(--muted-foreground)]">
+                                                        <p>الاسم: <span className="text-[var(--foreground)]">{registerData.name || "—"}</span></p>
+                                                        <p>البريد: <span dir="ltr" className="text-[var(--foreground)]">{registerData.email || "—"}</span></p>
+                                                        <p>الهاتف: <span dir="ltr" className="text-[var(--foreground)]">{registerData.phone || "—"}</span></p>
+                                                    </div>
                                                 </div>
+                                                <RegisterNavButtons isFinal isLoading={isLoading} onBack={goToPreviousRegisterStep} onSubmit={handleRegister} />
                                             </motion.div>
                                         )}
                                     </AnimatePresence>

@@ -40,6 +40,7 @@ import { CartPanel } from "@/components/cart/cart-panel";
 import { CheckoutDialog } from "@/components/checkout/checkout-dialog";
 import { IslandNavbar } from "@/components/layout/island-navbar";
 import { MeadowFooter } from "@/components/layout/meadow-footer";
+import { AdSlot } from "@/components/store/ad-slot";
 import { useCart } from "@/contexts/cart-context";
 import { isGuestCheckoutEnabled } from "@/lib/client-session";
 import { useWishlist } from "@/contexts/wishlist-context";
@@ -749,6 +750,7 @@ function ProductsPageContent() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6]">
       {/* Navbar */}
       <IslandNavbar />
+      <AdSlot slot={1} />
 
       {/* Auth Modals */}
       <AuthModals

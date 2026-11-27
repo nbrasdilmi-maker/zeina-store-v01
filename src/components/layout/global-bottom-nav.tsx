@@ -82,6 +82,7 @@ function GlobalBottomNavInner() {
   return (
     <nav
       aria-label="التنقل السفلي"
+      data-global-bottom-nav=""
       className="md:hidden fixed bottom-0 left-0 right-0 z-40"
     >
       {/* خلفية زجاجية فخمة مع احترام مساحة الأمان في الأجهزة الحديثة */}

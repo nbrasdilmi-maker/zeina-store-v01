@@ -17,6 +17,7 @@ import { AuditLogTab } from "./audit-log-tab";
 import { AdminToolbar } from "./admin-toolbar";
 import themeStyles from "./admin-theme.module.css";
 import { AdminOrdersTab } from "./admin-orders-tab";
+import { AdminOrdersPanel } from "./admin-orders-panel";
 import { AdminUsersTab } from "./admin-users-tab";
 import { AdsManager } from "./ads-manager";
 import { StorageTab } from "./storage-tab";
@@ -1191,7 +1192,7 @@ export function AdminDashboard({
             <AuditLogTab />
           </TabsContent>
           <TabsContent value="orders">
-            <AdminOrdersTab
+            <AdminOrdersPanel
               orders={orders}
               onRefresh={fetchOrders}
               onUpdateStatus={handleUpdateOrderStatus}
@@ -1199,6 +1200,7 @@ export function AdminDashboard({
               formatCurrency={formatCurrency}
               formatDate={formatDate}
               getStatusBadge={getStatusBadge}
+              loading={isLoading}
             />
           </TabsContent>
           <TabsContent value="catalog">

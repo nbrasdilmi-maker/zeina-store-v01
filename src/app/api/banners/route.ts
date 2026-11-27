@@ -1,19 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 
 // 1. جلب جميع البنرات (مع عزل الجلسة التجريبية)
 export async function GET(request: NextRequest) {
     try {
-        const user = await verifyAuth(request);
-
-        const where: Record<string, unknown> = {};
-        // Demo sessions only see their own banners; visitors see the base set.
+        const showAll = request.nextUrl.searchParams.get("all") === "true";
+        if (showAll) {
+            const guard = await requirePermission(request, "manageBanners");
+            if (!guard.ok) return guard.response;
+        }
 
         const banners = await db.heroBanner.findMany({
-            where,
-            orderBy: { order: 'asc' }
+            where: showAll ? undefined : { isActive: true },
+            orderBy: { order: "asc" },
+            include: {
+                images: {
+                    where: showAll ? undefined : { mark: { not: null } },
+                    orderBy: [{ mark: "asc" }, { createdAt: "asc" }],
+                },
+            },
         });
         return NextResponse.json({ banners });
     } catch (error) {
@@ -25,12 +32,8 @@ export async function GET(request: NextRequest) {
 // 2. إضافة بنر جديد من لوحة التحكم
 export async function POST(req: NextRequest) {
     try {
-        const user = await verifyAuth(req);
-        if (!user) {
-            return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-        }
-
-        const decoded = user as any;
+        const guard = await requirePermission(req, "manageBanners");
+        if (!guard.ok) return guard.response;
 
         const body = await req.json();
 
@@ -45,6 +48,7 @@ export async function POST(req: NextRequest) {
                 link: body.link,
                 ctaAr: body.ctaAr,
                 order: parseInt(body.order) || 0,
+                maxImages: parseInt(body.maxImages) || 1,
                 isActive: body.isActive ?? true,
             }
         });
@@ -60,12 +64,8 @@ export async function POST(req: NextRequest) {
 // 3. حذف بنر نهائياً
 export async function DELETE(req: NextRequest) {
     try {
-        const user = await verifyAuth(req);
-        if (!user) {
-            return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-        }
-
-        const decoded = user as any;
+        const guard = await requirePermission(req, "manageBanners");
+        if (!guard.ok) return guard.response;
 
         const { searchParams } = new URL(req.url);
         const id = searchParams.get("id");

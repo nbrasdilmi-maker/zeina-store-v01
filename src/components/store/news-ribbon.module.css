@@ -1,0 +1,72 @@
+.section {
+  position: relative;
+  z-index: 2;
+  margin-top: -3.25rem;
+  padding: 0 1rem;
+}
+
+.viewport {
+  position: relative;
+  overflow: hidden;
+  max-width: 72rem;
+  margin: 0 auto;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: linear-gradient(110deg, #2f3b33 0%, #3d3021 55%, #2f3b33 100%);
+  box-shadow: 0 18px 40px -24px rgba(47, 39, 29, 0.7);
+}
+
+.track {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 2rem;
+  padding: 0.7rem 1rem;
+  will-change: transform;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  white-space: nowrap;
+  color: #f7efe2;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.item:hover {
+  color: var(--gold);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+.dot {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 999px;
+  background: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 22%, transparent);
+}
+
+@media (max-width: 640px) {
+  .section {
+    margin-top: -2.5rem;
+  }
+
+  .item {
+    font-size: 0.74rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    will-change: auto;
+  }
+}
