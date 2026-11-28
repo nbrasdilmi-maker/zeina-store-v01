@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,11 @@ import { Label } from "@/components/ui/label";
 import { luxuryToast as toast } from "@/components/shared/luxury-toaster";
 import { useConfirm } from "@/components/shared/confirm-dialog";
 import { fetchWithAuth } from "@/lib/api-client";
+import {
+  TickerTargetPicker,
+  isTickerTargetType,
+  type TickerTargetType,
+} from "./ticker-target-picker";
 import styles from "./ads-manager.module.css";
 
 interface TickerEntry {
@@ -36,7 +41,7 @@ export function TickerPanel({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<TickerEntry | null>(null);
   const [text, setText] = useState("");
-  const [targetType, setTargetType] = useState("NONE");
+  const [targetType, setTargetType] = useState<TickerTargetType>("NONE");
   const [targetId, setTargetId] = useState("");
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -44,9 +49,16 @@ export function TickerPanel({
   const open = (entry: TickerEntry | null) => {
     setEditing(entry);
     setText(entry?.text || "");
-    setTargetType(entry?.targetType || "NONE");
+    const rawType = entry?.targetType ?? "NONE";
+    setTargetType(isTickerTargetType(rawType) ? rawType : "NONE");
     setTargetId(entry?.targetId || "");
     setDialogOpen(true);
+  };
+
+  const changeTargetType = (next: TickerTargetType) => {
+    setTargetType(next);
+    // معرّف المنتج لا يصلح كقسم أو إعلان — نبدأ الاختيار من جديد.
+    setTargetId("");
   };
 
   const save = async () => {
@@ -54,6 +66,30 @@ export function TickerPanel({
       toast.error("نص مطلوب", "اكتب جملة قصيرة تظهر في الشريط");
       return;
     }
+
+    const trimmedTarget = targetId.trim();
+    if (targetType === "URL") {
+      if (!trimmedTarget) {
+        toast.error("رابط مطلوب", "اكتب رابطاً يبدأ بـ https:// أو http://");
+        return;
+      }
+      try {
+        const parsed = new URL(trimmedTarget);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          throw new Error("unsupported protocol");
+        }
+      } catch {
+        toast.error("رابط غير صالح", "ابدأ الرابط بـ https:// أو http://");
+        return;
+      }
+    } else if (targetType !== "NONE" && !trimmedTarget) {
+      toast.error(
+        "اختر عنصراً",
+        "حدّد المنتج أو القسم أو الإعلان الذي يفتحه النص",
+      );
+      return;
+    }
+
     setSaving(true);
     try {
       const response = await fetchWithAuth(
@@ -64,7 +100,8 @@ export function TickerPanel({
           body: JSON.stringify({
             text: text.trim(),
             targetType,
-            targetId: targetType === "NONE" ? null : targetId.trim() || null,
+            targetId:
+              targetType === "NONE" ? null : trimmedTarget || null,
           }),
         },
       );
@@ -134,7 +171,8 @@ export function TickerPanel({
         </Button>
       </div>
       <p className={styles.hint}>
-        اكتب رسالة قصيرة واربطها بمنتج أو إعلان أو رابط. تظهر في المتجر كشريط متحرك أنيق تحت الهيرو.
+        اكتب رسالة قصيرة واربطها بمنتج أو قسم أو إعلان أو رابط خارجي. تظهر في
+        المتجر كشريط متحرك أنيق تحت الهيرو.
       </p>
 
       {entries.length === 0 ? (
@@ -165,32 +203,90 @@ export function TickerPanel({
       <Dialog open={dialogOpen} onOpenChange={(open) => !open && setDialogOpen(false)}>
         <DialogContent className={styles.dialog}>
           <DialogHeader>
-            <DialogTitle className={styles.panelTitle}>{editing ? "تعديل نص الشريط" : "نص جديد للشريط"}</DialogTitle>
+            <DialogTitle className={styles.panelTitle}>
+              {editing ? "تعديل نص الشريط" : "نص جديد للشريط"}
+            </DialogTitle>
           </DialogHeader>
           <div className={styles.formGrid}>
             <div className={`${styles.field} ${styles.fieldWide}`}>
-              <Label className={styles.label}>النص المعروض</Label>
-              <textarea className={styles.textarea} value={text} onChange={(event) => setText(event.target.value)} />
+              <Label className={styles.label} htmlFor="ticker-text">
+                النص المعروض
+              </Label>
+              <textarea
+                id="ticker-text"
+                className={styles.textarea}
+                value={text}
+                maxLength={500}
+                onChange={(event) => setText(event.target.value)}
+              />
+              <p className={styles.hint}>{text.length} من 500 حرف</p>
             </div>
+
             <div className={styles.field}>
-              <Label className={styles.label}>عند النقر يوجه إلى</Label>
-              <select className={styles.select} value={targetType} onChange={(event) => setTargetType(event.target.value)}>
+              <Label className={styles.label} htmlFor="ticker-target-type">
+                عند النقر يوجه إلى
+              </Label>
+              <select
+                id="ticker-target-type"
+                className={styles.select}
+                value={targetType}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (isTickerTargetType(next)) changeTargetType(next);
+                }}
+              >
                 <option value="NONE">بدون رابط</option>
                 <option value="PRODUCT">منتج</option>
-                <option value="AD">إعلان</option>
                 <option value="CATEGORY">قسم</option>
+                <option value="AD">إعلان</option>
                 <option value="URL">رابط خارجي</option>
               </select>
             </div>
-            {targetType !== "NONE" && (
-              <div className={styles.field}>
-                <Label className={styles.label}>المعرّف أو الرابط</Label>
-                <Input className={styles.input} value={targetId} onChange={(event) => setTargetId(event.target.value)} placeholder={targetType === "URL" ? "https://..." : "المعرّف"} />
+
+            {targetType === "URL" && (
+              <div className={`${styles.field} ${styles.fieldWide}`}>
+                <Label className={styles.label} htmlFor="ticker-target-url">
+                  الرابط الخارجي
+                </Label>
+                <Input
+                  id="ticker-target-url"
+                  className={styles.input}
+                  value={targetId}
+                  onChange={(event) => setTargetId(event.target.value)}
+                  placeholder="https://example.com"
+                  dir="ltr"
+                  inputMode="url"
+                  autoComplete="url"
+                />
+                <p className={styles.hint}>
+                  ابدأ الرابط بـ https:// أو http:// — سيُفتح عند النقر على
+                  النص.
+                </p>
               </div>
+            )}
+
+            {targetType !== "NONE" && targetType !== "URL" && (
+              <TickerTargetPicker
+                key={targetType}
+                targetType={targetType}
+                targetId={targetId}
+                onChange={setTargetId}
+              />
             )}
           </div>
           <div className={styles.actions}>
-            <Button className={styles.primaryBtn} onClick={() => void save()} disabled={saving}>
+            <Button
+              type="button"
+              className={styles.primaryBtn}
+              onClick={() => void save()}
+              disabled={saving}
+            >
+              {saving ? (
+                <Loader2
+                  className="ml-2 h-4 w-4 animate-spin"
+                  aria-hidden="true"
+                />
+              ) : null}
               حفظ
             </Button>
           </div>

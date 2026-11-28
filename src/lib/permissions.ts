@@ -6,6 +6,7 @@
  * كل صلاحية مرتبطة بمكوّن/صفحة في لوحة الإدارة، وتُطبَّق على الخادم
  * عبر `requirePermission` في `src/lib/admin-api.ts`.
  */
+import { PERMISSION_CATALOG_V2 } from "@/lib/permissions-v2";
 
 export interface PermissionDefinition {
   /** المفتاح المخزَّن */
@@ -334,6 +335,8 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     scope: "إدارة الكباتن",
     sensitive: true,
   },
+  // كتالوج العمليات التفصيلية الجديد (المرحلة 2)
+  ...PERMISSION_CATALOG_V2,
 ];
 
 /** كل مفاتيح الصلاحيات */

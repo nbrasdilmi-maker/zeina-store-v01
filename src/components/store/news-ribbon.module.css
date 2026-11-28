@@ -1,7 +1,7 @@
 .section {
   position: relative;
-  z-index: 2;
-  margin-top: -3.25rem;
+  z-index: 1;
+  margin-top: 1.25rem;
   padding: 0 1rem;
 }
 
@@ -57,7 +57,7 @@
 
 @media (max-width: 640px) {
   .section {
-    margin-top: -2.5rem;
+    margin-top: 1rem;
   }
 
   .item {

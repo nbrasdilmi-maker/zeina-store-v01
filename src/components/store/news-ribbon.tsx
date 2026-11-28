@@ -11,13 +11,20 @@ interface Entry {
   text: string;
   targetType: string | null;
   targetId: string | null;
+  /** يرفقه الخادم للتصنيفات فقط — نفس آلية بطاقات الأقسام في المتجر. */
+  targetSlug?: string | null;
+  /** يرفقه الخادم للإعلانات — نفس وجهة بانر الإعلان. */
+  targetHref?: string | null;
 }
 
 function hrefFor(entry: Entry): string {
   if (!entry.targetType || entry.targetType === "NONE") return "#";
   if (entry.targetType === "PRODUCT") return `/products/${entry.targetId || ""}`;
-  if (entry.targetType === "AD") return `/products?category=${entry.targetId || ""}`;
-  if (entry.targetType === "CATEGORY") return `/category/${entry.targetId || ""}`;
+  if (entry.targetType === "AD") return entry.targetHref || "/products";
+  if (entry.targetType === "CATEGORY") {
+    const slug = entry.targetSlug || entry.targetId;
+    return slug ? `/products?category=${encodeURIComponent(slug)}` : "#";
+  }
   return entry.targetId || "#";
 }
 

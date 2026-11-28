@@ -24,7 +24,7 @@ const updateSchema = z
 
 export async function PUT(request: NextRequest, context: RouteParams) {
   try {
-    const guard = await requirePermission(request, "manageNewsTicker");
+    const guard = await requirePermission(request, "ads.ticker.update");
     if (!guard.ok) return guard.response;
     const { id } = await context.params;
     const parsed = updateSchema.safeParse(await request.json().catch(() => null));
@@ -45,7 +45,7 @@ export async function PUT(request: NextRequest, context: RouteParams) {
 
 export async function DELETE(request: NextRequest, context: RouteParams) {
   try {
-    const guard = await requirePermission(request, "manageNewsTicker");
+    const guard = await requirePermission(request, "ads.ticker.delete");
     if (!guard.ok) return guard.response;
     const { id } = await context.params;
     await db.newsTicker.delete({ where: { id } });

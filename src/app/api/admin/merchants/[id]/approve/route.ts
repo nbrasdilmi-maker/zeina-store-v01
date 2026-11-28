@@ -2,6 +2,7 @@ import { getTrustedClientIp } from "@/lib/client-ip";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { checkRateLimit, logSecurityEvent } from "@/lib/security";
 import { sendNotificationToUser } from "@/lib/notifications";
 
@@ -18,19 +19,15 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const userAgent = request.headers.get("user-agent") || "unknown";
 
     try {
-        // Verify admin authentication
-        const user = await verifyAuth(request);
-
-        if (!user || user.role !== "ADMIN") {
-            return NextResponse.json(
-                { error: "غير مصرح لك بالوصول" },
-                { status: 403 }
-            );
-        }
-
         const { id } = await params;
         const body = await request.json();
         const { approved, commissionAmount } = body;
+
+        const guard = await requirePermission(
+            request,
+            approved ? "merchants.approve" : "merchants.reject",
+        );
+        if (!guard.ok) return guard.response;
 
         // Validate input
         if (typeof approved !== "boolean") {
@@ -86,7 +83,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         // Log the action
         logSecurityEvent({
             action: approved ? "MERCHANT_APPROVED" : "MERCHANT_REJECTED",
-            userId: user.id,
+            userId: guard.user.id,
             ip,
             userAgent,
             status: "SUCCESS",

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/admin-api";
+import { requirePermission } from "@/lib/admin-api";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
 /** قراءة سجل التدقيق — ADMIN فقط. */
 export async function GET(req: NextRequest) {
-  const guard = await requireAdmin(req);
+  const guard = await requirePermission(req, "audit.view");
   if (!guard.ok) return guard.response;
 
   const { searchParams } = new URL(req.url);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -18,6 +18,7 @@ import { CheckoutDialog } from "@/components/checkout/checkout-dialog";
 import { useCart } from "@/contexts/cart-context";
 import { isGuestCheckoutEnabled } from "@/lib/client-session";
 import { useWishlist } from "@/contexts/wishlist-context";
+import { AdSlot } from "@/components/store/ad-slot";
 import { toast } from "@/hooks/use-toast";
 
 interface Product {
@@ -114,6 +115,7 @@ export default function CategoryPage() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6]">
       {/* Navbar */}
       <IslandNavbar />
+      <AdSlot slot={1} />
 
       {/* Auth Modals */}
       <AuthModals isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} defaultTab="login" />
@@ -189,6 +191,7 @@ export default function CategoryPage() {
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
               {products.map((product, index) => (
+                <Fragment key={product.id}>
                 <motion.div
                   key={product.id}
                   initial={{ opacity: 0, y: 20 }}
@@ -236,6 +239,14 @@ export default function CategoryPage() {
                     </CardContent>
                   </Card>
                 </motion.div>
+                {(index + 1) % 8 === 0 &&
+                  index + 1 < products.length &&
+                  Math.floor(index / 8) < 4 && (
+                    <div className="col-span-full">
+                      <AdSlot slot={2 + Math.floor(index / 8)} inline />
+                    </div>
+                  )}
+                </Fragment>
               ))}
             </div>
           )}

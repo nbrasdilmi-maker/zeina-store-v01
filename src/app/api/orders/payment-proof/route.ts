@@ -11,6 +11,7 @@ import {
   encryptData,
   logSecurityEvent,
 } from "@/lib/security";
+import { isSafeProofImage, MAX_IMAGE_CHARS } from "@/lib/proof-image";
 
 // إعادة إثبات الدفع (D13 المُعدَّل — قرار Phase 1A-final-verification):
 // PATCH مخصّص لصاحبة الطلب فقط. يعدّل paymentDetails (بما فيه وسم reuploadedAt
@@ -20,24 +21,7 @@ import {
 // حقل مالي آخر، ولا يمكنه تأكيد الدفع بنفسه.
 
 const ALLOWED_FIELDS = ["proofImage", "transferNumber", "wallet"] as const;
-const MAX_IMAGE_CHARS = 7_000_000;
 const BLOCKED_ORDER_STATUSES = ["COMPLETED", "CANCELLED"] as const;
-
-function isSafeProofImage(value: string): boolean {
-  if (!value || value.length > MAX_IMAGE_CHARS) return false;
-  if (value.startsWith("/")) return !value.startsWith("//");
-  if (value.startsWith("https://")) {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && !url.username && !url.password;
-    } catch {
-      return false;
-    }
-  }
-  return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(
-    value,
-  );
-}
 
 const proofSchema = z
   .object({

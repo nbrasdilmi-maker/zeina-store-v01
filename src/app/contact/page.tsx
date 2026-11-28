@@ -10,6 +10,7 @@ import { TikTokIcon } from "@/components/shared/tiktok-icon";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { IslandNavbar } from "@/components/layout/island-navbar";
+import { AdSlot } from "@/components/store/ad-slot";
 import { MeadowFooter } from "@/components/layout/meadow-footer";
 import { AuthModals } from "@/components/auth/auth-modals";
 import { CartPanel } from "@/components/cart/cart-panel";
@@ -84,6 +85,7 @@ ${formData.message}`;
     <div className="min-h-screen flex flex-col bg-background">
       {/* Navbar */}
       <IslandNavbar />
+      <AdSlot slot={1} />
 
       {/* Auth Modals */}
       <AuthModals isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} defaultTab="login" />

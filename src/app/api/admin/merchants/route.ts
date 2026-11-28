@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 
 /**
  * GET /api/admin/merchants
@@ -8,22 +8,8 @@ import { verifyAuth } from "@/lib/auth";
  */
 export async function GET(request: NextRequest) {
     try {
-        // AUD-1B-13: غياب الجلسة ⇒ 401؛ جلسة صحيحة بدور غير ADMIN ⇒ 403.
-        const user = await verifyAuth(request);
-
-        if (!user) {
-            return NextResponse.json(
-                { error: "غير مصرح لك بالوصول" },
-                { status: 401 }
-            );
-        }
-
-        if (user.role !== "ADMIN") {
-            return NextResponse.json(
-                { error: "غير مصرح لك بالوصول" },
-                { status: 403 }
-            );
-        }
+        const guard = await requirePermission(request, "merchants.view");
+        if (!guard.ok) return guard.response;
 
         const { searchParams } = new URL(request.url);
         const status = searchParams.get("status"); // pending, approved, all

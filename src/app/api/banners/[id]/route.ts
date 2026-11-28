@@ -32,7 +32,7 @@ const updateBannerSchema = z
 /** تعديل بنر أو إيقافه مؤقتاً دون حذفه. */
 export async function PUT(request: NextRequest, context: RouteParams) {
   try {
-    const guard = await requirePermission(request, "manageBanners");
+    const guard = await requirePermission(request, "ads.banners.update");
     if (!guard.ok) return guard.response;
 
     const { id } = await context.params;

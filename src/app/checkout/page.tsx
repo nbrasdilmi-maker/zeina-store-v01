@@ -32,6 +32,7 @@ import { uploadImage } from "@/lib/upload";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/hooks/use-toast";
+import { AdSlot } from "@/components/store/ad-slot";
 
 // Payment info
 const PAYMENT_INFO = {
@@ -144,9 +145,9 @@ export default function CheckoutPage() {
 
     setIsProcessing(true);
     try {
-      const finalTotal = total - discount;
+      const finalTotal = total;
 
-      // A guest can complete the order through a temporary demo identity.
+      // المستخدم المسجّل يُستخدم مباشرة — لا هوية مؤقتة أو ضيف.
       let effectiveUserId = user?.id || "";
       let authToken = getAuthToken();
 
@@ -214,7 +215,7 @@ export default function CheckoutPage() {
     const productsList = items
       .map((item) => `• ${item.nameAr} (${item.quantity} قطعة)`)
       .join("\n");
-    const finalTotal = total - discount;
+    const finalTotal = total;
     const paymentInfo =
       paymentMethod === "transfer"
         ? `رقم الحوالة: ${transferNumber}`
@@ -236,7 +237,7 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
     window.open(url, "_blank");
   };
 
-  const finalTotal = total - discount;
+  const finalTotal = total;
 
   if (items.length === 0 && !isSuccess) {
     return (
@@ -336,6 +337,8 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
           </div>
         </div>
       </header>
+
+      <AdSlot slot={1} />
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8">
@@ -588,8 +591,8 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                   </div>
                   {discount > 0 && (
                     <div className="flex justify-between text-green-600">
-                      <span>الخصم</span>
-                      <span>-{discount.toLocaleString()} ر.ي</span>
+                      <span>الوفر مقارنة بالسعر الأصلي</span>
+                      <span>{discount.toLocaleString()} ر.ي</span>
                     </div>
                   )}
                   <div className="flex justify-between font-bold text-lg pt-2 border-t">

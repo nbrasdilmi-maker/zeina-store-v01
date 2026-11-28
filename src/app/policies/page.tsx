@@ -21,6 +21,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { IslandNavbar } from "@/components/layout/island-navbar";
+import { AdSlot } from "@/components/store/ad-slot";
 import { AuthModals } from "@/components/auth/auth-modals";
 import { CartPanel } from "@/components/cart/cart-panel";
 import { CheckoutDialog } from "@/components/checkout/checkout-dialog";
@@ -117,6 +118,7 @@ function PoliciesContent() {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6]">
       <IslandNavbar />
+      <AdSlot slot={1} />
 
       <AuthModals
         isOpen={isAuthOpen}

@@ -1,21 +1,18 @@
 import { NextResponse } from "next/server";
 import { db as prisma } from "@/lib/db";
 import bcrypt from "bcryptjs";
-import { verifyAuth, hashPassword } from "@/lib/auth";
+import { hashPassword } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { revalidatePath } from "next/cache";
 import { MERCHANT_FREEZE_MESSAGE, MERCHANT_ROLE_FROZEN } from "@/lib/role-freeze";
 import { broadcastUserUpdate } from "@/lib/realtime-server";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
 export async function POST(req: Request) {
   try {
-    // 1. التحقق من صلاحية الأدمن باستخدام دالة المشروع
-    const currentUser = await verifyAuth(req);
-    if (!currentUser || currentUser.role !== "ADMIN") {
-      return NextResponse.json(
-        { success: false, error: "غير مصرح لك بهذا الإجراء" },
-        { status: 401 },
-      );
-    }
+    // 1. التحقق من صلاحية إنشاء الحسابات
+    const guard = await requirePermission(req, "createUsers");
+    if (!guard.ok) return guard.response;
+    const currentUser = guard.user;
 
     const body = await req.json();
     const {

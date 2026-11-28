@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  CheckCircle,
   DollarSign,
   ExternalLink,
   MapPin,
@@ -33,6 +34,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 import { useLuxuryToast } from "@/components/shared/luxury-toaster";
+import { fetchWithAuth } from "@/lib/api-client";
 import { useOrderAssignment } from "@/hooks/use-order-assignment";
 import styles from "./order-detail-pro.module.css";
 
@@ -78,6 +80,7 @@ export function OrderDetailPro({
   const [feeAmount, setFeeAmount] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -86,6 +89,7 @@ export function OrderDetailPro({
     setFeeMode("paid");
     setFeeAmount("");
     setRejectionReason("");
+    setConfirming(false);
     setError(null);
   }, [order?.id]);
 
@@ -159,6 +163,27 @@ export function OrderDetailPro({
       }
     } finally {
       setRejecting(false);
+    }
+  };
+
+  const handleConfirmPayment = async () => {
+    setConfirming(true);
+    setError(null);
+    try {
+      const response = await fetchWithAuth("/api/orders", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, paymentStatus: "CONFIRMED" }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "تعذّر تأكيد الدفع");
+      toast.success("تم تأكيد الدفع", "تم تحديث حالة الطلب وإشعار العميل.");
+      onRefresh();
+      onOpenChange(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذّر تأكيد الدفع");
+    } finally {
+      setConfirming(false);
     }
   };
 
@@ -280,6 +305,17 @@ export function OrderDetailPro({
                       onClick={() => window.open(details.proofImage, "_blank", "noopener,noreferrer")}
                     />
                   )}
+                  {order.paymentStatus === "PENDING" && order.status !== "CANCELLED" && order.status !== "COMPLETED" && (
+                    <Button
+                      className={`${styles.confirmBtn} mt-3 w-full gap-2`}
+                      disabled={confirming}
+                      onClick={handleConfirmPayment}
+                    >
+                      <CheckCircle className="h-4 w-4" aria-hidden="true" />
+                      {confirming ? "جارٍ التأكيد…" : "تأكيد الدفع"}
+                    </Button>
+                  )}
+
                   {order.paymentStatus === "PENDING" && order.status !== "CANCELLED" && order.status !== "COMPLETED" && (
                     <div className="mt-3 space-y-2 rounded-xl border border-[var(--z-danger)] bg-[var(--z-danger-soft)] p-3">
                       <p className={styles.error}>رفض إثبات الدفع دون إلغاء الطلب</p>

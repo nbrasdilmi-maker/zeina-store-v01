@@ -48,8 +48,6 @@ model User {
   invoices            Invoice[]                @relation("InvoiceIssuer")
   paymentAccounts     PaymentAccount[]         @relation("PaymentAccountAuthor")
   sessions            Session[]
-  functionalRoles     UserFunctionalRole[]
-  permissionOverrides UserPermissionOverride[]
 
   @@map("users")
 }
@@ -742,62 +740,6 @@ model PaymentAccount {
 
   @@index([isActive])
   @@map("payment_accounts")
-}
-
-// ==================== Functional Roles والأدوار الوظيفية ====================
-
-model FunctionalRole {
-  id          String   @id @default(cuid())
-  name        String // اسم الدور الوظيفي (مثال: "مشرف الطلبات")
-  nameAr      String // الاسم العربي
-  description String?
-  isActive    Boolean  @default(true) // عند التعطل يفقد جميع المستخدمين المرتبطين صلاحيات الدور
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  permissions FunctionalRolePermission[] // الصلاحيات الممنوحة لهذا الدور
-  users       UserFunctionalRole[] // المستخدمون المرتبطون بهذا الدور
-
-  @@map("functional_roles")
-}
-
-model FunctionalRolePermission {
-  id               String @id @default(cuid())
-  functionalRoleId String
-  permissionKey    String // مفتاح الصلاحية من PERMISSION_CATALOG
-
-  functionalRole FunctionalRole @relation(fields: [functionalRoleId], references: [id], onDelete: Cascade)
-
-  @@unique([functionalRoleId, permissionKey])
-  @@map("functional_role_permissions")
-}
-
-model UserFunctionalRole {
-  id               String   @id @default(cuid())
-  userId           String   @unique // مستخدم واحد له دور وظيفي واحد فقط
-  functionalRoleId String
-  assignedAt       DateTime @default(now())
-  assignedById     String? // من قام بالتعيين (ADMIN)
-
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  functionalRole FunctionalRole @relation(fields: [functionalRoleId], references: [id], onDelete: Cascade)
-
-  @@map("user_functional_roles")
-}
-
-model UserPermissionOverride {
-  id            String @id @default(cuid())
-  userId        String // الاستثناء الفردي لمستخدم معين
-  permissionKey String // مفتاح الصلاحية من PERMISSION_CATALOG
-  value         String // "allow" أو "deny" فقط
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, permissionKey])
-  @@map("user_permission_overrides")
 }
 
 // ==================== Audit Log (Append-only) ====================

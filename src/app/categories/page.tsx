@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { STORE_UPDATED_EVENT } from "@/components/shared/realtime-provider";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -357,6 +357,7 @@ export default function CategoriesPage() {
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                   {filteredProducts.map((product, index) => (
+                    <Fragment key={product.id}>
                     <motion.div
                       key={product.id}
                       initial={{ opacity: 0, y: 20 }}
@@ -446,6 +447,14 @@ export default function CategoriesPage() {
                         </CardContent>
                       </Card>
                     </motion.div>
+                    {(index + 1) % 8 === 0 &&
+                      index + 1 < filteredProducts.length &&
+                      Math.floor(index / 8) < 4 && (
+                        <div className="col-span-full">
+                          <AdSlot slot={2 + Math.floor(index / 8)} inline />
+                        </div>
+                      )}
+                    </Fragment>
                   ))}
                 </div>
               )}
@@ -470,7 +479,8 @@ export default function CategoriesPage() {
               </Button>
             </div>
           ) : (
-            /* Section cards with their subcategories */
+            <>
+            {/* Section cards with their subcategories */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {categories.map((category, index) => {
                 const productCount =
@@ -550,6 +560,10 @@ export default function CategoriesPage() {
                 );
               })}
             </div>
+            <div className="mt-6">
+              <AdSlot slot={2} inline />
+            </div>
+            </>
           )}
         </div>
       </main>

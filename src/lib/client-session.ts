@@ -86,11 +86,10 @@ export function clearGuestSelection() {
 }
 
 /**
- * الشراء يتطلب حساباً مسجّلاً أو تسجيل دخول.
- * (يُفعَّل الشراء كزائر فقط عند موافقة العميل عبر NEXT_PUBLIC_ALLOW_GUEST_CHECKOUT=true)
+ * الشراء كضيف مُلغى نهائياً — كل الطلبات تتطلب حساباً مسجّلاً.
  */
 export function isGuestCheckoutEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_ALLOW_GUEST_CHECKOUT === "true";
+  return false;
 }
 
 /**
@@ -117,39 +116,8 @@ export async function ensureCheckoutIdentity(input: {
     }
   }
 
-  if (!isGuestCheckoutEnabled()) {
-    throw new Error(
-      "لإتمام الطلب، يرجى إنشاء حساب أو تسجيل الدخول بحسابك",
-    );
-  }
-
-  const name = String(input.name || "").trim();
-  const phone = String(input.phone || "").trim();
-
-  if (name.length < 2) {
-    throw new Error("يرجى كتابة الاسم الكامل لإتمام الطلب كزائر");
-  }
-  if (phone.length < 6) {
-    throw new Error("يرجى كتابة رقم هاتف صحيح لإتمام الطلب كزائر");
-  }
-
-  const response = await fetch("/api/auth/guest-session", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, phone }),
-  });
-
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok || !data?.token || !data?.user) {
-    throw new Error(data?.error || "تعذر تجهيز جلسة الشراء");
-  }
-
-  const user = normalizeUser(data.user);
-  localStorage.setItem("user", JSON.stringify(user));
-  // التوكن يُدار عبر كوكي HttpOnly من الخادم — لا يُخزَّن هنا.
-  return { user, token: "" };
+  // لا يوجد شراء كزائر — يُرفض الطلب برسالة واضحة.
+  throw new Error("لإتمام الطلب، يرجى إنشاء حساب أو تسجيل الدخول بحسابك");
 }
 
 // ==================== جلسات موثّقة (SEC-019/020/021) ====================

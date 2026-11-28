@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 
 function toLatinSlug(value: string): string {
@@ -56,16 +56,11 @@ export async function GET() {
   }
 }
 
-// Create brand — ADMIN only.
+// Create brand — صلاحية إضافة ماركة.
 export async function POST(request: NextRequest) {
   try {
-    const authUser = await verifyAuth(request);
-    if (!authUser) {
-      return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-    }
-    if (authUser.role !== "ADMIN") {
-      return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
-    }
+    const guard = await requirePermission(request, "catalog.brands.create");
+    if (!guard.ok) return guard.response;
 
     const body = await request.json().catch(() => null);
     const name = String(body?.name || "").trim();

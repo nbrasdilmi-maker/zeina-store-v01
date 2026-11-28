@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { unlink } from "node:fs/promises";
 import path from "node:path";
-import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { db } from "@/lib/db";
 import {
   getDiskUsagePercent,
@@ -14,11 +14,10 @@ export const dynamic = "force-dynamic";
 const MEDIA_ROOT = process.env.MEDIA_ROOT || "/app/public/uploads";
 const ALERT_THRESHOLD = Number(process.env.MEDIA_ALERT_THRESHOLD || 80);
 
-/** لوحة تخزين الوسائط — للمدير فقط */
-async function requireAdmin(request: NextRequest) {
-  const user = await verifyAuth(request);
-  if (!user || user.role !== "ADMIN") return null;
-  return user as any;
+/** لوحة تخزين الوسائط — حسب الصلاحية */
+async function requireStoragePermission(request: NextRequest, key: string) {
+  const guard = await requirePermission(request, key);
+  return guard.ok ? (guard.user as any) : null;
 }
 
 /**
@@ -27,7 +26,7 @@ async function requireAdmin(request: NextRequest) {
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = await requireAdmin(request);
+    const user = await requireStoragePermission(request, "storage.view");
     if (!user) {
       return NextResponse.json(
         { error: "هذه اللوحة متاحة للمسؤول فقط" },
@@ -76,7 +75,7 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireAdmin(request);
+    const user = await requireStoragePermission(request, "storage.delete");
     if (!user) {
       return NextResponse.json(
         { error: "هذه اللوحة متاحة للمسؤول فقط" },

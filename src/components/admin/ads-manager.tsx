@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Image as ImageIcon, Megaphone, Package, RefreshCw, Newspaper } from "lucide-react";
+import {
+  Image as ImageIcon,
+  Megaphone,
+  Package,
+  RefreshCw,
+  Newspaper,
+  Sparkles,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { luxuryToast as toast } from "@/components/shared/luxury-toaster";
 import { fetchWithAuth } from "@/lib/api-client";
@@ -10,9 +17,10 @@ import { BannersPanel, type BannerItem } from "./ads/banners-panel";
 import { PromosPanel, type PromoItem } from "./ads/promos-panel";
 import { BundlesPanel, type BundleItem } from "./ads/bundles-panel";
 import { TickerPanel } from "./ads/ticker-panel";
+import { NewArrivalsPanel } from "./ads/new-arrivals-panel";
 import styles from "./ads/ads-manager.module.css";
 
-type Tab = "banners" | "promos" | "bundles" | "ticker";
+type Tab = "banners" | "promos" | "bundles" | "ticker" | "new-arrivals";
 
 interface TickerEntry {
   id: string;
@@ -183,12 +191,22 @@ export function AdsManager() {
           <Newspaper className="ml-2 h-4 w-4" aria-hidden="true" />
           شريط الإعلانات
         </button>
+        <button
+          type="button"
+          className={`${styles.tab} ${tab === "new-arrivals" ? styles.tabActive : ""}`}
+          onClick={() => setTab("new-arrivals")}
+          aria-current={tab === "new-arrivals" ? "page" : undefined}
+        >
+          <Sparkles className="ml-2 h-4 w-4" aria-hidden="true" />
+          وصل حديثاً
+        </button>
       </nav>
 
       {tab === "banners" && <BannersPanel banners={banners} onRefresh={load} />}
       {tab === "promos" && <PromosPanel promos={promos} onRefresh={load} />}
       {tab === "bundles" && <BundlesPanel offers={bundles} onRefresh={load} />}
       {tab === "ticker" && <TickerPanel entries={ticker} onRefresh={load} />}
+      {tab === "new-arrivals" && <NewArrivalsPanel />}
     </div>
   );
 }

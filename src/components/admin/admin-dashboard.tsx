@@ -8,6 +8,7 @@ import {
   getGovernorateCapabilities,
   type GovernorateCapabilities,
 } from "@/lib/governorate-access";
+import { getAllowedPages } from "@/lib/permission-pages";
 import { AdminHeader } from "./admin-header";
 import { AdminNav } from "./admin-nav";
 import { AdminOverview } from "./admin-overview";
@@ -213,7 +214,9 @@ export function AdminDashboard({
   const stepUp = useStepUp();
   const isAdmin = user.role === "ADMIN";
 
-  // الموظف المصرّح له بالمحافظات يدخل لوحة مقيّدة على هذا القسم فقط.
+  // صفحات لوحة الإدارة المسموحة للمساعد — null تعني الأدمن (كل الصفحات).
+  const [allowedTabs, setAllowedTabs] = useState<string[] | null>(isAdmin ? null : []);
+  // الموظف المصرّح له بالمحافظات فقط يدخل لوحة مقيّدة على هذا القسم.
   const [isGovernoratesStaff, setIsGovernoratesStaff] = useState(false);
   const [govCapabilities, setGovCapabilities] =
     useState<GovernorateCapabilities>(() =>
@@ -961,7 +964,21 @@ export function AdminDashboard({
       if (!active) return;
       const capabilities = getGovernorateCapabilities(list, isAdmin);
       setGovCapabilities(capabilities);
-      setIsGovernoratesStaff(!isAdmin && capabilities.canView);
+
+      if (isAdmin) {
+        setAllowedTabs(null);
+        setIsGovernoratesStaff(false);
+        return;
+      }
+
+      const pages = getAllowedPages(list);
+      setAllowedTabs(pages);
+      setIsGovernoratesStaff(
+        pages.length === 1 && pages[0] === "shipping" && capabilities.canView
+      );
+      if (pages.length > 0) {
+        setActiveTab((current) => (pages.includes(current) ? current : pages[0]));
+      }
     });
     return () => {
       active = false;
@@ -970,14 +987,14 @@ export function AdminDashboard({
 
   // (جميع دوال useEffect و fetch كما هي بدون تغيير)
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin && !allowedTabs?.length) return;
     void Promise.resolve().then(() => {
       fetchStats();
       fetchCategories();
       fetchOrders();
       fetchUsers();
     });
-  }, [isAdmin]);
+  }, [isAdmin, allowedTabs]);
 
   // ⚡ التحديث اللحظي: يغطي كل التبويبات — أي تغيير في المتجر
   // (طلب جديد، منتج، تاجر…) ينعكس على اللوحة فوراً بدون تحديث الصفحة.
@@ -987,7 +1004,7 @@ export function AdminDashboard({
         void fetchGovernorates();
         return;
       }
-      if (!isAdmin) return;
+      if (!isAdmin && !allowedTabs?.length) return;
       fetchStats();
       fetchOrders();
       if (activeTab === "catalog") {
@@ -1020,14 +1037,14 @@ export function AdminDashboard({
       unsubscribeStore();
       unsubscribeUser();
     };
-  }, [user.id, activeTab, merchantFilter, isAdmin, isGovernoratesStaff]);
+  }, [user.id, activeTab, merchantFilter, isAdmin, isGovernoratesStaff, allowedTabs]);
 
   // تحديث دوري احتياطي (60 ثانية) لضمان التوازن
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin && !allowedTabs?.length) return;
     const timer = setInterval(() => refreshAll(true), 60000);
     return () => clearInterval(timer);
-  }, [isAdmin]);
+  }, [isAdmin, allowedTabs]);
 
   const TAB_TITLES: Record<string, string> = {
     overview: "نظرة عامة",
@@ -1076,7 +1093,7 @@ export function AdminDashboard({
           <AdminNav
             activeTab={activeTab}
             onSelect={setActiveTab}
-            allowedTabs={isGovernoratesStaff ? ["shipping"] : undefined}
+            allowedTabs={allowedTabs ?? undefined}
             onViewStore={() => {
               onViewStore?.();
               setIsSidebarOpen(false);
@@ -1296,7 +1313,7 @@ export function AdminDashboard({
             <AdminNav
               activeTab={activeTab}
               onSelect={setActiveTab}
-              allowedTabs={isGovernoratesStaff ? ["shipping"] : undefined}
+              allowedTabs={allowedTabs ?? undefined}
               onViewStore={() => {
                 onViewStore?.();
                 setIsSidebarOpen(false);

@@ -30,11 +30,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AuthModals } from "@/components/auth/auth-modals";
 import { IslandNavbar } from "@/components/layout/island-navbar";
+import { AdSlot } from "@/components/store/ad-slot";
 import { CheckoutDialog } from "@/components/checkout/checkout-dialog";
 import { useCart } from "@/contexts/cart-context";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { toast } from "@/hooks/use-toast";
 import {
   clearAuthSession,
   isGuestCheckoutEnabled,
@@ -86,10 +86,6 @@ function CartContent() {
   const [activeTab, setActiveTab] = useState("cart");
   const [pastOrders, setPastOrders] = useState<Order[]>([]);
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
-  const [promoCode, setPromoCode] = useState("");
-  const [promoApplied, setPromoApplied] = useState(false);
-  const [promoError, setPromoError] = useState("");
-
   const { state: cartState, updateQuantity, removeItem, clearCart } = useCart();
 
   
@@ -142,17 +138,6 @@ function CartContent() {
       return;
     }
     setIsCheckoutOpen(true);
-  };
-
-  const handleApplyPromo = () => {
-    setPromoError("");
-    if (!promoCode.trim()) return;
-    if (promoCode.toLowerCase() === "tarifa10") {
-      setPromoApplied(true);
-      toast({ title: "تم", description: "تم تطبيق خصم 10% بنجاح!" });
-    } else {
-      setPromoError("الكود غير صالح");
-    }
   };
 
   const formatCurrency = (amount: number) => {
@@ -254,12 +239,12 @@ function CartContent() {
   const itemCount = cartState?.cart?.itemCount || 0;
   const total = cartState?.cart?.total || 0;
   const discount = cartState?.cart?.discount || 0;
-  const promoDiscount = promoApplied ? total * 0.1 : 0;
-  const finalTotal = total - promoDiscount;
+  const finalTotal = total;
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FAF7F2] to-white">
       <IslandNavbar />
+      <AdSlot slot={1} />
 
       <AuthModals
         isOpen={isAuthOpen}
@@ -275,8 +260,6 @@ function CartContent() {
         onSessionReady={(guestUser) => setUser(guestUser)}
         onSuccess={() => {
           clearCart();
-          setPromoApplied(false);
-          setPromoCode("");
           const stored = readAnyUser();
           if (stored) setUser(stored);
           setActiveTab("orders");
@@ -510,53 +493,6 @@ function CartContent() {
                           ملخص الطلب
                         </h3>
 
-                        <div className="mb-6">
-                          <div className="flex gap-2">
-                            <div className="relative flex-1">
-                              <input
-                                type="text"
-                                placeholder="كود الخصم"
-                                value={promoCode}
-                                onChange={(e) => {
-                                  setPromoCode(e.target.value);
-                                  setPromoError("");
-                                }}
-                                disabled={promoApplied}
-                                className={`w-full border rounded-xl h-12 px-4 text-base focus:outline-none focus:ring-2 focus:ring-[#C9A962]/50 transition-all ${
-                                  promoApplied
-                                    ? "bg-green-50 border-green-300"
-                                    : "border-[#E8E0D8] bg-[#FAF7F2]"
-                                }`}
-                              />
-                              <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[#C9A962]" />
-                            </div>
-                            <Button
-                              variant="outline"
-                              onClick={handleApplyPromo}
-                              disabled={promoApplied || !promoCode.trim()}
-                              className="border-[#C9A962] text-[#8B7355] hover:bg-[#FAF7F2] rounded-xl h-12 px-5 font-medium"
-                            >
-                              تطبيق
-                            </Button>
-                          </div>
-                          {promoError && (
-                            <p className="text-sm text-rose-500 mt-2 flex items-center gap-1">
-                              <AlertCircle className="h-4 w-4" />
-                              {promoError}
-                            </p>
-                          )}
-                          {promoApplied && (
-                            <motion.p
-                              initial={{ opacity: 0, y: -10 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              className="text-sm text-emerald-600 mt-2 flex items-center gap-2 bg-emerald-50 p-2 rounded-lg"
-                            >
-                              <Sparkles className="h-4 w-4" />
-                              تم تطبيق خصم 10% بنجاح!
-                            </motion.p>
-                          )}
-                        </div>
-
                         <div className="space-y-3 mb-6">
                           <div className="flex justify-between">
                             <span className="text-[#5D5D5D]">
@@ -575,18 +511,6 @@ function CartContent() {
                               </span>
                               <span className="font-medium">
                                 {discount.toLocaleString()} ر.ي
-                              </span>
-                            </div>
-                          )}
-
-                          {promoApplied && (
-                            <div className="flex justify-between text-emerald-600">
-                              <span className="flex items-center gap-1">
-                                <Sparkles className="h-4 w-4" />
-                                خصم الكود (10%)
-                              </span>
-                              <span className="font-medium">
-                                -{promoDiscount.toLocaleString()} ر.ي
                               </span>
                             </div>
                           )}

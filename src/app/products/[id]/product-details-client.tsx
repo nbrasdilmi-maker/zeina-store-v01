@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/accordion";
 import { IslandNavbar } from "@/components/layout/island-navbar";
 import { BundleTeaser } from "@/components/store/bundle-teaser";
+import { AdSlot } from "@/components/store/ad-slot";
 import { Footer } from "@/components/layout/footer";
 import { AuthModals } from "@/components/auth/auth-modals";
 import { CartPanel } from "@/components/cart/cart-panel";
@@ -492,6 +493,7 @@ export default function ProductDetailPage() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6]">
       <IslandNavbar />
       <BundleTeaser productId={product.id} />
+      <AdSlot slot={1} />
 
       <AuthModals
         isOpen={isAuthOpen}
@@ -1197,6 +1199,9 @@ export default function ProductDetailPage() {
                     </Card>
                   </Link>
                 ))}
+              </div>
+              <div className="mt-6">
+                <AdSlot slot={2} inline />
               </div>
             </section>
           )}

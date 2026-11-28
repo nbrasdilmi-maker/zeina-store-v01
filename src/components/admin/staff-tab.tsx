@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Search, ShieldCheck } from "lucide-react";
+import { Search, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -13,28 +13,16 @@ import {
 import { useLuxuryToast } from "@/components/shared/luxury-toaster";
 import { fetchWithAuth } from "@/lib/api-client";
 import { roleLabel } from "@/lib/role-labels";
-import {
-  PERMISSION_CATALOG,
-  PERMISSION_GROUPS,
-  permissionLabel,
-} from "@/lib/permissions";
+import { permissionLabel } from "@/lib/permissions";
+import { PERMISSION_PAGES, getAllowedPages } from "@/lib/permission-pages";
 import { useStaffPermissions } from "@/hooks/use-staff-permissions";
 import styles from "./staff-tab.module.css";
 
-type OverrideValue = "inherit" | "allow" | "deny";
-
-const OPTIONS: Array<{ value: OverrideValue; label: string; className: string }> = [
-  { value: "inherit", label: "وراثة", className: "" },
-  { value: "allow", label: "سماح", className: styles.segmentAllow },
-  { value: "deny", label: "منع", className: styles.segmentDeny },
-];
-
 export function StaffTab() {
   const toast = useLuxuryToast();
-  const { roles, staff, loading, error, reload } = useStaffPermissions();
+  const { staff, loading, error, reload } = useStaffPermissions();
   const [selectedUserId, setSelectedUserId] = useState("");
-  const [roleId, setRoleId] = useState("");
-  const [overrides, setOverrides] = useState<Record<string, OverrideValue>>({});
+  const [granted, setGranted] = useState<string[]>([]);
   const [userSearch, setUserSearch] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -59,61 +47,45 @@ export function StaffTab() {
 
   useEffect(() => {
     if (!selectedUser) return;
-    setRoleId(selectedUser.functionalRoleId ?? "");
-    const next: Record<string, OverrideValue> = {};
-    for (const override of selectedUser.overrides) {
-      next[override.permissionKey] = override.value;
-    }
-    setOverrides(next);
+    setGranted([...selectedUser.effectivePermissions]);
   }, [selectedUser]);
 
-  const selectedRole = roles.find((role) => role.id === roleId) ?? null;
+  const grantedSet = useMemo(() => new Set(granted), [granted]);
+  const allowedPages = useMemo(() => getAllowedPages(granted), [granted]);
+  const isAdminSelected = selectedUser?.role === "ADMIN";
 
-  const effectivePermissions = useMemo(() => {
-    const effective = new Set(selectedRole?.permissions ?? []);
-    for (const [key, value] of Object.entries(overrides)) {
-      if (value === "allow") effective.add(key);
-      if (value === "deny") effective.delete(key);
-    }
-    return [...effective].sort((a, b) =>
-      permissionLabel(a).localeCompare(permissionLabel(b), "ar"),
-    );
-  }, [selectedRole, overrides]);
+  const toggle = (key: string, value: boolean) => {
+    setGranted((current) => {
+      const set = new Set(current);
+      if (value) set.add(key);
+      else set.delete(key);
+      return [...set];
+    });
+  };
 
-  const grouped = PERMISSION_GROUPS.map((group) => ({
-    group,
-    items: PERMISSION_CATALOG.filter((permission) => permission.group === group),
-  })).filter((section) => section.items.length > 0);
-
-  const overrideCount = Object.keys(overrides).length;
-
-  const setOverride = (key: string, value: OverrideValue) => {
-    setOverrides((current) => {
-      const next = { ...current };
-      if (value === "inherit") delete next[key];
-      else next[key] = value;
-      return next;
+  const togglePage = (keys: string[], value: boolean) => {
+    setGranted((current) => {
+      const set = new Set(current);
+      for (const key of keys) {
+        if (value) set.add(key);
+        else set.delete(key);
+      }
+      return [...set];
     });
   };
 
   const handleSave = async () => {
-    if (!selectedUserId) return;
+    if (!selectedUserId || isAdminSelected) return;
     setSaving(true);
     try {
       const response = await fetchWithAuth("/api/admin/staff", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: selectedUserId,
-          roleId: roleId || null,
-          overrides: Object.entries(overrides)
-            .filter(([, value]) => value !== "inherit")
-            .map(([permissionKey, value]) => ({ permissionKey, value })),
-        }),
+        body: JSON.stringify({ userId: selectedUserId, permissions: granted }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "تعذّر الحفظ");
-      toast.success("تم الحفظ", "تم تحديث الدور والصلاحيات بنجاح");
+      toast.success("تم الحفظ", "تم تحديث صلاحيات المساعد بنجاح");
       await reload();
     } catch (err) {
       toast.error("خطأ", err instanceof Error ? err.message : "تعذّر الحفظ");
@@ -129,14 +101,6 @@ export function StaffTab() {
           <div className={styles.panelBody}>
             <div className={`${styles.skeletonBlock} h-10 w-full`} />
             <div className={`${styles.skeletonBlock} mt-3 h-10 w-full`} />
-            <div className={`${styles.skeletonBlock} mt-3 h-24 w-full`} />
-          </div>
-        </div>
-        <div className={styles.panel}>
-          <div className={styles.panelBody}>
-            {[0, 1, 2].map((item) => (
-              <div key={item} className={`${styles.skeletonBlock} mb-3 h-16 w-full`} />
-            ))}
           </div>
         </div>
       </div>
@@ -153,9 +117,7 @@ export function StaffTab() {
           </header>
           <div className={styles.panelBody}>
             <div className={styles.field}>
-              <label className={styles.fieldLabel} htmlFor="staff-user">
-                المستخدم
-              </label>
+              <label className={styles.fieldLabel} htmlFor="staff-user">المستخدم</label>
               <Select value={selectedUserId} onValueChange={setSelectedUserId}>
                 <SelectTrigger id="staff-user" className="h-11">
                   <SelectValue placeholder="اختر مستخدماً" />
@@ -180,43 +142,10 @@ export function StaffTab() {
               </div>
             </div>
 
-            <div className={`${styles.field} mt-3`}>
-              <label className={styles.fieldLabel} htmlFor="staff-role">
-                الدور الوظيفي
-              </label>
-              <Select
-                value={roleId || "none"}
-                onValueChange={(value) => setRoleId(value === "none" ? "" : value)}
-              >
-                <SelectTrigger id="staff-role" className="h-11">
-                  <SelectValue placeholder="بدون دور" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">بدون دور وظيفي</SelectItem>
-                  {roles.map((role) => (
-                    <SelectItem key={role.id} value={role.id}>
-                      {role.nameAr}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {!roleId && (
-              <p className={`${styles.warning} mt-3`}>
-                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                الاستثناءات الفردية لا تعمل وحدها؛ اختر دوراً وظيفياً نشطاً أولاً.
-              </p>
-            )}
-
             {selectedUser && (
               <div className={styles.metaRow}>
-                <span className={styles.metaChip}>
-                  الهوية: <strong>{roleLabel(selectedUser.role)}</strong>
-                </span>
-                <span className={styles.metaChip}>
-                  الحالة: <strong>{selectedUser.isActive ? "نشط" : "معطّل"}</strong>
-                </span>
+                <span className={styles.metaChip}>الهوية: <strong>{roleLabel(selectedUser.role)}</strong></span>
+                <span className={styles.metaChip}>الحالة: <strong>{selectedUser.isActive ? "نشط" : "معطّل"}</strong></span>
               </div>
             )}
           </div>
@@ -224,15 +153,15 @@ export function StaffTab() {
           <div className={styles.summaryBox}>
             <h3 className={styles.summaryTitle}>الصلاحية الفعلية</h3>
             <p className={styles.summaryCount}>
-              {effectivePermissions.length} صلاحية نشطة · {overrideCount} استثناء فردي
+              {granted.length} عملية ممنوحة · {allowedPages.length} صفحة تظهر له
             </p>
             <div className={styles.summaryList}>
-              {effectivePermissions.length === 0 ? (
-                <span className={styles.summaryEmpty}>لا توجد صلاحيات مفعّلة.</span>
+              {allowedPages.length === 0 ? (
+                <span className={styles.summaryEmpty}>لا توجد صفحات ممنوحة بعد.</span>
               ) : (
-                effectivePermissions.map((key) => (
-                  <span key={key} className={styles.summaryBadge}>
-                    {permissionLabel(key)}
+                allowedPages.map((page) => (
+                  <span key={page} className={styles.summaryBadge}>
+                    {PERMISSION_PAGES.find((p) => p.id === page)?.label ?? page}
                   </span>
                 ))
               )}
@@ -240,8 +169,8 @@ export function StaffTab() {
           </div>
 
           <div className={styles.saveRow}>
-            <span className={styles.hint}>يُطبَّق فور الحفظ على كل الجلسات.</span>
-            <Button onClick={handleSave} disabled={saving || !selectedUserId} className="min-h-11">
+            <span className={styles.hint}>احفظ بعد الاختيار — يُطبَّق فوراً على كل الجلسات.</span>
+            <Button onClick={handleSave} disabled={saving || !selectedUserId || isAdminSelected} className="min-h-11">
               {saving ? "جارٍ الحفظ…" : "حفظ الصلاحيات"}
             </Button>
           </div>
@@ -251,56 +180,67 @@ export function StaffTab() {
       <main className={styles.main}>
         <section className={styles.panel}>
           <header className={styles.panelHeader}>
-            <h2 className={styles.panelTitle}>مصفوفة الصلاحيات</h2>
-            <span className={styles.hint}>اختر لكل صلاحية: وراثة / سماح / منع</span>
+            <h2 className={styles.panelTitle}>صلاحيات الصفحات</h2>
+            <span className={styles.hint}>اختر العمليات المسموحة لكل صفحة</span>
           </header>
           <div className={styles.panelBody}>
             {!selectedUser ? (
-              <div className={styles.empty}>
-                {error ?? "اختر مستخدماً لعرض صلاحياته."}
-              </div>
+              <div className={styles.empty}>{error ?? "اختر مستخدماً لعرض صلاحياته."}</div>
+            ) : isAdminSelected ? (
+              <div className={styles.empty}>الأدمن يملك جميع الصلاحيات مطلقاً، ولا يمكن تعديلها.</div>
             ) : (
-              grouped.map((section, index) => (
-                <details key={section.group} className={styles.group} open={index === 0}>
-                  <summary className={styles.groupSummary}>
-                    <span>{section.group}</span>
-                    <span className={styles.groupCount}>
-                      {section.items.length} صلاحية
-                      <ChevronDown className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                  </summary>
-                  <div className={styles.groupBody}>
-                    {section.items.map((permission) => {
-                      const current = overrides[permission.key] ?? "inherit";
-                      return (
-                        <div key={permission.key} className={styles.permissionRow}>
-                          <div>
-                            <p className={styles.permissionName}>{permission.label}</p>
-                            <p className={styles.permissionDesc}>{permission.description}</p>
-                          </div>
-                          <div
-                            className={styles.segmented}
-                            role="group"
-                            aria-label={`إعداد صلاحية ${permission.label}`}
+              <div className="space-y-4">
+                {PERMISSION_PAGES.filter((p) => !p.frozen && !p.hidden && !p.adminOnly).map((page) => {
+                  const allGranted = page.operations.every((key) => grantedSet.has(key));
+                  return (
+                    <details key={page.id} className={styles.group}>
+                      <summary className={styles.groupSummary}>
+                        <span>{page.label}</span>
+                        <span className={styles.groupCount}>
+                          {page.operations.filter((key) => grantedSet.has(key)).length} / {page.operations.length}
+                        </span>
+                      </summary>
+                      <div className={styles.groupBody}>
+                        <div className="mb-3 flex gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => togglePage(page.operations, true)}
                           >
-                            {OPTIONS.map((option) => (
-                              <button
-                                key={option.value}
-                                type="button"
-                                onClick={() => setOverride(permission.key, option.value)}
-                                aria-pressed={current === option.value}
-                                className={`${styles.segment} ${option.className}`}
-                              >
-                                {option.label}
-                              </button>
-                            ))}
-                          </div>
+                            منح الصفحة كاملة
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => togglePage(page.operations, false)}
+                          >
+                            إلغاء الكل
+                          </Button>
                         </div>
-                      );
-                    })}
-                  </div>
-                </details>
-              ))
+                        {page.operations.map((key) => (
+                          <label key={key} className={styles.permissionRow}>
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-[var(--z-accent)]"
+                              checked={grantedSet.has(key)}
+                              onChange={(event) => toggle(key, event.target.checked)}
+                            />
+                            <span>
+                              <span className={styles.permissionName}>{permissionLabel(key)}</span>
+                              <span className={styles.permissionDesc} dir="ltr">{key}</span>
+                            </span>
+                          </label>
+                        ))}
+                        {allGranted && (
+                          <p className={styles.hint}>هذه الصفحة ممنوحة بالكامل للمساعد.</p>
+                        )}
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
             )}
           </div>
         </section>

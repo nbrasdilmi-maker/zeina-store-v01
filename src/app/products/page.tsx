@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { STORE_UPDATED_EVENT } from "@/components/shared/realtime-provider";
 import { motion } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -490,9 +490,11 @@ function ProductsPageContent() {
   useEffect(() => {
     const categoryParam = searchParams.get("category");
     const queryParam = searchParams.get("q");
+    const brandParam = searchParams.get("brand");
     void Promise.resolve().then(() => {
       setSelectedCategory(categoryParam || "all");
       setSearchQuery(queryParam || "");
+      setSelectedBrand(brandParam || "all");
     });
   }, [searchParams]);
 
@@ -820,6 +822,22 @@ function ProductsPageContent() {
                   <X className="h-3 w-3" />
                 </button>
               )}
+              {activeBrand !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedBrand("all");
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete("brand");
+                    window.history.replaceState(null, "", url.toString());
+                  }}
+                  className="flex items-center gap-1 rounded-full bg-[#C9A962]/15 px-3 py-1 text-xs font-semibold text-[#8B7355]"
+                >
+                  {availableBrands.find((brand) => brand.id === activeBrand)
+                    ?.nameAr || "ماركة"}
+                  <X className="h-3 w-3" />
+                </button>
+              )}
               {searchQuery.trim() !== "" && (
                 <button
                   type="button"
@@ -940,6 +958,7 @@ function ProductsPageContent() {
               ) : (
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 xl:grid-cols-4">
                   {filteredProducts.map((product, index) => (
+                    <Fragment key={product.id}>
                     <motion.div
                       key={product.id}
                       initial={{ opacity: 0, y: 20 }}
@@ -1039,6 +1058,14 @@ function ProductsPageContent() {
                         </CardContent>
                       </Card>
                     </motion.div>
+                    {(index + 1) % 8 === 0 &&
+                      index + 1 < filteredProducts.length &&
+                      Math.floor(index / 8) < 4 && (
+                        <div className="col-span-full">
+                          <AdSlot slot={2 + Math.floor(index / 8)} inline />
+                        </div>
+                      )}
+                    </Fragment>
                   ))}
                 </div>
               )}

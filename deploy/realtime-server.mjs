@@ -3,7 +3,7 @@
  * يعمل كعملية مستقلة داخل Docker على المنفذ 3001.
  * - public channel: تحديثات المنتجات/الأقسام/البنرات
  * - user channels: إشعارات المستخدم
- * - conversation channels: المحادثات الفورية
+ * - role:ADMIN channel: أحداث الإدارة (محظورة لغير الأدمن)
  *
  * ملاحظة: معالج الطلبات يُسجَّل قبل إنشاء Socket.IO حتى لا يتعارض مع
  * معالج المحرك على المسار /socket.io.
@@ -182,12 +182,12 @@ io.on("connection", (socket) => {
   socket.on("join", (channel) => {
     if (typeof channel !== "string" || channel.length > 120) return;
     // SEC-GUIDE 4: لا انضمام لغرفة مستخدم آخر (SEC-053).
+    // SEC-053: لا توجد غرف محادثة في النظام الحالي (لا جداول ولا APIs)،
+    // لذا يُمنع الانضمام إلى أي قناة conversation:* منعاً قاطعاً.
     const allowed =
       channel === "store:public" ||
       channel === `user:${socket.data.userId}` ||
-      (channel === "role:ADMIN" && socket.data.role === "ADMIN") ||
-      (channel.startsWith("conversation:") &&
-        ["ADMIN", "AGENT"].includes(socket.data.role));
+      (channel === "role:ADMIN" && socket.data.role === "ADMIN");
     if (!allowed) {
       console.warn(`[realtime] refused join ${channel} by ${socket.data.userId}`);
       return;
@@ -201,7 +201,7 @@ io.on("connection", (socket) => {
   });
 
   // الأحداث المسموح للعميل إطلاقها فقط — كل شيء آخر يُرفض.
-  const CLIENT_EVENTS = new Set(["client-typing", "conversation:message-read"]);
+  const CLIENT_EVENTS = new Set(["client-typing"]);
   const relayToJoinedRooms = (event, payload) => {
     if (!CLIENT_EVENTS.has(event)) return;
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return;
@@ -213,9 +213,6 @@ io.on("connection", (socket) => {
   };
 
   socket.on("client-typing", (payload) => relayToJoinedRooms("client-typing", payload));
-  socket.on("conversation:message-read", (payload) =>
-    relayToJoinedRooms("conversation:message-read", payload),
-  );
 
   socket.on("disconnect", (reason) => {
     console.log(`[realtime] عميل غادر: ${socket.id} (${reason})`);

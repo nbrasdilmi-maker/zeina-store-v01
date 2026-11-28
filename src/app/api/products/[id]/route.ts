@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 import { sendNotificationToAdmins } from "@/lib/notifications";
 import { ownershipError, resolveProductWriter } from "@/lib/product-auth";
+import { requirePermission } from "@/lib/admin-api";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -51,6 +52,11 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
     const writer = await resolveProductWriter(request);
     if (!writer.ok) return writer.response;
+
+    if (writer.role !== "MERCHANT") {
+      const guard = await requirePermission(request, "catalog.products.update");
+      if (!guard.ok) return guard.response;
+    }
 
     const { id } = await params;
     const existing = await db.product.findUnique({

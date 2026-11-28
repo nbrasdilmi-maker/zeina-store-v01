@@ -35,7 +35,6 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { AuthModals } from "@/components/auth/auth-modals";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
-import { AgentDashboard } from "@/components/agent/agent-dashboard";
 import { MerchantDashboard } from "@/components/merchant/merchant-dashboard";
 import { MERCHANT_ROLE_FROZEN } from "@/lib/role-freeze";
 import { CustomerDashboard } from "@/components/customer/customer-dashboard";
@@ -61,6 +60,11 @@ import { ProductCard } from "@/components/store/product-card";
 import { CategoryBannerSlider } from "@/components/store/category-banner-slider";
 import { ProductStripControls } from "@/components/store/product-strip-controls";
 import { CategoryCard } from "@/components/store/category-card";
+import { BrandsSection, type StoreBrand } from "@/components/store/brands-section";
+import {
+  NewArrivalsSection,
+  type NewArrivalsConfig,
+} from "@/components/store/new-arrivals-section";
 import { CategoriesHeader } from "@/components/store/categories-header";
 import { ProductsHeader } from "@/components/store/products-header";
 import { ProductsSkeleton } from "@/components/store/products-skeleton";
@@ -75,8 +79,6 @@ import {
   isGuestCheckoutEnabled,
   readAnyUser,
 } from "@/lib/client-session";
-import { loadMyPermissions } from "@/lib/api-client";
-import { getGovernorateCapabilities } from "@/lib/governorate-access";
 import { toPromoAds } from "@/lib/storefront-banners";
 
 // Types
@@ -150,9 +152,6 @@ function HomeContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"dashboard" | "store">("dashboard");
   // مندوب مخول له بالوصول للمحافظات يدخل لوحة إدارة مقيّدة بهذا القسم فقط.
-  const [agentGovAccess, setAgentGovAccess] = useState<boolean | null>(null);
-  const agentGovernorateAccess =
-    user?.role === "AGENT" ? agentGovAccess : null;
 
   // Products and categories state
   const [products, setProducts] = useState<Product[]>([]);
@@ -163,6 +162,11 @@ function HomeContent() {
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [heroBanners, setHeroBanners] = useState<any[]>([]);
   const [promoAds, setPromoAds] = useState<any[]>([]);
+  const [brands, setBrands] = useState<StoreBrand[]>([]);
+  const [newArrivals, setNewArrivals] = useState<{
+    config: NewArrivalsConfig | null;
+    products: Product[];
+  }>({ config: null, products: [] });
 
   // تجميع المنتجات حسب القسم الرئيسي
   const groupedProducts = useMemo(() => {
@@ -345,25 +349,6 @@ function HomeContent() {
     return () => clearTimeout(timeout);
   }, []);
 
-  // يقرر ما إذا كان المندوب سيرى لوحة المندوبين أم لوحة مقيّدة بالمحافظات.
-  useEffect(() => {
-    if (user?.role !== "AGENT") return;
-    let active = true;
-    void loadMyPermissions(true)
-      .then((list) => {
-        if (active) {
-          setAgentGovAccess(getGovernorateCapabilities(list).canView);
-        }
-      })
-      .catch(() => {
-        // فشل جلب الصلاحيات لا يجب أن يعلق المندوب عند شاشة التحميل.
-        if (active) setAgentGovAccess(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [user?.id, user?.role]);
-
   // ✅ رادار التقاط أمر فتح لوحة التحكم من شريط الجوال السفلي (محدث وذكي)
   useEffect(() => {
     if (searchParams.get("view") === "dashboard") {
@@ -439,6 +424,23 @@ function HomeContent() {
           const adsData = await adsRes.json();
           setPromoAds(adsData.advertisements || []);
         }
+
+        // الماركات — نفس مصدر إدارة الماركات في لوحة التحكم
+        const brandsRes = await fetch("/api/brands");
+        if (brandsRes.ok) {
+          const brandsData = await brandsRes.json();
+          setBrands(brandsData.brands || []);
+        }
+
+        // قسم «وصل حديثاً» — إعداد ومنتجات من لوحة التحكم
+        const newArrivalsRes = await fetch("/api/storefront/new-arrivals");
+        if (newArrivalsRes.ok) {
+          const newArrivalsData = await newArrivalsRes.json();
+          setNewArrivals({
+            config: newArrivalsData.config ?? null,
+            products: newArrivalsData.products || [],
+          });
+        }
       } catch (error) {
         console.error("Error fetching data:", error);
       } finally {
@@ -496,6 +498,23 @@ function HomeContent() {
             const adsData = await adsRes.json();
             setPromoAds(adsData.advertisements || []);
           }
+
+          // تحديث الماركات لحظياً
+          const brandsRes = await fetch("/api/brands");
+          if (brandsRes.ok) {
+            const brandsData = await brandsRes.json();
+            setBrands(brandsData.brands || []);
+          }
+
+          // تحديث قسم «وصل حديثاً» لحظياً
+          const newArrivalsRes = await fetch("/api/storefront/new-arrivals");
+          if (newArrivalsRes.ok) {
+            const newArrivalsData = await newArrivalsRes.json();
+            setNewArrivals({
+              config: newArrivalsData.config ?? null,
+              products: newArrivalsData.products || [],
+            });
+          }
         } catch (error) {
           console.error("Error fetching live updates:", error);
         }
@@ -539,18 +558,10 @@ function HomeContent() {
       );
     }
     if (user.role === "AGENT") {
-      if (agentGovernorateAccess === null) return <ElegantLoading />;
-      if (agentGovernorateAccess) {
-        return (
-          <AdminDashboard
-            user={user}
-            onLogout={handleLogout}
-            onViewStore={() => setViewMode("store")}
-          />
-        );
-      }
+      // المساعد امتداد للوحة الأدمن: نفس المكوّن والتصميم،
+      // مع فلترة الصفحات حسب الصلاحيات الممنوحة.
       return (
-        <AgentDashboard
+        <AdminDashboard
           user={user}
           onLogout={handleLogout}
           onViewStore={() => setViewMode("store")}
@@ -692,6 +703,21 @@ function HomeContent() {
             )}
           </div>
         </section>
+
+        {/* Brands Section — تسوق حسب الماركة */}
+        <BrandsSection brands={brands} />
+
+        {/* New Arrivals Section — وصل حديثاً */}
+        <NewArrivalsSection
+          config={newArrivals.config}
+          products={newArrivals.products}
+          onOpenProduct={(id) => router.push(`/products/${id}`)}
+          onAddToCart={handleAddToCart}
+          onWhatsApp={openWhatsApp}
+          onToggleWishlist={toggleWishlist}
+          isInWishlist={isInWishlist}
+          showToast={toast}
+        />
 
         {/* Products Section - grouped by category */}
         <section className="py-20 md:py-28 bg-gradient-to-b from-[#FAF7F2] to-white">

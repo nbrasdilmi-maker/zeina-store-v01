@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 
 interface RouteParams {
@@ -32,16 +32,11 @@ async function uniqueSlug(value: string, excludeId: string): Promise<string> {
   return candidate;
 }
 
-// Update brand — ADMIN only.
+// Update brand — صلاحية تعديل ماركة.
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   try {
-    const authUser = await verifyAuth(request);
-    if (!authUser) {
-      return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-    }
-    if (authUser.role !== "ADMIN") {
-      return NextResponse.json({ error: "غير مصرح" }, { status: 403 });
-    }
+    const guard = await requirePermission(request, "catalog.brands.update");
+    if (!guard.ok) return guard.response;
 
     const { id } = await params;
     const existing = await db.brand.findUnique({ where: { id }, select: { id: true } });
@@ -88,19 +83,11 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   }
 }
 
-// Delete brand — ADMIN only. Blocked while products are linked.
+// Delete brand — صلاحية حذف ماركة. Blocked while products are linked.
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   try {
-    const authUser = await verifyAuth(request);
-    if (!authUser) {
-      return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-    }
-    if (authUser.role !== "ADMIN") {
-      return NextResponse.json(
-        { error: "حذف الماركات متاح للمدير فقط" },
-        { status: 403 },
-      );
-    }
+    const guard = await requirePermission(request, "catalog.brands.delete");
+    if (!guard.ok) return guard.response;
 
     const { id } = await params;
     const brand = await db.brand.findUnique({

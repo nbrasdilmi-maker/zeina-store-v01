@@ -5,7 +5,6 @@
 
 "use client";
 
-import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShoppingCart,
@@ -22,7 +21,6 @@ import {
   LogIn, // ✅ تمت إعادة الاستيراد
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 import {
@@ -49,25 +47,11 @@ export function CartPanel({
   onCheckout,
 }: CartPanelProps) {
   const { state, removeItem, updateQuantity, clearCart } = useCart();
-  const [promoCode, setPromoCode] = useState("");
-  const [promoApplied, setPromoApplied] = useState(false);
-  const [promoError, setPromoError] = useState("");
-
   const handleQuantityChange = (productId: string, newQuantity: number) => {
     if (newQuantity < 1) {
       removeItem(productId);
     } else {
       updateQuantity(productId, newQuantity);
-    }
-  };
-
-  const handleApplyPromo = () => {
-    setPromoError("");
-    if (!promoCode.trim()) return;
-    if (promoCode.toLowerCase() === "tarifa10") {
-      setPromoApplied(true);
-    } else {
-      setPromoError("الكود غير صالح");
     }
   };
 
@@ -271,53 +255,8 @@ export function CartPanel({
               </AnimatePresence>
             </div>
 
-            {/* Footer with Promo & Summary */}
+            {/* Footer with Summary */}
             <div className="shrink-0 border-t border-[#E8E0D8] bg-white/90 backdrop-blur-sm">
-              {/* Promo Code */}
-              <div className="px-5 py-4">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Input
-                      placeholder="أدخل كود الخصم"
-                      value={promoCode}
-                      onChange={(e) => {
-                        setPromoCode(e.target.value);
-                        setPromoError("");
-                      }}
-                      disabled={promoApplied}
-                      className={`border-[#E8E0D8] focus:border-[#C9A962] rounded-xl h-12 text-base pr-10 ${
-                        promoApplied ? "bg-green-50 border-green-300" : ""
-                      }`}
-                    />
-                    <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[#C9A962]" />
-                  </div>
-                  <Button
-                    variant="outline"
-                    onClick={handleApplyPromo}
-                    disabled={promoApplied || !promoCode.trim()}
-                    className="border-[#C9A962] text-[#8B7355] hover:bg-[#FAF7F2] rounded-xl h-12 px-6 text-base font-medium"
-                  >
-                    تطبيق
-                  </Button>
-                </div>
-                {promoError && (
-                  <p className="text-sm text-rose-500 mt-2 flex items-center gap-1">
-                    <AlertCircle className="h-4 w-4" />
-                    {promoError}
-                  </p>
-                )}
-                {promoApplied && (
-                  <motion.p
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="text-sm text-emerald-600 mt-2 flex items-center gap-2 bg-emerald-50 p-2 rounded-lg"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    تم تطبيق خصم 10% بنجاح!
-                  </motion.p>
-                )}
-              </div>
-
               {/* Order Summary */}
               <div className="px-5 pb-5 space-y-4">
                 <div className="space-y-3">
@@ -341,19 +280,6 @@ export function CartPanel({
                     </div>
                   )}
 
-                  {/* Promo Code Discount */}
-                  {promoApplied && (
-                    <div className="flex justify-between items-center text-emerald-600">
-                      <span className="flex items-center gap-1">
-                        <Sparkles className="h-4 w-4" />
-                        خصم الكود (10%)
-                      </span>
-                      <span className="font-medium">
-                        -{(state.cart.total * 0.1).toLocaleString()} ر.ي
-                      </span>
-                    </div>
-                  )}
-
                   <Separator className="bg-[#E8E0D8]" />
 
                   <div className="flex justify-between items-center">
@@ -361,11 +287,7 @@ export function CartPanel({
                       الإجمالي النهائي
                     </span>
                     <span className="text-xl font-bold text-[#8B7355]">
-                      {(promoApplied
-                        ? state.cart.total * 0.9
-                        : state.cart.total
-                      ).toLocaleString()}{" "}
-                      ر.ي
+                      {state.cart.total.toLocaleString()} ر.ي
                     </span>
                   </div>
                   <p className="text-xs text-[#A69B8D] -mt-2">

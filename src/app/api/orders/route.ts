@@ -4,6 +4,7 @@ import { z } from "zod";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 import { sendAdminOrderNotification } from "@/lib/email";
 import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { encryptData, decryptData } from "@/lib/security";
 import {
   buildOrderScope,
@@ -14,6 +15,15 @@ import {
   sendNotificationToAdmins,
   sendNotificationToUser,
 } from "@/lib/notifications";
+import { isSafeProofImage, MAX_IMAGE_CHARS } from "@/lib/proof-image";
+
+// يُرمى داخل المعاملة عند نفاد المخزون بشكل متزامن — يُترجم إلى 400 للمستخدم.
+class OutOfStockError extends Error {
+  constructor(productId: string) {
+    super(`الكمية المطلوبة غير متوفرة من: ${productId}`);
+    this.name = "OutOfStockError";
+  }
+}
 
 // Validation schemas
 const createOrderSchema = z.object({
@@ -35,17 +45,18 @@ const createOrderSchema = z.object({
   phone: z.string().min(6, "رقم الهاتف غير صحيح").max(20),
   governorate: z.string().optional(),
   governorateId: z.string().optional(),
-  deliveryFee: z.coerce
-    .number()
-    .min(0, "رسوم التوصيل لا يمكن أن تكون سالبة")
-    .max(1_000_000, "رسوم التوصيل غير واقعية")
-    .optional(),
   paymentMethod: z.enum(["transfer", "wallet"]).optional(),
   paymentDetails: z
     .object({
       transferNumber: z.string().optional(),
       wallet: z.enum(["jeib", "kash", "jawali"]).optional(),
-      proofImage: z.string().optional(),
+      proofImage: z
+        .string()
+        .max(MAX_IMAGE_CHARS, "حجم صورة الإثبات كبير جداً")
+        .optional()
+        .refine((v) => v === undefined || isSafeProofImage(v), {
+          message: "رابط إثبات الدفع غير صالح",
+        }),
     })
     .optional(),
 });
@@ -79,6 +90,12 @@ export async function GET(request: NextRequest) {
     const authUser = await verifyAuth(request);
     if (!authUser) {
       return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+    }
+
+    // عرض الإدارة للطلبات يحتاج صلاحية؛ العميل يبقى مقتصراً على طلباته.
+    if (authUser.role === "ADMIN" || authUser.role === "AGENT") {
+      const permGuard = await requirePermission(request, "orders.view");
+      if (!permGuard.ok) return permGuard.response;
     }
 
     const { searchParams } = new URL(request.url);
@@ -233,6 +250,17 @@ export async function POST(request: NextRequest) {
     // Validate input
     const validatedData = createOrderSchema.parse(body);
 
+    // الدفع بالمحفظة يتطلب صورة إثبات — حيث لا يوجد رقم حوالة يُراجَع.
+    if (
+      validatedData.paymentMethod === "wallet" &&
+      !validatedData.paymentDetails?.proofImage
+    ) {
+      return NextResponse.json(
+        { error: "يرجى رفع صورة إثبات التحويل لإتمام الدفع بالمحفظة" },
+        { status: 400 },
+      );
+    }
+
     // الطلب يتطلّب حساباً مسجّلاً أو تسجيل دخول — لا شراء كزائر.
     if (!authUser) {
       return NextResponse.json(
@@ -317,8 +345,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // رسوم التوصيل: عند الاختيار الآلي تُقرأ الرسوم من قاعدة البيانات
-    // (لا من العميل)، وفي الوضع اليدوي/الاتفاق تُستخدم القيمة المرسلة بسقف آمن.
+    // رسوم التوصيل تُقرأ دائماً من قاعدة البيانات عند اختيار المحافظة،
+    // وإلا تكون صفراً ويُحددها الأدمن لاحقاً عند إسناد الطلب للكابتن.
     let selectedGovernorateId: string | null = null;
     let deliveryFee = 0;
     let orderGovernorate = validatedData.governorate ?? null;
@@ -337,8 +365,6 @@ export async function POST(request: NextRequest) {
       selectedGovernorateId = governorate.id;
       deliveryFee = governorate.deliveryFee;
       orderGovernorate = governorate.nameAr;
-    } else if (validatedData.deliveryFee !== undefined) {
-      deliveryFee = validatedData.deliveryFee;
     }
     totalAmount += deliveryFee;
 
@@ -385,16 +411,22 @@ export async function POST(request: NextRequest) {
           },
         });
 
-        // Update product stock
+        // Update product stock — conditional decrement prevents oversell.
+        // If another request already took the last unit, count === 0 and the
+        // whole transaction is rolled back (no order without stock).
         for (const item of orderItems) {
-          await tx.product.update({
-            where: { id: item.productId },
+          const updated = await tx.product.updateMany({
+            where: {
+              id: item.productId,
+              stock: { gte: item.quantity },
+            },
             data: {
-              stock: {
-                decrement: item.quantity,
-              },
+              stock: { decrement: item.quantity },
             },
           });
+          if (updated.count !== 1) {
+            throw new OutOfStockError(item.productId);
+          }
         }
 
         return newOrder;
@@ -457,6 +489,9 @@ export async function POST(request: NextRequest) {
       message: "تم إنشاء الطلب بنجاح",
     });
   } catch (error) {
+    if (error instanceof OutOfStockError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { error: error.issues?.[0]?.message || "خطأ في البيانات المرسلة" },
@@ -492,6 +527,11 @@ export async function PUT(request: NextRequest) {
 
     // رفض الإثبات إجراء مستقل: يُسمح بثلاثة حقول فقط، وأي حقل إضافي يُرفض.
     const isRejectPaymentRequest = body.paymentStatus === "REJECTED";
+    const permGuard = await requirePermission(
+      request,
+      isRejectPaymentRequest ? "orders.rejectPayment" : "manageOrders",
+    );
+    if (!permGuard.ok) return permGuard.response;
     if (isRejectPaymentRequest) {
       const allowed = new Set(["orderId", "paymentStatus", "rejectionReason"]);
       if (Object.keys(body).some((key) => !allowed.has(key))) {

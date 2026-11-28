@@ -5,6 +5,7 @@ import { broadcastStoreUpdate } from "@/lib/realtime-server";
 import { sendNotificationToAdmins } from "@/lib/notifications";
 import { deleteBlobImage } from "@/lib/blob-server";
 import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { ownershipError, resolveProductWriter } from "@/lib/product-auth";
 
 const productSchema = z
@@ -204,6 +205,12 @@ export async function POST(request: NextRequest) {
     const writer = await resolveProductWriter(request);
     if (!writer.ok) return writer.response;
 
+    // المساعد يحتاج صلاحية النشر؛ الأدمن يمرّ ضمناً، والتاجر يبقى ضمن متجره.
+    if (writer.role !== "MERCHANT") {
+      const guard = await requirePermission(request, "catalog.products.create");
+      if (!guard.ok) return guard.response;
+    }
+
     const raw = await request.json().catch(() => null);
     const parsed = productSchema.safeParse(raw);
     if (!parsed.success) {
@@ -301,6 +308,11 @@ export async function DELETE(request: NextRequest) {
   try {
     const writer = await resolveProductWriter(request);
     if (!writer.ok) return writer.response;
+
+    if (writer.role !== "MERCHANT") {
+      const guard = await requirePermission(request, "catalog.products.delete");
+      if (!guard.ok) return guard.response;
+    }
 
     const { searchParams } = new URL(request.url);
     const productId = searchParams.get("productId");

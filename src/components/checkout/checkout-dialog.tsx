@@ -86,7 +86,6 @@ export function CheckoutDialog({
     // --- إعدادات التوصيل المرنة (آلي / يدوي / تفاوض) ---
     const [governoratesList, setGovernoratesList] = useState<any[]>([]);
     const [shippingMethod, setShippingMethod] = useState<"auto" | "manual" | "negotiate">("auto");
-    const [manualShippingFee, setManualShippingFee] = useState<string>("0");
     const [selectedGovData, setSelectedGovData] = useState<any>(null);
 
     // جلب بيانات العميل المسجلة مسبقاً وتعبئتها في الحقول (مع تركها قابلة للتعديل)
@@ -138,11 +137,8 @@ export function CheckoutDialog({
     // 1. حساب صافي سعر المنتجات
     const subtotal = safeItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-    // 2. تحديد رسوم التوصيل بناءً على خيار العميل (آلي / يدوي / تفاوض)
-    const shippingFee =
-        shippingMethod === "auto" ? (selectedGovData?.deliveryFee || 0) :
-            shippingMethod === "manual" ? (parseFloat(manualShippingFee) || 0) :
-                0;
+    // 2. رسوم التوصيل من الخادم فقط: من جدول المحافظات عند الاختيار الآلي، وإلا صفر
+    const shippingFee = shippingMethod === "auto" ? (selectedGovData?.deliveryFee || 0) : 0;
 
     // 3. المجموع النهائي (سعر المنتجات + رسوم التوصيل)
     const total = subtotal + shippingFee;
@@ -237,7 +233,7 @@ export function CheckoutDialog({
         // --- بداية معالجة الطلب في السيرفر ---
         setIsProcessing(true);
         try {
-            // زائر بدون حساب: ننشئ جلسة ضيف مؤقتة قبل إنشاء الطلب.
+            // المستخدم المسجّل: تُستخدم هويته الحالية قبل إنشاء الطلب.
             let effectiveUserId = userId;
             let authToken = getAuthToken();
 
@@ -274,7 +270,6 @@ export function CheckoutDialog({
                     phone,
                     governorate,
                     governorateId: shippingMethod === "auto" ? selectedGovData?.id : undefined,
-                    deliveryFee: shippingFee,
                     notes: notes || undefined,
                     paymentMethod,
                     paymentDetails: paymentMethod === "transfer"
@@ -506,7 +501,7 @@ export function CheckoutDialog({
                                                 <Button
                                                     type="button" variant={shippingMethod === "manual" ? "default" : "outline"} size="sm"
                                                     onClick={() => { setShippingMethod("manual"); setSelectedGovData(null); }} className="rounded-full"
-                                                >يدوي (أنا أعرف السعر)</Button>
+                                                >يدوي (إدخال المحافظة)</Button>
                                                 <Button
                                                     type="button" variant={shippingMethod === "negotiate" ? "default" : "outline"} size="sm"
                                                     onClick={() => { setShippingMethod("negotiate"); setSelectedGovData(null); }} className="rounded-full"
@@ -544,13 +539,6 @@ export function CheckoutDialog({
                                                         <Input
                                                             placeholder="مثلاً: صنعاء" value={governorate}
                                                             onChange={(e) => setGovernorate(e.target.value)} className="mt-1 h-11 border-[#E8E0D8] focus:border-[#C9A962]"
-                                                        />
-                                                    </div>
-                                                    <div>
-                                                        <Label className="text-xs">سعر التوصيل:</Label>
-                                                        <Input
-                                                            type="number" placeholder="0" value={manualShippingFee}
-                                                            onChange={(e) => setManualShippingFee(e.target.value)} className="mt-1 h-11 border-[#E8E0D8] focus:border-[#C9A962]"
                                                         />
                                                     </div>
                                                 </div>
@@ -627,7 +615,7 @@ export function CheckoutDialog({
                                                         shippingMethod === 'manual' ? 'يدوي' :
                                                             'اتفاق في الواتساب'
                                                 }):</span>
-                                                <span>{shippingFee.toLocaleString()} ر.ي</span>
+                                                <span>{shippingMethod === "auto" ? `${shippingFee.toLocaleString()} ر.ي` : "يُحدد لاحقاً"}</span>
                                             </div>
 
                                             {/* السطر الأصلي عندك (سنبقي عليه كما هو) */}
@@ -861,7 +849,7 @@ export function CheckoutDialog({
                                                         shippingMethod === 'manual' ? 'يدوي' :
                                                             'اتفاق في الواتساب'
                                                 }):</span>
-                                                <span>{shippingFee.toLocaleString()} ر.ي</span>
+                                                <span>{shippingMethod === "auto" ? `${shippingFee.toLocaleString()} ر.ي` : "يُحدد لاحقاً"}</span>
                                             </div>
 
                                             <div className="flex justify-between font-bold text-lg pt-2 border-t border-gray-200">

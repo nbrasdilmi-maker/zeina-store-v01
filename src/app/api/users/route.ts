@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { z } from "zod";
 import { verifyAuth } from "@/lib/auth";
+import { requirePermission } from "@/lib/admin-api";
 import { currentSessionId, isStepUpFresh, revokeAllUserSessions } from "@/lib/session";
 import {
   broadcastUserUpdate,
@@ -35,12 +36,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    if (user.role !== 'ADMIN') {
-      return NextResponse.json(
-        { error: 'هذه الميزة متاحة للمسؤول فقط' },
-        { status: 403 }
-      );
-    }
+    const perm = await requirePermission(request, 'viewUsers');
+    if (!perm.ok) return perm.response;
 
     const { searchParams } = new URL(request.url);
     const VALID_ROLES = ["ADMIN", "AGENT", "MERCHANT", "CUSTOMER", "DELIVERY_AGENT"];
@@ -160,10 +157,8 @@ export async function PUT(request: NextRequest) {
     const isSelf = user.id === userId;
 
     if (!isAdmin && !isSelf) {
-      return NextResponse.json(
-        { error: 'يمكنك تعديل بياناتك فقط' },
-        { status: 403 }
-      );
+      const guard = await requirePermission(request, 'manageUsers');
+      if (!guard.ok) return guard.response;
     }
 
     // Non-admin users can only update name, phone, address
