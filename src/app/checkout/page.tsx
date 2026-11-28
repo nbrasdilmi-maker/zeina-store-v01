@@ -15,6 +15,7 @@ import {
   Loader2,
   MessageCircle,
   ArrowRight,
+  Truck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,12 +34,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/hooks/use-toast";
 import { AdSlot } from "@/components/store/ad-slot";
-
-// Payment info
-const PAYMENT_INFO = {
-  name: "محمد ابراهيم يحيى عبدالله الديلمي",
-  phone: "+967780655615",
-};
+import { usePaymentOptions } from "@/components/checkout/use-payment-options";
+import { PaymentAccountDetails, PaymentAccountGrid } from "@/components/checkout/payment-account-grid";
+import {
+  clearCheckoutDraft,
+  loadCheckoutDraft,
+  saveCheckoutDraft,
+} from "@/lib/checkout-draft";
 
 const WHATSAPP_NUMBER = "967780655615";
 
@@ -57,9 +59,11 @@ export default function CheckoutPage() {
   const { state: cartState, clearCart } = useCart();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [paymentMethod, setPaymentMethod] = useState<"transfer" | "wallet" | null>(null);
-  const [selectedWallet, setSelectedWallet] = useState<"jeib" | "kash" | "jawali" | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"transfer" | "wallet" | "cod" | null>(null);
+  const [selectedAccountId, setSelectedAccountId] = useState("");
   const [transferNumber, setTransferNumber] = useState("");
+  const [paymentNote, setPaymentNote] = useState("");
+  const [transferReceipt, setTransferReceipt] = useState("");
   const [paymentProof, setPaymentProof] = useState("");
   const [notes, setNotes] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -70,6 +74,14 @@ export default function CheckoutPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [orderId, setOrderId] = useState("");
+  const receiptInputRef = useRef<HTMLInputElement>(null);
+  const [draftReady, setDraftReady] = useState(false);
+
+  const paymentOptions = usePaymentOptions();
+  const walletAccounts = paymentOptions.accounts.filter(
+    account => account.type === "WALLET" || account.type === "BANK",
+  );
+  const selectedAccount = walletAccounts.find(account => account.id === selectedAccountId);
 
   useEffect(() => {
     setMounted(true);
@@ -79,8 +91,57 @@ export default function CheckoutPage() {
       setCustomerName(stored.name || "");
       setPhone(stored.phone || "");
       setAddress(stored.address || "");
+      const draft = loadCheckoutDraft(stored.id);
+      if (draft) {
+        if (draft.paymentMethod) setPaymentMethod(draft.paymentMethod);
+        if (draft.selectedAccountId) setSelectedAccountId(draft.selectedAccountId);
+        if (draft.transferNumber) setTransferNumber(draft.transferNumber);
+        if (draft.paymentNote) setPaymentNote(draft.paymentNote);
+        if (draft.transferReceipt) setTransferReceipt(draft.transferReceipt);
+        if (draft.paymentProof) setPaymentProof(draft.paymentProof);
+        if (draft.notes) setNotes(draft.notes);
+        if (draft.customerName) setCustomerName(draft.customerName);
+        if (draft.address) setAddress(draft.address);
+        if (draft.phone) setPhone(draft.phone);
+        if (draft.governorate) setGovernorate(draft.governorate);
+      }
     }
+    setDraftReady(true);
   }, []);
+
+  // حفظ المسودة بعد كل تغيير لاستئنافها عند العودة
+  useEffect(() => {
+    if (!mounted || !draftReady || !user?.id || isSuccess) return;
+    saveCheckoutDraft(user.id, {
+      paymentMethod,
+      selectedAccountId,
+      transferNumber,
+      paymentNote,
+      transferReceipt,
+      paymentProof,
+      notes,
+      customerName,
+      address,
+      phone,
+      governorate,
+    });
+  }, [
+    mounted,
+    draftReady,
+    isSuccess,
+    user?.id,
+    paymentMethod,
+    selectedAccountId,
+    transferNumber,
+    paymentNote,
+    transferReceipt,
+    paymentProof,
+    notes,
+    customerName,
+    address,
+    phone,
+    governorate,
+  ]);
 
   // Don't render until mounted
   if (!mounted) {
@@ -117,6 +178,24 @@ export default function CheckoutPage() {
     }
   };
 
+  const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const result = await uploadImage(file, `/Payment_Proofs/User_${user?.id || "Guest"}`);
+      if (!result.success || !result.url) {
+        throw new Error(result.error || "فشل رفع الصورة");
+      }
+      setTransferReceipt(result.url);
+      toast({ title: "تم رفع سند الحوالة", description: "أُرفق سند التحويل مع الطلب" });
+    } catch {
+      toast({ title: "خطأ", description: "فشل رفع صورة السند", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const handleSubmitOrder = async () => {
     if (!customerName || customerName.trim().length < 3) {
       toast({ title: "خطأ", description: "يرجى كتابة الاسم الكامل", variant: "destructive" });
@@ -138,6 +217,10 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (paymentMethod === "wallet" && !selectedAccountId) {
+      toast({ title: "خطأ", description: "يرجى اختيار محفظة أو بنك للتحويل", variant: "destructive" });
+      return;
+    }
     if (paymentMethod === "wallet" && !paymentProof) {
       toast({ title: "خطأ", description: "يرجى رفع صورة إثبات التحويل", variant: "destructive" });
       return;
@@ -183,16 +266,24 @@ export default function CheckoutPage() {
           governorate,
           notes: notes || undefined,
           paymentMethod,
+          paymentAccountId: paymentMethod === "wallet" ? selectedAccountId : undefined,
           paymentDetails:
             paymentMethod === "transfer"
-              ? { transferNumber }
-              : { wallet: selectedWallet, proofImage: paymentProof },
+              ? { transferNumber, paymentNote, transferReceipt }
+              : paymentMethod === "wallet"
+                ? {
+                    wallet: selectedAccount?.title || "wallet",
+                    proofImage: paymentProof,
+                  }
+                : {},
         }),
       });
 
       const data = await response.json();
 
       if (response.ok && data.order) {
+        clearCheckoutDraft(effectiveUserId);
+        setDraftReady(false);
         setOrderId(data.order.id);
         setIsSuccess(true);
         clearCart();
@@ -218,8 +309,10 @@ export default function CheckoutPage() {
     const finalTotal = total;
     const paymentInfo =
       paymentMethod === "transfer"
-        ? `رقم الحوالة: ${transferNumber}`
-        : `تم الدفع عبر ${selectedWallet === "jeib" ? "محفظة جيب" : selectedWallet === "kash" ? "كاش" : "جوالي"}`;
+        ? `رقم الحوالة: ${transferNumber}${paymentNote ? ` — ملاحظة: ${paymentNote}` : ""}`
+        : paymentMethod === "cod"
+          ? "الدفع عند التسليم — يُحتسب بعد الوصول"
+          : `تم الدفع عبر ${selectedAccount?.title || "محفظة/بنك"}`;
 
     const message = `مرحباً، أنا ${customerName || user?.name || "زائر"}
 أريد طلب المنتجات التالية:
@@ -356,7 +449,10 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                   <Button
                     variant={paymentMethod === "transfer" ? "default" : "outline"}
                     className={`w-full h-auto py-4 justify-start ${paymentMethod === "transfer" ? "bg-[var(--gold)]" : ""}`}
-                    onClick={() => setPaymentMethod("transfer")}
+                    onClick={() => {
+                      void paymentOptions.ensureLoaded();
+                      setPaymentMethod("transfer");
+                    }}
                   >
                     <div className="flex items-center gap-3">
                       <Banknote className="h-6 w-6" />
@@ -370,13 +466,30 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                   <Button
                     variant={paymentMethod === "wallet" ? "default" : "outline"}
                     className={`w-full h-auto py-4 justify-start ${paymentMethod === "wallet" ? "bg-[var(--gold)]" : ""}`}
-                    onClick={() => setPaymentMethod("wallet")}
+                    onClick={() => {
+                      void paymentOptions.ensureLoaded();
+                      setPaymentMethod("wallet");
+                    }}
                   >
                     <div className="flex items-center gap-3">
                       <Wallet className="h-6 w-6" />
                       <div className="text-right">
                         <p className="font-bold">محافظ وبنوك</p>
-                        <p className="text-xs opacity-70">جيب، كاش، جوالي</p>
+                        <p className="text-xs opacity-70">اختر من الحسابات المضافة</p>
+                      </div>
+                    </div>
+                  </Button>
+
+                  <Button
+                    variant={paymentMethod === "cod" ? "default" : "outline"}
+                    className={`w-full h-auto py-4 justify-start ${paymentMethod === "cod" ? "bg-[var(--gold)]" : ""}`}
+                    onClick={() => setPaymentMethod("cod")}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Truck className="h-6 w-6" />
+                      <div className="text-right">
+                        <p className="font-bold">الدفع عند التسليم</p>
+                        <p className="text-xs opacity-70">يُحتسب المبلغ بعد وصول الطلب</p>
                       </div>
                     </div>
                   </Button>
@@ -390,74 +503,105 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                     className="p-4 bg-gray-50 rounded-lg space-y-3 mt-4"
                   >
                     <p className="text-sm font-medium text-gray-600">أرسل الحوالة إلى:</p>
-                    <div className="space-y-2 text-sm">
-                      <div className="flex items-center gap-2">
-                        <User className="h-4 w-4 text-[var(--gold)]" />
-                        <span className="font-bold">{PAYMENT_INFO.name}</span>
+                    {paymentOptions.transferInfo?.name || paymentOptions.transferInfo?.phone ? (
+                      <div className="space-y-2 text-sm">
+                        {paymentOptions.transferInfo?.name ? (
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-[var(--gold)]" />
+                            <span className="font-bold">{paymentOptions.transferInfo.name}</span>
+                          </div>
+                        ) : null}
+                        {paymentOptions.transferInfo?.phone ? (
+                          <div className="flex items-center gap-2">
+                            <Phone className="h-4 w-4 text-[var(--gold)]" />
+                            <span className="font-bold" dir="ltr">{paymentOptions.transferInfo.phone}</span>
+                          </div>
+                        ) : null}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Phone className="h-4 w-4 text-[var(--gold)]" />
-                        <span className="font-bold" dir="ltr">
-                          {PAYMENT_INFO.phone}
-                        </span>
-                      </div>
-                    </div>
+                    ) : (
+                      <p className="text-xs text-amber-700">
+                        بيانات الحوالة غير مضافة بعد من لوحة الإعدادات.
+                      </p>
+                    )}
                     <div className="pt-2">
-                      <Label>رقم الحوالة *</Label>
+                      <Label htmlFor="checkout-transfer-number">رقم الحوالة *</Label>
                       <Input
+                        id="checkout-transfer-number"
                         placeholder="أدخل رقم الحوالة"
                         value={transferNumber}
                         onChange={(e) => setTransferNumber(e.target.value)}
                         className="mt-1"
                       />
                     </div>
+                    <div>
+                      <Label htmlFor="checkout-payment-note">ملاحظة الدفع (اختياري)</Label>
+                      <Input
+                        id="checkout-payment-note"
+                        placeholder="مثال: حوالة من فرع صنعاء"
+                        value={paymentNote}
+                        maxLength={300}
+                        onChange={(e) => setPaymentNote(e.target.value)}
+                        className="mt-1"
+                      />
+                    </div>
+                    <div>
+                      <Label>صورة سند التحويل (اختياري)</Label>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        ref={receiptInputRef}
+                        onChange={handleReceiptUpload}
+                        className="hidden"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full mt-1"
+                        onClick={() => receiptInputRef.current?.click()}
+                        disabled={isUploading}
+                      >
+                        {isUploading ? (
+                          <Loader2 className="h-4 w-4 animate-spin ml-2" />
+                        ) : (
+                          <Upload className="h-4 w-4 ml-2" />
+                        )}
+                        {transferReceipt ? "تغيير سند الحوالة" : "إرفاق سند الحوالة"}
+                      </Button>
+                      {transferReceipt && (
+                        <div className="mt-2 flex items-center gap-2 text-green-600">
+                          <CheckCircle className="h-4 w-4" />
+                          <span className="text-sm">تم رفع السند</span>
+                        </div>
+                      )}
+                    </div>
                   </motion.div>
                 )}
 
-                {/* Wallet Details */}
+                {/* Wallet / Bank Details */}
                 {paymentMethod === "wallet" && (
                   <motion.div
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
                     className="space-y-3 mt-4"
                   >
-                    <p className="text-sm font-medium">اختر المحفظة:</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        { id: "jeib", name: "جيب", color: "bg-purple-500" },
-                        { id: "kash", name: "كاش", color: "bg-blue-500" },
-                        { id: "jawali", name: "جوالي", color: "bg-green-500" },
-                      ].map((wallet) => (
-                        <Button
-                          key={wallet.id}
-                          variant={selectedWallet === wallet.id ? "default" : "outline"}
-                          className={`h-auto py-3 ${selectedWallet === wallet.id ? wallet.color + " text-white" : ""}`}
-                          onClick={() => setSelectedWallet(wallet.id as "jeib" | "kash" | "jawali")}
-                        >
-                          {wallet.name}
-                        </Button>
-                      ))}
-                    </div>
+                    <p className="text-sm font-medium">اختر المحفظة أو البنك:</p>
+                    <PaymentAccountGrid
+                      accounts={walletAccounts}
+                      selectedId={selectedAccountId}
+                      onSelect={setSelectedAccountId}
+                    />
+                    {paymentOptions.error ? (
+                      <p className="text-xs text-rose-600" role="alert">{paymentOptions.error}</p>
+                    ) : null}
 
-                    {selectedWallet && (
+                    {selectedAccount && (
                       <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         className="p-4 bg-gray-50 rounded-lg space-y-3"
                       >
                         <p className="text-sm font-medium text-gray-600">أرسل المبلغ إلى:</p>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex items-center gap-2">
-                            <User className="h-4 w-4 text-[var(--gold)]" />
-                            <span className="font-bold">{PAYMENT_INFO.name}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Phone className="h-4 w-4 text-[var(--gold)]" />
-                            <span className="font-bold" dir="ltr">
-                              {PAYMENT_INFO.phone}
-                            </span>
-                          </div>
-                        </div>
+                        <PaymentAccountDetails account={selectedAccount} />
 
                         <div className="pt-2">
                           <Label>صورة إثبات التحويل *</Label>
@@ -469,6 +613,7 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                             className="hidden"
                           />
                           <Button
+                            type="button"
                             variant="outline"
                             className="w-full mt-1"
                             onClick={() => fileInputRef.current?.click()}
@@ -491,6 +636,12 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                       </motion.div>
                     )}
                   </motion.div>
+                )}
+
+                {paymentMethod === "cod" && (
+                  <div className="mt-4 rounded-lg border border-[var(--gold)]/30 bg-gray-50 p-4 text-sm leading-relaxed text-gray-600">
+                    لا تدفعي الآن. سيُحتسب المبلغ ويُسجَّل في النظام فقط بعد تأكيد وصول الطلب إليك.
+                  </div>
                 )}
 
                 {/* Notes */}

@@ -16,6 +16,7 @@ import {
   sendNotificationToUser,
 } from "@/lib/notifications";
 import { isSafeProofImage, MAX_IMAGE_CHARS } from "@/lib/proof-image";
+import { recordPaymentAccounting } from "@/lib/payment-accounting";
 
 // يُرمى داخل المعاملة عند نفاد المخزون بشكل متزامن — يُترجم إلى 400 للمستخدم.
 class OutOfStockError extends Error {
@@ -45,11 +46,20 @@ const createOrderSchema = z.object({
   phone: z.string().min(6, "رقم الهاتف غير صحيح").max(20),
   governorate: z.string().optional(),
   governorateId: z.string().optional(),
-  paymentMethod: z.enum(["transfer", "wallet"]).optional(),
+  paymentMethod: z.enum(["transfer", "wallet", "cod"]).optional(),
+  paymentAccountId: z.string().optional(),
   paymentDetails: z
     .object({
       transferNumber: z.string().optional(),
-      wallet: z.enum(["jeib", "kash", "jawali"]).optional(),
+      wallet: z.string().max(120).optional(),
+      paymentNote: z.string().max(300).optional(),
+      transferReceipt: z
+        .string()
+        .max(MAX_IMAGE_CHARS, "حجم صورة الإثبات كبير جداً")
+        .optional()
+        .refine((v) => v === undefined || isSafeProofImage(v), {
+          message: "رابط إثبات الدفع غير صالح",
+        }),
       proofImage: z
         .string()
         .max(MAX_IMAGE_CHARS, "حجم صورة الإثبات كبير جداً")
@@ -261,6 +271,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // الحساب المالي المختار يجب أن يكون موجوداً ونشطاً داخل إعدادات الأدمن.
+    let selectedAccountTitle: string | null = null;
+    if (validatedData.paymentAccountId) {
+      const account = await db.paymentAccount.findFirst({
+        where: {
+          id: validatedData.paymentAccountId,
+          isActive: true,
+        },
+        select: { id: true, title: true },
+      });
+      if (!account) {
+        return NextResponse.json(
+          { error: "حساب الدفع المختار غير متاح حالياً" },
+          { status: 400 },
+        );
+      }
+      selectedAccountTitle = account.title;
+    }
+
     // الطلب يتطلّب حساباً مسجّلاً أو تسجيل دخول — لا شراء كزائر.
     if (!authUser) {
       return NextResponse.json(
@@ -371,6 +400,7 @@ export async function POST(request: NextRequest) {
     // تجميع بيانات المستلم والموقع داخل حقل الدفع
     const enrichedPaymentDetails = {
       ...(validatedData.paymentDetails || {}),
+      accountTitle: selectedAccountTitle,
       customerName: validatedData.customerName,
       locationLink: validatedData.locationLink,
     };
@@ -390,6 +420,7 @@ export async function POST(request: NextRequest) {
             governorateId: selectedGovernorateId,
             deliveryFee,
             paymentMethod: validatedData.paymentMethod || null,
+            paymentAccountId: validatedData.paymentAccountId || null,
             paymentDetails: encryptData(JSON.stringify(enrichedPaymentDetails)),
             items: {
               create: orderItems,
@@ -456,17 +487,20 @@ export async function POST(request: NextRequest) {
         where: { role: "ADMIN" },
         select: { email: true },
       });
-      for (const admin of admins) {
-        await sendAdminOrderNotification({
-          orderId: order.id.slice(-8),
-          customerName: customer.name,
-          customerPhone: customer.phone || "—",
-          itemsCount: validatedData.items.length,
-          total: totalAmount,
-          adminEmail: admin.email,
-          paymentMethod: (validatedData as any).paymentMethod ?? null,
-        });
-      }
+      // إرسال متوازٍ بدل حلقة await تسلسلية — لا ينتظر إيميلٌ إيميلاً آخر.
+      await Promise.all(
+        admins.map((admin) =>
+          sendAdminOrderNotification({
+            orderId: order.id.slice(-8),
+            customerName: customer.name,
+            customerPhone: customer.phone || "—",
+            itemsCount: validatedData.items.length,
+            total: totalAmount,
+            adminEmail: admin.email,
+            paymentMethod: (validatedData as any).paymentMethod ?? null,
+          }),
+        ),
+      );
     } catch (emailError) {
       console.error("تعذر إرسال إيميل الطلب للادمن:", emailError);
     }
@@ -561,6 +595,7 @@ export async function PUT(request: NextRequest) {
         assignedToAgentById: true,
         preparedAt: true,
         status: true,
+        paymentMethod: true,
         paymentDetails: true,
       },
     });
@@ -720,6 +755,24 @@ export async function PUT(request: NextRequest) {
       requestedPaymentStatus === "REJECTED" &&
       existingOrder.paymentStatus === "PENDING";
 
+    // «الدفع عند التسليم» لا يُحتسب قبل وصول الطلب فعلياً.
+    const isCodDelivery =
+      updateData.status === "DELIVERED" &&
+      existingOrder.paymentMethod === "cod" &&
+      existingOrder.paymentStatus !== "CONFIRMED" &&
+      existingOrder.paymentStatus !== "REJECTED";
+
+    if (
+      isConfirmAttempt &&
+      existingOrder.paymentMethod === "cod" &&
+      existingOrder.status !== "DELIVERED"
+    ) {
+      return NextResponse.json(
+        { error: "طلبات الدفع عند التسليم تُحتسب بعد التسليم فقط" },
+        { status: 409 },
+      );
+    }
+
     const orderInclude = {
       customer: true,
       agent: true,
@@ -814,42 +867,19 @@ export async function PUT(request: NextRequest) {
         updated = found;
 
         // السجل المالي — داخل المعاملة، ونسبة العمولة وقت التأكيد.
-        for (const item of updated.items) {
-          const product = item.product;
-          if (product.merchantId) {
-            const merchant = await tx.merchant.findUnique({
-              where: { id: product.merchantId },
-            });
-            if (merchant) {
-              const itemTotal = item.price * item.quantity;
-              const commission = itemTotal * (merchant.commissionAmount / 100);
-              await tx.merchant.update({
-                where: { id: merchant.id },
-                data: {
-                  totalSales: { increment: itemTotal },
-                  totalCommission: { increment: commission },
-                },
-              });
-            }
-          }
-        }
-
-        // الفاتورة داخل المعاملة: أي فشل يُتراجع مع السجل وتحديث الحالة.
-        const invoiceNumber = `INV-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${updated.id.slice(-8).toUpperCase()}`;
-        await tx.invoice.upsert({
-          where: { orderId: updated.id },
-          update: {},
-          create: {
-            number: invoiceNumber,
-            orderId: updated.id,
-            issuedById: confirmedBy ?? null,
-          },
-        });
+        await recordPaymentAccounting(tx, updated, confirmedBy ?? null);
       } else {
         updated = await tx.order.update({
           where: { id: validatedData.orderId },
           data: {
             ...updateData,
+            ...(isCodDelivery
+              ? {
+                  paymentStatus: "CONFIRMED",
+                  paymentConfirmedBy: confirmedBy,
+                  paymentConfirmedAt: new Date(),
+                }
+              : {}),
             ...(isRejecting
               ? {
                   paymentConfirmedBy: confirmedBy,
@@ -859,6 +889,10 @@ export async function PUT(request: NextRequest) {
           },
           include: orderInclude,
         });
+        if (isCodDelivery) {
+          confirmationApplied = true;
+          await recordPaymentAccounting(tx, updated, confirmedBy ?? null);
+        }
       }
 
       if (confirmationApplied) {

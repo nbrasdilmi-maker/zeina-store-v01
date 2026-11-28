@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/admin-api";
 import { REALTIME_EVENTS, triggerRealtime } from "@/lib/realtime-server";
 import { sendNotificationToAdmins, sendNotificationToUser } from "@/lib/notifications";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
+import { recordPaymentAccounting } from "@/lib/payment-accounting";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,16 @@ export async function POST(req: NextRequest) {
       status: true,
       deliveryStatus: true,
       deliveryAssignedById: true,
+      customerId: true,
+      paymentMethod: true,
+      paymentStatus: true,
+      items: {
+        select: {
+          price: true,
+          quantity: true,
+          product: { select: { merchantId: true } },
+        },
+      },
     },
   });
   if (!order) {
@@ -71,14 +82,35 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const updated = await db.order.update({
-    where: { id: order.id },
-    data: {
-      deliveryStatus: "DELIVERED",
-      deliveredAt: new Date(),
-      status: "DELIVERED",
-    },
-    select: { id: true, deliveryStatus: true, deliveredAt: true, status: true },
+  const { updated, codSettled } = await db.$transaction(async (tx) => {
+    const updated = await tx.order.update({
+      where: { id: order.id },
+      data: {
+        deliveryStatus: "DELIVERED",
+        deliveredAt: new Date(),
+        status: "DELIVERED",
+      },
+      select: { id: true, deliveryStatus: true, deliveredAt: true, status: true },
+    });
+
+    // «الدفع عند التسليم» لا يُحتسب إلا هنا، عند تأكيد وصول الطلب.
+    const codSettled =
+      order.paymentMethod === "cod" &&
+      order.paymentStatus !== "CONFIRMED" &&
+      order.paymentStatus !== "REJECTED";
+    if (codSettled) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          paymentStatus: "CONFIRMED",
+          paymentConfirmedBy: guard.user.id,
+          paymentConfirmedAt: new Date(),
+        },
+      });
+      await recordPaymentAccounting(tx, { id: order.id, items: order.items }, guard.user.id);
+    }
+
+    return { updated, codSettled };
   });
 
   const shortId = order.id.slice(-8);
@@ -96,6 +128,17 @@ export async function POST(req: NextRequest) {
             title: "تم تسليم طلب",
             message: `تم تأكيد تسليم الطلب #${shortId}.`,
             type: "ORDER_DELIVERED",
+            data: { orderId: order.id },
+          }),
+        ]
+      : []),
+    ...(codSettled
+      ? [
+          sendNotificationToUser({
+            userId: order.customerId,
+            title: "تم تأكيد الدفع عند التسليم ✅",
+            message: `وصل طلبك #${shortId} وتم احتساب المبلغ.`,
+            type: "PAYMENT_CONFIRMED",
             data: { orderId: order.id },
           }),
         ]

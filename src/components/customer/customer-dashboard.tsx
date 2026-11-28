@@ -582,7 +582,7 @@ export function CustomerDashboard({
                     <Heart className="h-14 w-14 mx-auto mb-4 opacity-40" />
                     <p className={styles.muted}>لم تضف أي منتجات للمفضلة بعد</p>
                     <Link href="/products" className={`${styles.ctaBtn} mt-4 inline-flex items-center px-5`}>
-                      اكتشفي المنتجات
+                      اكتشف المنتجات
                     </Link>
                   </div>
                 ) : (

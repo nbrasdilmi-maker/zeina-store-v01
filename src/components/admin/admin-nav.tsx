@@ -8,6 +8,7 @@ import {
   HardDrive,
   LayoutDashboard,
   Megaphone,
+  Settings2,
   ShieldCheck,
   Store,
   Truck,
@@ -55,6 +56,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { id: "audit", label: "سجل التدقيق", icon: FileClock },
       { id: "ads", label: "الإعلانات", icon: Megaphone },
       { id: "storage", label: "التخزين", icon: HardDrive },
+      { id: "settings", label: "الإعدادات", icon: Settings2 },
     ],
   },
 ];

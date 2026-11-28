@@ -136,12 +136,22 @@ export function NotificationBell({ userId }: { userId: string }) {
     const onGlobalNotification = () => { void fetchNotifications(); };
     window.addEventListener("zeina:notification", onGlobalNotification);
 
-    // 3) احتياطي: تحديث دوري خفيف (كل 60 ثانية) لضمان وصول الإشعارات
-    const poll = setInterval(fetchNotifications, 60_000);
+    // 3) شبكة أمان: فحص كل 15 ثانية بدل 60 لتقليل زمن التأخير إن تعذّرSocket
+    const poll = setInterval(fetchNotifications, 15_000);
+
+    // 4) العودة للصفحة أو تركيز النافذة ⇒ جلب فوري بدل انتظار المؤقّت
+    const onFocus = () => { void fetchNotifications(); };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void fetchNotifications();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       unsubscribe();
       window.removeEventListener("zeina:notification", onGlobalNotification);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
       clearInterval(poll);
     };
   }, [userId]);

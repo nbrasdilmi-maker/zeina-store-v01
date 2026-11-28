@@ -27,6 +27,9 @@ export interface RealtimeEvent {
 
 type Handler = (payload: any) => void;
 
+// يُسجَّل خطأ الاتصال مرة واحدة فقط لتشخيص تأخر الإشعارات دون إغراق الكونسول.
+let warnedConnectError = false;
+
 /**
  * اشتراك في قناة لحظية (يعمل في المتصفح فقط).
  * يعيد دالة لإلغاء الاشتراك.
@@ -53,6 +56,16 @@ export function subscribeToChannel(
 
     socket.on("connect", () => {
       socket?.emit("join", channel);
+    });
+
+    socket.on("connect_error", (error: Error) => {
+      if (!warnedConnectError) {
+        console.warn(
+          "[realtime] تعذّر الاتصال بالخادم اللحظي — الإشعارات ستعتمد على الفحص الدوري:",
+          error?.message || "خطأ غير معروف",
+        );
+        warnedConnectError = true;
+      }
     });
 
     socket.on(eventName, (data: any) => {

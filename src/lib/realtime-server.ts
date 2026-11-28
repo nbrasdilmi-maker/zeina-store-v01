@@ -52,9 +52,18 @@ export async function triggerRealtime(
       body: JSON.stringify({ channel, event, payload }),
       signal: AbortSignal.timeout(4000),
     });
+    if (!response.ok) {
+      console.warn(
+        `[realtime] فشل بث الحدث: ${response.status} على القناة ${channel}`,
+      );
+    }
     return response.ok;
   } catch (error) {
-    // نتجاهل الفشل بهدوء (قد يكون خادم اللحظية لم يبدأ بعد)
+    // لا نُسكت الفشل بعد الآن: هو السبب الصامت لتأخر الإشعارات.
+    console.warn(
+      "[realtime] تعذّر الوصول لخادم البث:",
+      error instanceof Error ? error.message : "خطأ غير معروف",
+    );
     return false;
   }
 }

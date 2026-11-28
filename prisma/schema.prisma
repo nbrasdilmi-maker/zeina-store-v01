@@ -731,6 +731,9 @@ model PaymentAccount {
   instructions  String? // تعليمات التحويل
   isActive      Boolean            @default(true)
   order         Int                @default(0)
+  iconUrl       String? // رابط أيقونة المحفظة أو البنك
+  recipientName String? // اسم المستلم
+  phone         String? // رقم هاتف المستلم
   createdById   String?
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt

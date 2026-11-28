@@ -22,6 +22,7 @@ import { AdminOrdersPanel } from "./admin-orders-panel";
 import { AdminUsersTab } from "./admin-users-tab";
 import { AdsManager } from "./ads-manager";
 import { StorageTab } from "./storage-tab";
+import { SettingsTab } from "./settings-tab";
 import { motion, AnimatePresence } from "framer-motion";
 import { CatalogTab } from "./tabs/catalog-tab";
 import { GovernoratesTab } from "./tabs/governorates-tab";
@@ -1000,9 +1001,14 @@ export function AdminDashboard({
   // (طلب جديد، منتج، تاجر…) ينعكس على اللوحة فوراً بدون تحديث الصفحة.
   useEffect(() => {
     const refreshVisible = () => {
-      if (isGovernoratesStaff || activeTab === "shipping") {
+      if (isGovernoratesStaff) {
         void fetchGovernorates();
         return;
+      }
+      // حتى لو كان التبويب الحالي "shipping" نحدّث المحافظات ثم نكمل
+      // لتحديث الطلبات أيضاً (كان الرجوع المبكر يمنع وصول الطلب للمساعد).
+      if (activeTab === "shipping") {
+        void fetchGovernorates();
       }
       if (!isAdmin && !allowedTabs?.length) return;
       fetchStats();
@@ -1033,9 +1039,20 @@ export function AdminDashboard({
       },
     );
 
+    // إسناد الطلب للمساعد يُرسل "order:updated" لا "user:notification" —
+    // نستمع إليه صراحةً كي تظهر الطلبات فوراً دون انتظار إشعار آخر.
+    const unsubscribeOrder = subscribeToChannel(
+      CHANNELS.user(user.id),
+      "order:updated",
+      () => {
+        void fetchOrders();
+      },
+    );
+
     return () => {
       unsubscribeStore();
       unsubscribeUser();
+      unsubscribeOrder();
     };
   }, [user.id, activeTab, merchantFilter, isAdmin, isGovernoratesStaff, allowedTabs]);
 
@@ -1057,6 +1074,7 @@ export function AdminDashboard({
     shipping: "المحافظات والتوصيل",
     ads: "الإعلانات",
     storage: "التخزين",
+    settings: "الإعدادات",
   };
 
   return (
@@ -1100,35 +1118,6 @@ export function AdminDashboard({
             }}
           />
 
-          {/* SEC-029: روابط الأمان — الأجهزة + إعادة التحقق */}
-          <div
-            className={`mt-auto flex flex-col gap-2 border-t pt-3 ${isGovernoratesStaff ? "hidden" : ""}`}
-          >
-            <Link
-              href="/dashboard/devices"
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-[var(--z-surface)]"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              أجهزتي والجلسات
-            </Link>
-            <button
-              type="button"
-              onClick={async () => {
-                const password = window.prompt("أدخل كلمة المرور لتأكيد هويتك:");
-                if (!password) return;
-                const res = await fetch("/api/auth/step-up", {
-                  method: "POST",
-                  credentials: "include",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ password }),
-                });
-                window.alert(res.ok ? "تم التحقق لمدة 5 دقائق" : "تعذّر التحقق — تحقق من كلمة المرور");
-              }}
-              className="rounded-lg px-3 py-2 text-right text-sm hover:bg-[var(--z-surface)]"
-            >
-              إعادة التحقق (للعمليات الحساسة)
-            </button>
-          </div>
         </aside>
 
         {/* ====== المحتوى ====== */}
@@ -1256,6 +1245,9 @@ export function AdminDashboard({
           </TabsContent>
           <TabsContent value="storage">
             <StorageTab />
+          </TabsContent>
+          <TabsContent value="settings">
+            <SettingsTab email={user.email} />
           </TabsContent>
           <TabsContent value="merchants">
             <MerchantsTab
