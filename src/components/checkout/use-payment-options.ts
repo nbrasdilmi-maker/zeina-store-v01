@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface PaymentOptionAccount {
   id: string;
@@ -33,8 +33,8 @@ export function usePaymentOptions() {
   const [error, setError] = useState("");
   const loadedRef = useRef(false);
 
-  const ensureLoaded = useCallback(async () => {
-    if (loadedRef.current) return;
+  const ensureLoaded = useCallback(async (force = false) => {
+    if (!force && loadedRef.current) return;
     loadedRef.current = true;
     try {
       const response = await fetch("/api/payment-accounts", {

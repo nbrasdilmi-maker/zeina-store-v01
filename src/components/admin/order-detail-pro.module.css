@@ -1,17 +1,23 @@
 /* زينة ستور — نافذة تفاصيل الطلب الفاخرة (Operate) */
 
 .dialog {
-  width: calc(100% - 1.5rem) !important;
-  max-width: 48rem !important;
-  max-height: calc(100dvh - 1.5rem) !important;
   overflow-y: auto !important;
   overscroll-behavior: contain;
   padding: 0 !important;
-  border: 1px solid var(--z-border-gold) !important;
-  border-radius: var(--z-radius-lg) !important;
   background: var(--z-surface) !important;
   color: var(--z-text) !important;
   box-shadow: var(--z-shadow-xl);
+}
+
+/* العرض والحدود تُضبط على سطح المكتب فقط — الجوال ورقة سفلية بعرض كامل */
+@media (min-width: 640px) {
+  .dialog {
+    width: calc(100% - 1.5rem) !important;
+    max-width: 48rem !important;
+    max-height: calc(100dvh - 1.5rem) !important;
+    border: 1px solid var(--z-border-gold) !important;
+    border-radius: var(--z-radius-lg) !important;
+  }
 }
 
 .head {

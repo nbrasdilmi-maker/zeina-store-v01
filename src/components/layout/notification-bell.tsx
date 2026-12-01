@@ -14,7 +14,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { CHANNELS, subscribeToChannel } from "@/lib/realtime-client";
 
@@ -195,17 +194,33 @@ export function NotificationBell({ userId }: { userId: string }) {
 
       <DropdownMenuContent
         align="end"
-        className="w-[min(20rem,calc(100vw-2rem))] max-h-[min(28rem,calc(100dvh-6rem))] overflow-hidden bg-[var(--z-surface)] shadow-2xl border-t-4 border-[var(--z-accent)] rounded-xl z-[60]"
+        sideOffset={10}
+        collisionPadding={12}
+        className="flex max-h-[min(34rem,calc(100dvh-5rem))] w-[min(22rem,calc(100dvw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] p-0 shadow-[var(--z-shadow-xl)]"
       >
-        <DropdownMenuLabel className="text-right font-bold text-[var(--z-primary)] py-3">
-          الإشعارات
+        <DropdownMenuLabel className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--z-border)] px-4 py-3 text-right">
+          <span className="text-sm font-bold text-[var(--z-primary)]">
+            الإشعارات
+          </span>
+          {notifications.length > 0 && (
+            <span className="rounded-full bg-[var(--z-accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--z-accent-strong)]">
+              {new Intl.NumberFormat("ar-YE").format(notifications.length)}
+            </span>
+          )}
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
 
-        <div className="max-h-[350px] overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {notifications.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[var(--z-text-subtle)]">
-              لا توجد إشعارات حالياً
+            <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-[var(--z-surface-muted)] text-[var(--z-text-subtle)]">
+                <Bell className="h-5 w-5" />
+              </span>
+              <p className="text-sm font-bold text-[var(--z-text)]">
+                لا توجد إشعارات
+              </p>
+              <p className="text-xs leading-relaxed text-[var(--z-text-subtle)]">
+                ستظهر هنا إشعارات طلباتك ورسائلك الجديدة.
+              </p>
             </div>
           ) : (
             notifications.map((n, i) => {
@@ -234,18 +249,19 @@ export function NotificationBell({ userId }: { userId: string }) {
                       router.push(`/products/${extraData.productId}`);
                     }
                   }}
-                  className="flex items-center justify-between gap-2 min-h-11 p-3 border-b last:border-0 hover:bg-[var(--z-bg)] transition-colors cursor-pointer group" aria-label={`${n.title}: ${n.message}`}
+                  className="group flex min-h-14 cursor-pointer items-start justify-between gap-2 border-b border-[var(--z-border)]/60 p-3.5 last:border-0 transition-colors hover:bg-[var(--z-surface-muted)] focus:bg-[var(--z-surface-muted)]"
+                  aria-label={`${n.title}: ${n.message}`}
                 >
-                  <div className="flex flex-col items-start text-right flex-1 ml-2">
-                    <div className="flex items-center gap-1">
-                      <span className="font-bold text-sm text-[var(--z-primary)]">
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-right">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-sm font-bold text-[var(--z-primary)]">
                         {n.title}
                       </span>
                       {extraData.productId && (
-                        <ExternalLink className="h-3 w-3 text-[var(--z-text-subtle)] opacity-70 group-hover:opacity-100 transition-opacity" />
+                        <ExternalLink className="h-3 w-3 shrink-0 text-[var(--z-text-subtle)] opacity-70 transition-opacity group-hover:opacity-100" />
                       )}
                     </div>
-                    <span className="text-xs text-[var(--z-text-muted)] mt-1 leading-relaxed">
+                    <span className="line-clamp-2 text-xs leading-relaxed text-[var(--z-text-muted)]">
                       {n.message}
                     </span>
                   </div>
@@ -255,7 +271,7 @@ export function NotificationBell({ userId }: { userId: string }) {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-11 w-11 text-[var(--z-danger)] hover:text-[var(--z-danger)] bg-[var(--z-danger-soft)] hover:bg-[var(--z-danger-soft)] rounded-full flex-shrink-0 transition-all ml-2"
+                      className="ml-1 h-11 w-11 flex-shrink-0 rounded-full bg-[var(--z-danger-soft)] text-[var(--z-danger)] transition-all hover:bg-[var(--z-danger-soft)] hover:text-[var(--z-danger)]"
                       onClick={(e) =>
                         handleDeleteReview(e, extraData.reviewId, n.id)
                       }

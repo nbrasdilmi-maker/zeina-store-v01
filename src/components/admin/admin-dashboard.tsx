@@ -15,7 +15,6 @@ import { AdminOverview } from "./admin-overview";
 import { AdminUserStatsCards } from "./admin-user-stats-cards";
 import { StaffTab } from "./staff-tab";
 import { AuditLogTab } from "./audit-log-tab";
-import { AdminToolbar } from "./admin-toolbar";
 import themeStyles from "./admin-theme.module.css";
 import { AdminOrdersTab } from "./admin-orders-tab";
 import { AdminOrdersPanel } from "./admin-orders-panel";
@@ -23,6 +22,7 @@ import { AdminUsersTab } from "./admin-users-tab";
 import { AdsManager } from "./ads-manager";
 import { StorageTab } from "./storage-tab";
 import { SettingsTab } from "./settings-tab";
+import { AccountingPanel } from "./accounting/accounting-panel";
 import { motion, AnimatePresence } from "framer-motion";
 import { CatalogTab } from "./tabs/catalog-tab";
 import { GovernoratesTab } from "./tabs/governorates-tab";
@@ -225,6 +225,7 @@ export function AdminDashboard({
     );
   // جميع حالات useState والدوال كما هي بدون تغيير
   const [activeTab, setActiveTab] = useState(isAdmin ? "overview" : "shipping");
+  const [accountingTab, setAccountingTab] = useState("delivered");
   const [stats, setStats] = useState<Stats | null>(null);
   const [userRoleFilter, setUserRoleFilter] = useState("");
   const [users, setUsers] = useState<User[]>([]);
@@ -277,8 +278,6 @@ export function AdminDashboard({
   const [governorates, setGovernorates] = useState<Governorate[]>([]);
   const [isLoadingGovernorates, setIsLoadingGovernorates] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [adminQuery, setAdminQuery] = useState("");
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const statusColors = useOrderStatusColors();
   const [revenueSeries, setRevenueSeries] = useState<
     { date: string; label: string; value: number }[]
@@ -317,7 +316,17 @@ export function AdminDashboard({
       buckets.set(date.toISOString().slice(0, 10), 0);
     }
 
-    for (const order of source) {
+    // نفس قاعدة الإيراد في /api/stats: لا نُحتسب الطلبات الملغية،
+    // ولا طلبات «الدفع عند التسليم» قبل أن تُسلَّم فعلياً.
+    const countedRevenueOrders = source.filter(
+      (order) =>
+        order.status !== "CANCELLED" &&
+        (order.paymentMethod !== "cod" ||
+          order.status === "DELIVERED" ||
+          order.status === "COMPLETED"),
+    );
+
+    for (const order of countedRevenueOrders) {
       const key = new Date(order.createdAt).toISOString().slice(0, 10);
       if (buckets.has(key)) {
         buckets.set(key, (buckets.get(key) || 0) + (order.totalAmount || 0));
@@ -357,13 +366,18 @@ export function AdminDashboard({
     // نسبة النمو: آخر 14 يوماً مقابل 14 يوماً السابقة
     const day = 86_400_000;
     const nowTs = Date.now();
-    const current = source.filter(
-      (order) => new Date(order.createdAt).getTime() >= nowTs - 14 * day,
-    );
-    const previous = source.filter((order) => {
+    const inCurrentWindow = (order: Order) =>
+      new Date(order.createdAt).getTime() >= nowTs - 14 * day;
+    const inPreviousWindow = (order: Order) => {
       const time = new Date(order.createdAt).getTime();
       return time < nowTs - 14 * day && time >= nowTs - 28 * day;
-    });
+    };
+
+    const current = source.filter(inCurrentWindow);
+    const previous = source.filter(inPreviousWindow);
+    const currentRevenue = countedRevenueOrders.filter(inCurrentWindow);
+    const previousRevenue = countedRevenueOrders.filter(inPreviousWindow);
+
     const sum = (list: Order[]) =>
       list.reduce((total, order) => total + (order.totalAmount || 0), 0);
     const percent = (currentValue: number, previousValue: number) =>
@@ -374,21 +388,10 @@ export function AdminDashboard({
         : Math.round(((currentValue - previousValue) / previousValue) * 100);
 
     setGrowth({
-      revenue: percent(sum(current), sum(previous)),
+      revenue: percent(sum(currentRevenue), sum(previousRevenue)),
       orders: percent(current.length, previous.length),
       hasBaseline: previous.length > 0,
     });
-  };
-
-  /** تحديث شامل: الإحصائيات + الطلبات + كل البيانات المعروضة */
-  const refreshAll = async (silent = false) => {
-    if (silent) setIsRefreshing(true);
-    try {
-      await Promise.all([fetchStats(), fetchOrders(), fetchUsers()]);
-      setIsRefreshing(false);
-    } catch {
-      setIsRefreshing(false);
-    }
   };
 
   const fetchStats = async () => {
@@ -695,10 +698,6 @@ export function AdminDashboard({
     void fetchProducts();
     void fetchCategories();
     void fetchBrands();
-  };
-  const handleToolbarRefresh = () => {
-    void refreshAll(true);
-    if (activeTab === "catalog") refreshCatalog();
   };
   useEffect(() => {
     void Promise.resolve().then(() => {
@@ -1056,12 +1055,6 @@ export function AdminDashboard({
     };
   }, [user.id, activeTab, merchantFilter, isAdmin, isGovernoratesStaff, allowedTabs]);
 
-  // تحديث دوري احتياطي (60 ثانية) لضمان التوازن
-  useEffect(() => {
-    if (!isAdmin && !allowedTabs?.length) return;
-    const timer = setInterval(() => refreshAll(true), 60000);
-    return () => clearInterval(timer);
-  }, [isAdmin, allowedTabs]);
 
   const TAB_TITLES: Record<string, string> = {
     overview: "نظرة عامة",
@@ -1075,6 +1068,7 @@ export function AdminDashboard({
     ads: "الإعلانات",
     storage: "التخزين",
     settings: "الإعدادات",
+    accounting: "المحاسبة",
   };
 
   return (
@@ -1110,7 +1104,10 @@ export function AdminDashboard({
 
           <AdminNav
             activeTab={activeTab}
-            onSelect={setActiveTab}
+            onSelect={(value) => {
+              setActiveTab(value);
+              if (value === "accounting") setAccountingTab("delivered");
+            }}
             allowedTabs={allowedTabs ?? undefined}
             onViewStore={() => {
               onViewStore?.();
@@ -1136,27 +1133,11 @@ export function AdminDashboard({
               value={activeTab}
               onValueChange={(value) => {
                 setActiveTab(value);
+                if (value === "accounting") setAccountingTab("delivered");
                 if (value === "catalog") refreshCatalog();
               }}
               dir="rtl"
             >
-              {!isGovernoratesStaff && activeTab !== "shipping" && (
-                <AdminToolbar
-                  query={adminQuery}
-                  onQueryChange={setAdminQuery}
-                  onRefresh={handleToolbarRefresh}
-                  refreshing={isRefreshing}
-                  searchHint={
-                    activeTab === "users"
-                      ? "بحث في المستخدمين"
-                      : activeTab === "orders"
-                        ? "بحث في الطلبات"
-                        : activeTab === "catalog"
-                          ? "بحث في الكتالوج"
-                          : "بحث في الطلبات والمستخدمين"
-                  }
-                />
-              )}
           {/* Overview Tab */}
           <TabsContent value="overview">
             <AdminUserStatsCards
@@ -1178,6 +1159,10 @@ export function AdminDashboard({
               formatCurrency={formatCurrency}
               formatDate={formatDate}
               onNavigate={setActiveTab}
+              onRevenueClick={() => {
+                setAccountingTab("summary");
+                setActiveTab("accounting");
+              }}
             />
             </div>
           </TabsContent>
@@ -1249,6 +1234,9 @@ export function AdminDashboard({
           <TabsContent value="settings">
             <SettingsTab email={user.email} />
           </TabsContent>
+          <TabsContent value="accounting">
+            <AccountingPanel initialTab={accountingTab} />
+          </TabsContent>
           <TabsContent value="merchants">
             <MerchantsTab
               merchants={merchants}
@@ -1288,9 +1276,9 @@ export function AdminDashboard({
             onClick={() => setIsSidebarOpen(false)}
             className="absolute inset-0 bg-[rgba(47,39,29,0.45)] backdrop-blur-[2px]"
           />
-          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-[28px] border-t border-[var(--z-border)] bg-[var(--z-surface)] p-5 shadow-[var(--z-shadow-lg)]">
-            <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-[var(--z-border-strong)]" />
-            <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="animate-in fade-in-0 slide-in-from-bottom-4 absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-[var(--z-border)] bg-[var(--z-surface)] shadow-[var(--z-shadow-lg)] duration-200">
+            <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-[var(--z-border-strong)]" />
+            <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-3">
               <h2 className="text-base font-bold text-[var(--z-primary)]">
                 أقسام لوحة الإدارة
               </h2>
@@ -1302,17 +1290,22 @@ export function AdminDashboard({
                 إغلاق
               </button>
             </div>
-            <AdminNav
-              activeTab={activeTab}
-              onSelect={setActiveTab}
-              allowedTabs={allowedTabs ?? undefined}
-              onViewStore={() => {
-                onViewStore?.();
-                setIsSidebarOpen(false);
-              }}
-              variant="sheet"
-              onNavigate={() => setIsSidebarOpen(false)}
-            />
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              <AdminNav
+                activeTab={activeTab}
+                onSelect={(value) => {
+                  setActiveTab(value);
+                  if (value === "accounting") setAccountingTab("delivered");
+                }}
+                allowedTabs={allowedTabs ?? undefined}
+                onViewStore={() => {
+                  onViewStore?.();
+                  setIsSidebarOpen(false);
+                }}
+                variant="sheet"
+                onNavigate={() => setIsSidebarOpen(false)}
+              />
+            </div>
           </div>
         </div>
       )}

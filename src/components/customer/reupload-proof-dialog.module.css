@@ -1,17 +1,22 @@
 /* نافذة تصحيح إثبات الدفع — هوية زينة الموحّدة */
 
 .dialog {
-  width: calc(100% - 2rem) !important;
-  max-width: 32rem !important;
-  max-height: calc(100dvh - 2rem) !important;
   overflow-y: auto !important;
   overscroll-behavior: contain;
-  border: 1px solid var(--z-border-gold) !important;
-  border-radius: var(--z-radius-lg) !important;
   background: var(--z-surface) !important;
   color: var(--z-text) !important;
   box-shadow: var(--z-shadow-xl);
   font-family: var(--z-font-body);
+}
+
+@media (min-width: 640px) {
+  .dialog {
+    width: calc(100% - 2rem) !important;
+    max-width: 32rem !important;
+    max-height: calc(100dvh - 2rem) !important;
+    border: 1px solid var(--z-border-gold) !important;
+    border-radius: var(--z-radius-lg) !important;
+  }
 }
 .header {
   position: sticky; top: 0; z-index: 2;

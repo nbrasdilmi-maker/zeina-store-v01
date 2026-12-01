@@ -368,18 +368,38 @@
 
 /* ===== الحوارات ===== */
 .dialog {
-  width: calc(100% - 2rem) !important; max-width: 34rem !important;
-  max-height: calc(100dvh - 2rem) !important; overflow-y: auto !important;
-  overscroll-behavior: contain; padding: 1.25rem !important;
-  background: var(--z-surface) !important; color: var(--z-text) !important;
-  border: 1px solid var(--z-border-gold); border-radius: var(--z-radius-lg) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  padding: 1.25rem !important;
+  background: var(--z-surface) !important;
+  color: var(--z-text) !important;
   box-shadow: var(--z-shadow-xl);
 }
-.dialogWide { max-width: 48rem !important; }
-.dialogHeader { position: sticky; top: -1.25rem; z-index: 2; background: var(--z-surface); padding: 0 2.5rem 0.75rem 0; margin-bottom: 1rem; border-bottom: 1px solid var(--z-border); }
+
+@media (min-width: 640px) {
+  .dialog {
+    width: calc(100% - 2rem) !important;
+    max-width: 34rem !important;
+    max-height: calc(100dvh - 2rem) !important;
+    border: 1px solid var(--z-border-gold);
+    border-radius: var(--z-radius-lg) !important;
+  }
+  .dialogWide { max-width: 48rem !important; }
+}
+
+.dialogHeader {
+  position: sticky;
+  top: -1.25rem;
+  z-index: 2;
+  background: var(--z-surface);
+  padding: 0 0 0.75rem;
+  padding-inline-end: 2.75rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--z-border);
+}
 .dialogClose, .dialog [data-slot="dialog-close"] {
   min-width: 2.5rem; min-height: 2.5rem; border-radius: 999px;
-  display: inline-grid; place-items: center; top: 0.75rem; right: 0.75rem;
+  display: inline-grid; place-items: center;
   color: var(--z-text-muted); background: var(--z-surface-muted); border: 1px solid var(--z-border);
 }
 .dialog [data-slot="dialog-close"]:hover { color: var(--z-danger); border-color: var(--z-border-gold); }

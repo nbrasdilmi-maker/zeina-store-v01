@@ -59,6 +59,7 @@ COPY --chown=node:node deploy/realtime-server.mjs ./realtime-server.mjs
 COPY --chown=node:node deploy/scripts/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --chown=node:node deploy/scripts/start-app.cjs ./scripts/start-app.cjs
 COPY --chown=node:node deploy/scripts/cleanup-uploads.mjs ./scripts/cleanup-uploads.mjs
+COPY --chown=node:node deploy/scripts/health-alert.mjs ./deploy/scripts/health-alert.mjs
 RUN chmod +x /usr/local/bin/entrypoint.sh /app/scripts/start-app.cjs
 
 USER node

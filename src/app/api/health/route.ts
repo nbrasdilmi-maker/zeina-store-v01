@@ -1,36 +1,23 @@
 // ==========================================================
-//  زينة ستور — نقطة فحص صحة (Health Check)
-//  تُستخدم من Docker Compose ولوحة المراقبة الخارجية
-//  لا تحتاج مصادقة، ولا تكشف أي بيانات حساسة
+//  زينة ستور — فحص صحة عام (Health Check)
+//  يُستخدم من Docker Compose ومراقبة Uptime فقط.
+//  لا مصادقة، ولا أي تفاصيل داخلية — إشارة "شغال/متوقف" فقط.
+//  التفاصيل موجودة في /api/admin/health للمستخدم الأدمن فقط.
 // ==========================================================
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { checkDatabase } from "@/lib/health-checks";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const startedAt = Date.now();
+  const database = await checkDatabase();
+  const degraded = database !== "up";
 
-  try {
-    await db.$queryRaw`SELECT 1`;
-    return NextResponse.json(
-      {
-        status: "ok",
-        database: "up",
-        latencyMs: Date.now() - startedAt,
-        timestamp: new Date().toISOString(),
-      },
-      { status: 200 },
-    );
-  } catch {
-    return NextResponse.json(
-      {
-        status: "degraded",
-        database: "down",
-        latencyMs: Date.now() - startedAt,
-        timestamp: new Date().toISOString(),
-      },
-      { status: 503 },
-    );
-  }
+  return NextResponse.json(
+    { status: degraded ? "degraded" : "ok" },
+    {
+      status: degraded ? 503 : 200,
+      headers: { "Cache-Control": "no-store" },
+    },
+  );
 }

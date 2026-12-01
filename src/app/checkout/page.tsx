@@ -38,6 +38,7 @@ import { usePaymentOptions } from "@/components/checkout/use-payment-options";
 import { PaymentAccountDetails, PaymentAccountGrid } from "@/components/checkout/payment-account-grid";
 import {
   clearCheckoutDraft,
+  getOrderIdempotencyKey,
   loadCheckoutDraft,
   saveCheckoutDraft,
 } from "@/lib/checkout-draft";
@@ -254,6 +255,7 @@ export default function CheckoutPage() {
         },
         body: JSON.stringify({
           customerId: effectiveUserId,
+          idempotencyKey: getOrderIdempotencyKey(effectiveUserId),
           customerName,
           items: items.map((item) => ({
             productId: item.productId,

@@ -49,7 +49,11 @@ export async function GET(req: NextRequest) {
 
   const revenueRows = await db.orderItem.findMany({
     where: {
-      order: { status: "COMPLETED" },
+      // «الدفع عند التسليم» لا يُحتسب قبل التسليم، والمدفوع المرفوض لا يُحتسب.
+      order: {
+        status: { in: ["DELIVERED", "COMPLETED"] },
+        paymentStatus: { not: "REJECTED" },
+      },
       productId: { in: agentProductIds },
     },
     select: { price: true, quantity: true },

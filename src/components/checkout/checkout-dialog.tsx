@@ -42,6 +42,7 @@ import { usePaymentOptions } from "./use-payment-options";
 import { PaymentAccountDetails, PaymentAccountGrid } from "./payment-account-grid";
 import {
   clearCheckoutDraft,
+  getOrderIdempotencyKey,
   loadCheckoutDraft,
   saveCheckoutDraft,
 } from "@/lib/checkout-draft";
@@ -348,6 +349,7 @@ export function CheckoutDialog({
                 },
                 body: JSON.stringify({
                     customerId: effectiveUserId,
+                    idempotencyKey: getOrderIdempotencyKey(effectiveUserId),
                     customerName,
                     locationLink,
                     items: safeItems.map(item => ({

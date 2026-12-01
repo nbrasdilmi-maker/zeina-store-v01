@@ -13,6 +13,7 @@ import {
   Store,
   Truck,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import styles from "./admin-theme.module.css";
@@ -35,27 +36,31 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [{ id: "overview", label: "نظرة عامة", icon: LayoutDashboard }],
   },
   {
+    title: "المالية والتقارير",
+    items: [{ id: "accounting", label: "المحاسبة", icon: Wallet }],
+  },
+  {
     title: "المبيعات",
     items: [
       { id: "orders", label: "الطلبات", icon: ClipboardList },
       { id: "users", label: "المستخدمون", icon: Users },
-      { id: "merchants", label: "التجار", icon: Store },
     ],
   },
   {
     title: "الكتالوج",
     items: [
       { id: "catalog", label: "الكتالوج", icon: Boxes },
+      { id: "ads", label: "الإعلانات", icon: Megaphone },
       { id: "shipping", label: "المحافظات والتوصيل", icon: Truck },
+      { id: "staff", label: "الصلاحيات والأدوار", icon: ShieldCheck },
     ],
   },
   {
     title: "النظام",
     items: [
-      { id: "staff", label: "الصلاحيات والأدوار", icon: ShieldCheck },
-      { id: "audit", label: "سجل التدقيق", icon: FileClock },
-      { id: "ads", label: "الإعلانات", icon: Megaphone },
       { id: "storage", label: "التخزين", icon: HardDrive },
+      { id: "merchants", label: "التجار", icon: Store },
+      { id: "audit", label: "سجل التدقيق", icon: FileClock },
       { id: "settings", label: "الإعدادات", icon: Settings2 },
     ],
   },

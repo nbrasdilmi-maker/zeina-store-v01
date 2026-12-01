@@ -141,6 +141,41 @@
   }
 }
 
+@media (max-width: 639px) {
+  .zconfirm-content {
+    inset-block-start: auto;
+    inset-block-end: 0;
+    inset-inline: 0;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    max-height: min(85dvh, 40rem);
+    border-radius: 24px 24px 0 0;
+    border-bottom: 0;
+    padding: 1.25rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+    animation: zconfirm-sheet 200ms ease-out both;
+  }
+
+  .zconfirm-actions {
+    gap: 0.5rem;
+  }
+
+  .zconfirm-btn {
+    min-height: 2.9rem;
+  }
+}
+
+@keyframes zconfirm-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .zconfirm-overlay,
   .zconfirm-content {

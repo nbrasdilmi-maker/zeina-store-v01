@@ -554,7 +554,7 @@
   border-radius: 20px;
   background: var(--z-surface);
   box-shadow: var(--z-shadow-lg);
-  max-height: 85vh;
+  max-height: 85dvh;
   overflow-y: auto;
 }
 

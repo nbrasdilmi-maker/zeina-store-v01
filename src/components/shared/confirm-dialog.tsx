@@ -187,7 +187,6 @@ export function ConfirmDialogProvider({
               </button>
               <button
                 type="button"
-                autoFocus
                 disabled={!stepUpPassword.trim()}
                 className={`${styles["zconfirm-btn"]} ${styles["zconfirm-btn-primary"]} disabled:opacity-50`}
                 onClick={() => settleStepUp(stepUpPassword)}

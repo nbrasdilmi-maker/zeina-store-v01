@@ -21,6 +21,13 @@ const SENSITIVE_KEYS = new Set([
   "apiKey",
   "authorization",
   "cookie",
+  "accountNumber",
+  "recipientName",
+  "phone",
+  "transferNumber",
+  "paymentNote",
+  "transferReceipt",
+  "proofImage",
 ]);
 
 function sanitize(value: unknown, depth = 0): unknown {
@@ -91,4 +98,10 @@ export const AUDIT_ACTIONS = {
   PAYMENT_ACCOUNT_DELETED: "PAYMENT_ACCOUNT_DELETED",
   PAYMENT_TRANSFER_INFO_UPDATED: "PAYMENT_TRANSFER_INFO_UPDATED",
   ADMIN_EMAIL_CHANGED: "ADMIN_EMAIL_CHANGED",
+  EXPENSE_CREATED: "EXPENSE_CREATED",
+  EXPENSE_UPDATED: "EXPENSE_UPDATED",
+  EXPENSE_DELETED: "EXPENSE_DELETED",
+  INVOICE_DOWNLOADED: "INVOICE_DOWNLOADED",
+  RETURN_RECORDED: "RETURN_RECORDED",
+  RETURN_REFUNDED: "RETURN_REFUNDED",
 } as const;

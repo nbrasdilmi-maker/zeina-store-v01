@@ -358,6 +358,27 @@
     border-color 240ms ease;
 }
 
+.zadmin-kpiButton {
+  display: block;
+  width: 100%;
+  text-align: right;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.zadmin-kpiButton:focus-visible {
+  outline: 2px solid var(--z-accent);
+  outline-offset: 3px;
+}
+
+.zadmin-kpiButton:active {
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 var(--z-highlight) inset,
+    0 8px 20px -12px rgba(61, 48, 33, 0.25);
+}
+
 .zadmin-kpi:hover {
   transform: translateY(-3px);
   border-color: var(--z-border-gold);

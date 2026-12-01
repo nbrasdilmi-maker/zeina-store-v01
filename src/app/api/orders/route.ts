@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { z } from "zod";
-import { broadcastStoreUpdate } from "@/lib/realtime-server";
-import { sendAdminOrderNotification } from "@/lib/email";
 import { verifyAuth } from "@/lib/auth";
+import { dispatchOrderNotifications } from "@/lib/order-notifications";
 import { requirePermission } from "@/lib/admin-api";
 import { encryptData, decryptData } from "@/lib/security";
 import {
@@ -26,9 +26,50 @@ class OutOfStockError extends Error {
   }
 }
 
+/** نفس شكل البيانات الذي يُعاد عند إنشاء طلب جديد. */
+const ORDER_ITEMS_INCLUDE = {
+  items: {
+    include: {
+      product: {
+        select: {
+          id: true,
+          name: true,
+          nameAr: true,
+          mainImage: true,
+        },
+      },
+    },
+  },
+};
+
+async function findExistingOrder(customerId: string, idempotencyKey: string) {
+  return db.order.findUnique({
+    where: { customerId_idempotencyKey: { customerId, idempotencyKey } },
+    include: ORDER_ITEMS_INCLUDE,
+  });
+}
+
+function alreadyOrdered(
+  order: NonNullable<Awaited<ReturnType<typeof findExistingOrder>>>,
+) {
+  return NextResponse.json({
+    success: true,
+    order,
+    message: "تم استلام هذا الطلب مسبقاً",
+    duplicate: true,
+  });
+}
+
 // Validation schemas
 const createOrderSchema = z.object({
   customerId: z.string().min(1, "معرف العميل مطلوب"),
+  // مفتاح عشوائي يرسله المتصفح مع كل محاولة — يمنع طلبين عند النقر المزدوج/إعادة المحاولة.
+  idempotencyKey: z
+    .string()
+    .min(16)
+    .max(64)
+    .regex(/^[a-f0-9-]+$/i, "مفتاح الطلب غير صالح")
+    .optional(),
   customerName: z.string().optional(),
   locationLink: z.string().optional(),
   items: z
@@ -249,6 +290,9 @@ export async function GET(request: NextRequest) {
 
 // Create order (secure)
 export async function POST(request: NextRequest) {
+  let idempotencyKey: string | undefined;
+  let customerId = "";
+
   try {
     const authUser = await verifyAuth(request);
     if (!authUser) {
@@ -259,6 +303,7 @@ export async function POST(request: NextRequest) {
 
     // Validate input
     const validatedData = createOrderSchema.parse(body);
+    idempotencyKey = validatedData.idempotencyKey;
 
     // الدفع بالمحفظة يتطلب صورة إثبات — حيث لا يوجد رقم حوالة يُراجَع.
     if (
@@ -299,7 +344,13 @@ export async function POST(request: NextRequest) {
     }
 
     // صاحب الطلب هو صاحب التوكن دائماً (منع انتحال هوية عميل آخر)
-    const customerId = authUser.id;
+    customerId = authUser.id;
+
+    // نفس المفتاح لنفس العميل ⇒ إعادة الطلب الأصلي بلا خصم مخزون جديد.
+    if (idempotencyKey) {
+      const existing = await findExistingOrder(customerId, idempotencyKey);
+      if (existing) return alreadyOrdered(existing);
+    }
 
     // Verify customer exists
     const customer = await db.user.findUnique({
@@ -422,24 +473,12 @@ export async function POST(request: NextRequest) {
             paymentMethod: validatedData.paymentMethod || null,
             paymentAccountId: validatedData.paymentAccountId || null,
             paymentDetails: encryptData(JSON.stringify(enrichedPaymentDetails)),
+            idempotencyKey: idempotencyKey || null,
             items: {
               create: orderItems,
             },
           },
-          include: {
-            items: {
-              include: {
-                product: {
-                  select: {
-                    id: true,
-                    name: true,
-                    nameAr: true,
-                    mainImage: true,
-                  },
-                },
-              },
-            },
-          },
+          include: ORDER_ITEMS_INCLUDE,
         });
 
         // Update product stock — conditional decrement prevents oversell.
@@ -473,49 +512,16 @@ export async function POST(request: NextRequest) {
       `[ORDER] Created: ${order.id} by customer: ${customerId} - Total: ${totalAmount}`,
     );
 
-    // 1. إشعار لكل المدراء بوجود طلب جديد (داخلي + لحظي)
-    await sendNotificationToAdmins({
-      type: "ORDER_NEW",
-      title: "طلب جديد! 🛍️",
-      message: `تم استلام طلب جديد بقيمة ${totalAmount.toLocaleString()} ر.ي من العميل: ${customer.name}`,
-      data: { orderId: order.id },
-    });
-
-    // 1.1 إشعار بريد للمدير/المديرين (SMTP داخلي)
-    try {
-      const admins = await db.user.findMany({
-        where: { role: "ADMIN" },
-        select: { email: true },
-      });
-      // إرسال متوازٍ بدل حلقة await تسلسلية — لا ينتظر إيميلٌ إيميلاً آخر.
-      await Promise.all(
-        admins.map((admin) =>
-          sendAdminOrderNotification({
-            orderId: order.id.slice(-8),
-            customerName: customer.name,
-            customerPhone: customer.phone || "—",
-            itemsCount: validatedData.items.length,
-            total: totalAmount,
-            adminEmail: admin.email,
-            paymentMethod: (validatedData as any).paymentMethod ?? null,
-          }),
-        ),
-      );
-    } catch (emailError) {
-      console.error("تعذر إرسال إيميل الطلب للادمن:", emailError);
-    }
-
-    // 1.2 تحديث لحظي للوحة الإدارة
-    await broadcastStoreUpdate({ type: "all" });
-
-    // 2. إشعار للعميل لتأكيد استلام الطلب
-    await sendNotificationToUser({
-      userId: customer.id,
-      type: "ORDER_NEW",
-      title: "تم استلام طلبك بنجاح 🎉",
-      message: `رقم طلبك هو #${order.id.slice(-8)}. جاري مراجعته وتجهيزه، شكراً لتسوقك من زينة.`,
-      data: { orderId: order.id },
-    });
+    // الإشعارات والبريد والبث تعمل في الخلفية — لا تؤخر رد العميل.
+    void dispatchOrderNotifications({
+      orderId: order.id,
+      customerId: customer.id,
+      customerName: customer.name,
+      customerPhone: customer.phone || "—",
+      itemsCount: validatedData.items.length,
+      totalAmount,
+      paymentMethod: validatedData.paymentMethod ?? null,
+    }).catch(() => console.error("[ORDER-NOTIFY] تعذر تنفيذ الإشعارات الخلفية"));
 
     return NextResponse.json({
       success: true,
@@ -523,6 +529,16 @@ export async function POST(request: NextRequest) {
       message: "تم إنشاء الطلب بنجاح",
     });
   } catch (error) {
+    // طلبان متزامنان بنفس المفتاح: واحد فقط ينجح والآخر يُعاد له الطلب المحفوظ.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002" &&
+      idempotencyKey &&
+      customerId
+    ) {
+      const existing = await findExistingOrder(customerId, idempotencyKey);
+      if (existing) return alreadyOrdered(existing);
+    }
     if (error instanceof OutOfStockError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }

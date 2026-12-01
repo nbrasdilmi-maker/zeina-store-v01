@@ -8,8 +8,6 @@ import {
   CheckCircle,
   Eye,
   RefreshCw,
-  UserCheck,
-  UserPlus,
   XCircle,
 } from "lucide-react";
 import type { UserRow } from "@/hooks/use-users-query";
@@ -20,8 +18,6 @@ interface AdminUsersMobileCardsProps {
   renderRoleBadge: (role: string) => ReactNode;
   onView: (user: UserRow) => void;
   onResetPassword: (email: string) => void;
-  onPromote: (userId: string) => void;
-  onDemote: (userId: string) => void;
   onToggleStatus: (userId: string, isActive: boolean) => void;
 }
 
@@ -31,8 +27,6 @@ export function AdminUsersMobileCards({
   renderRoleBadge,
   onView,
   onResetPassword,
-  onPromote,
-  onDemote,
   onToggleStatus,
 }: AdminUsersMobileCardsProps) {
   return (
@@ -89,26 +83,6 @@ export function AdminUsersMobileCards({
             >
               <RefreshCw className="h-4 w-4" />
             </Button>
-            {user.role === "CUSTOMER" && (
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label={`ترقية ${user.name} إلى مساعد`}
-                onClick={() => onPromote(user.id)}
-              >
-                <UserPlus className="h-4 w-4" />
-              </Button>
-            )}
-            {user.role === "AGENT" && (
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label={`تحويل ${user.name} إلى عميل`}
-                onClick={() => onDemote(user.id)}
-              >
-                <UserCheck className="h-4 w-4" />
-              </Button>
-            )}
             <Button
               size="icon"
               variant={user.isActive ? "destructive" : "default"}

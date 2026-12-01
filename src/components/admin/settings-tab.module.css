@@ -409,6 +409,40 @@
 }
 
 /* ===== الأجهزة والجلسات ===== */
+.sectionCollapsed {
+  background: var(--z-bg);
+}
+
+/* نافذة الإعدادات — العرض الأقصى على سطح المكتب (شكل الجوال موحّد في DialogContent) */
+.dialog {
+  max-width: 34rem;
+}
+
+@media (max-width: 639px) {
+  .dialog .actions .primaryBtn,
+  .dialog .actions .ghostBtn {
+    flex: 1;
+  }
+}
+
+.collapsedRow {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  animation: settings-reveal 180ms ease-out both;
+}
+
+@keyframes settings-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .deviceList {
   display: flex;
   flex-direction: column;
@@ -519,6 +553,10 @@
   color: var(--z-primary);
 }
 
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
+
 .renameRow {
   display: flex;
   flex-direction: column;
@@ -533,5 +571,9 @@
   .deviceRow,
   .input {
     transition: none;
+  }
+
+  .collapsedRow {
+    animation: none;
   }
 }

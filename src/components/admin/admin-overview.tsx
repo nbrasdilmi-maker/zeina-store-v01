@@ -55,6 +55,8 @@ export interface AdminOverviewProps {
   formatCurrency: (value: number) => string;
   formatDate: (value: string) => string;
   onNavigate: (tabId: string) => void;
+  /** فتح تفاصيل الإيرادات داخل المحاسبة. */
+  onRevenueClick?: () => void;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -92,6 +94,7 @@ export function AdminOverview({
   formatCurrency,
   formatDate,
   onNavigate,
+  onRevenueClick,
 }: AdminOverviewProps) {
   const kpis = useMemo(
     () => [
@@ -100,7 +103,9 @@ export function AdminOverview({
         label: "الإيرادات",
         value: stats?.revenue ?? 0,
         display: formatCurrency(stats?.revenue ?? 0),
-        hint: "إجمالي المبيعات المحققة",
+        hint: onRevenueClick
+          ? "إجمالي المبيعات المحققة · اضغط لعرض التفاصيل في المحاسبة"
+          : "إجمالي المبيعات المحققة",
         icon: CircleDollarSign,
         tone: "gold" as const,
         growth: growth.revenue,
@@ -148,7 +153,7 @@ export function AdminOverview({
         growth: null,
       },
     ],
-    [stats, growth, formatCurrency],
+    [stats, growth, formatCurrency, onRevenueClick],
   );
 
   if (loading) {
@@ -194,6 +199,7 @@ export function AdminOverview({
             tone={kpi.tone}
             growth={kpi.growth}
             hasBaseline={growth.hasBaseline}
+            onClick={kpi.id === "revenue" ? onRevenueClick : undefined}
           />
         ))}
       </section>

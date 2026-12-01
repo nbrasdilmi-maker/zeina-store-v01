@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/admin-api";
 import { currentSessionId, isStepUpFresh } from "@/lib/session";
 import { checkRateLimit, logSecurityEvent } from "@/lib/security";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
+import { broadcastStoreUpdate } from "@/lib/realtime-server";
 import { sealPaymentValue, unsealPaymentValue } from "@/lib/payment-accounts";
 
 export const dynamic = "force-dynamic";
@@ -95,6 +96,8 @@ export async function PUT(request: NextRequest) {
     targetId: SETTING_KEY,
     metadata: { updated: true },
   });
+
+  void broadcastStoreUpdate({ type: "all" });
 
   return NextResponse.json({ info: parsed.data });
 }

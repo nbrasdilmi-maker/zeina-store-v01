@@ -128,7 +128,7 @@ export function PaymentAccountDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={styles.section}>
+      <DialogContent className={styles.dialog}>
         <DialogHeader>
           <DialogTitle className={styles.sectionTitle}>
             {initial?.id ? "تعديل حساب الدفع" : "إضافة حساب دفع"}

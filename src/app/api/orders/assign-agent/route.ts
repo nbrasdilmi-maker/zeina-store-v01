@@ -72,9 +72,11 @@ export async function POST(req: NextRequest) {
   const updated = await db.order.update({
     where: { id: orderId },
     data: {
-      assignedToAgentById: guard.user.id,
+      assignedToAgentById: guard.user.id, // للسجل والتدقيق فقط
       assignedToAgentAt: new Date(),
-      agentId: null,
+      // الملكية تُمنح فوراً للمساعد كي يرى الطلب في لوحته مباشرة
+      // (كانت تُصفَّر إلى null فينتظر إشعاراً لا يستطيع استلامه).
+      agentId,
       status: "PENDING",
     },
     select: {

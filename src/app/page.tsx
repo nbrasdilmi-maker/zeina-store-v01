@@ -601,7 +601,15 @@ function HomeContent() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6]">
+    <div
+       className="
+          min-h-screen
+          flex
+          flex-col
+          bg-[#F6EFE3]
+          bg-[radial-gradient(circle_at_50%_0%,rgba(201,169,98,0.10),transparent_32%),linear-gradient(180deg,#FBF7EF_0%,#F6EFE3_48%,#EFE3D1_100%)]
+        "
+      >
       {/* Navbar */}
       <IslandNavbar />
 
@@ -672,8 +680,81 @@ function HomeContent() {
 
                 <AdSlot slot={1} />
         {/* Categories Section */}
-        <section className="py-16 md:py-28 bg-white">
-          <div className="container mx-auto px-4">
+        <section
+            className="
+              relative
+              overflow-hidden
+              py-16
+              md:py-28
+              bg-[#F9F3E9]
+              bg-[radial-gradient(circle_at_15%_50%,rgba(201,169,98,0.06),transparent_28%),radial-gradient(circle_at_85%_50%,rgba(201,169,98,0.05),transparent_28%)]
+            "
+          >
+            {/* Luxury decorative background */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+            >
+              {/* Top-right geometric ornament */}
+              <div
+                className="
+                  absolute
+                  -right-20
+                  -top-20
+                  h-64
+                  w-64
+                  rounded-full
+                  border
+                  border-[#C9A962]/10
+                  bg-[repeating-conic-gradient(from_0deg,rgba(201,169,98,0.045)_0deg,rgba(201,169,98,0.045)_8deg,transparent_8deg,transparent_16deg)]
+                  opacity-80
+                  blur-[0.2px]
+                  md:h-80
+                  md:w-80
+                "
+              >
+                <div className="absolute inset-8 rounded-full border border-[#C9A962]/10" />
+                <div className="absolute inset-16 rounded-full border border-[#C9A962]/10" />
+              </div>
+
+              {/* Bottom-left geometric ornament */}
+              <div
+                className="
+                  absolute
+                  -bottom-24
+                  -left-24
+                  h-72
+                  w-72
+                  rounded-full
+                  border
+                  border-[#C9A962]/10
+                  bg-[repeating-conic-gradient(from_45deg,rgba(201,169,98,0.035)_0deg,rgba(201,169,98,0.035)_8deg,transparent_8deg,transparent_16deg)]
+                  opacity-70
+                  md:h-96
+                  md:w-96
+                "
+              >
+                <div className="absolute inset-10 rounded-full border border-[#C9A962]/10" />
+                <div className="absolute inset-20 rounded-full border border-[#C9A962]/10" />
+              </div>
+
+              {/* Soft champagne ambient light */}
+              <div
+                className="
+                  absolute
+                  left-1/2
+                  top-1/2
+                  h-72
+                  w-72
+                  -translate-x-1/2
+                  -translate-y-1/2
+                  rounded-full
+                  bg-[#C9A962]/[0.025]
+                  blur-3xl
+                "
+              />
+            </div>
+          <div className="relative z-10 container mx-auto px-4">
                         <CategoriesHeader
               categories={categories}
               open={isCategoriesDropdownOpen}
@@ -720,8 +801,58 @@ function HomeContent() {
         />
 
         {/* Products Section - grouped by category */}
-        <section className="py-20 md:py-28 bg-gradient-to-b from-[#FAF7F2] to-white">
-          <div className="container mx-auto px-4">
+        <section
+            className="
+              relative
+              overflow-hidden
+              py-20
+              md:py-28
+              bg-[#F5EDE0]
+              bg-[radial-gradient(circle_at_10%_20%,rgba(201,169,98,0.055),transparent_26%),radial-gradient(circle_at_90%_80%,rgba(201,169,98,0.045),transparent_28%),linear-gradient(180deg,#F9F3E9_0%,#F5EDE0_52%,#EFE3D1_100%)]
+            "
+          >
+
+              {/* Subtle luxury background ornament */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+              >
+                <div
+                  className="
+                    absolute
+                    -right-24
+                    top-1/3
+                    h-72
+                    w-72
+                    rounded-full
+                    border
+                    border-[#C9A962]/[0.07]
+                    opacity-70
+                    md:h-96
+                    md:w-96
+                  "
+                >
+                  <div className="absolute inset-10 rounded-full border border-[#C9A962]/[0.06]" />
+                  <div className="absolute inset-20 rounded-full border border-[#C9A962]/[0.05]" />
+                </div>
+
+                <div
+                  className="
+                    absolute
+                    -left-20
+                    bottom-16
+                    h-48
+                    w-48
+                    rounded-full
+                    bg-[#C9A962]/[0.025]
+                    blur-3xl
+                    md:h-64
+                    md:w-64
+                  "
+                />
+              </div>
+
+          <div className="relative z-10 container mx-auto px-4">
                         <ProductsHeader />
 
             {isLoadingProducts ? (
@@ -771,6 +902,8 @@ function HomeContent() {
             <ProductsViewAll />
           </div>
         </section>
+
+            
 
         {/* قسم يجمع بين "لماذا زينة" والتقييمات */}
         <div className="container mx-auto px-4 pb-8">

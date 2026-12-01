@@ -214,8 +214,12 @@ export function Navbar({
                 <Menu className="h-6 w-6 text-white" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-80 bg-white border-l-0 p-0">
-              <div className="flex flex-col h-full">
+            <SheetContent
+              side="right"
+              showCloseButton={false}
+              className="w-[min(20rem,calc(100vw-3rem))] border-l-0 bg-white p-0"
+            >
+              <div className="flex min-h-full flex-col">
                 {/* رأس القائمة */}
                 <div className="flex items-center justify-between p-4 pb-2 border-b border-[#FAF7F2]">
                   <OptimizedImage
@@ -230,7 +234,7 @@ export function Navbar({
                     variant="ghost"
                     size="icon"
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="hover:bg-[#FAF7F2]"
+                    className="h-11 w-11 hover:bg-[#FAF7F2]"
                   >
                     <X className="h-5 w-5 text-[#3D3021]" />
                   </Button>
@@ -422,7 +426,8 @@ export function Navbar({
           >
             <SheetContent
               side="bottom"
-              className="h-[88vh] rounded-t-[28px] border-0 bg-[#FCFAF6] p-0 [&>button]:hidden"
+              showCloseButton={false}
+              className="h-[88dvh] rounded-t-[28px] border-0 bg-[#FCFAF6] p-0"
             >
               <SheetTitle className="sr-only">تسوقي حسب الأقسام</SheetTitle>
               <div className="flex h-full flex-col">
@@ -449,7 +454,7 @@ export function Navbar({
                   <button
                     type="button"
                     onClick={() => setIsCategoriesMenuOpen(false)}
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#8B7355] shadow-sm transition-colors hover:bg-[#FAF7F2] hover:text-[#3D3021]"
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#8B7355] shadow-sm transition-colors hover:bg-[#FAF7F2] hover:text-[#3D3021]"
                     aria-label="إغلاق"
                   >
                     <X className="h-4 w-4" />

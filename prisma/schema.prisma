@@ -306,6 +306,10 @@ model Order {
   paymentMethod  String? // transfer / wallet
   paymentDetails String? // JSON: transferNumber or wallet+proofImage
 
+  // منع تكرار الطلبات: مفتاح فريد لكل محاولة دفع، محصور داخل حساب العميل.
+  // NULL مقبول للطلبات القديمة ⇒ لا تتأثر البيانات الموجودة.
+  idempotencyKey String?
+
   // ==================== حقول جديدة ====================
   governorateId      String? // ربط بالمحافظة
   deliveryFee        Float         @default(0) // رسوم التوصيل
@@ -350,6 +354,9 @@ model Order {
   items              OrderItem[]
   returns            OrderReturn[]
   invoice            Invoice?
+
+  // نفس مفتاح الدفع لا يمكن أن يُستخدم مرتين لنفس العميل.
+  @@unique([customerId, idempotencyKey])
 
   @@map("orders")
 }

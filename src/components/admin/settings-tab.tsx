@@ -74,6 +74,7 @@ export function SettingsTab({ email }: { email: string }) {
   const [devices, setDevices] = useState<DeviceSession[]>([]);
   const [devicesVisible, setDevicesVisible] = useState(true);
   const [stepUpUntil, setStepUpUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const [currentEmail, setCurrentEmail] = useState(email);
 
   const [passwordForm, setPasswordForm] = useState({
@@ -119,6 +120,12 @@ export function SettingsTab({ email }: { email: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // تحديث خفيف للعدّاد كل 30 ثانية (لا يؤثر على بقية اللوحة)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   /** طلب حساس: إن طلب الخادم إعادة تحقق نفتح النافذة ثم نعيد الطلب مرة واحدة. */
   const sensitive = useCallback(
@@ -352,7 +359,8 @@ export function SettingsTab({ email }: { email: string }) {
     }
   };
 
-  const stepUpActive = stepUpUntil > Date.now();
+  const remainingMs = Math.max(0, stepUpUntil - now);
+  const stepUpActive = remainingMs > 0;
 
   if (loading) {
     return (
@@ -638,7 +646,12 @@ export function SettingsTab({ email }: { email: string }) {
         )}
       </section>
 
-      <section className={styles.section} aria-labelledby="settings-devices-title">
+      {devicesVisible ? (
+        <section
+          id="settings-devices-content"
+          className={styles.section}
+          aria-labelledby="settings-devices-title"
+        >
         <div className={styles.sectionHead}>
           <span className={styles.sectionIcon}><Monitor aria-hidden="true" /></span>
           <div style={{ flex: 1 }}>
@@ -652,20 +665,14 @@ export function SettingsTab({ email }: { email: string }) {
             className={styles.ghostBtn}
             onClick={() => setDevicesVisible((value) => !value)}
             aria-expanded={devicesVisible}
-            aria-controls="settings-devices-list"
+            aria-controls="settings-devices-content"
           >
-            {devicesVisible ? (
-              <EyeOff className="ml-1 h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Eye className="ml-1 h-4 w-4" aria-hidden="true" />
-            )}
-            {devicesVisible ? "إخفاء" : "إظهار"}
+            <EyeOff className="ml-1 h-4 w-4" aria-hidden="true" />
+            إخفاء القسم
           </button>
         </div>
 
-        {!devicesVisible ? (
-          <p className={styles.hint} role="status">السجل مخفي. اضغط «إظهار» لعرض الجلسات.</p>
-        ) : devices.length === 0 ? (
+        {devices.length === 0 ? (
           <div className={styles.empty} role="status">
             <Smartphone aria-hidden="true" />
             لا توجد جلسات نشطة حالياً.
@@ -720,7 +727,31 @@ export function SettingsTab({ email }: { email: string }) {
             ))}
           </div>
         )}
-      </section>
+        </section>
+      ) : (
+        <section
+          className={`${styles.section} ${styles.sectionCollapsed}`}
+          aria-labelledby="settings-devices-title"
+        >
+          <div className={styles.collapsedRow}>
+            <span className={styles.sectionIcon}><Monitor aria-hidden="true" /></span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h3 className={styles.sectionTitle} id="settings-devices-title">أجهزتي والجلسات</h3>
+              <p className={styles.sectionHint}>القسم مخفي — لا تظهر الجلسات في هذه اللوحة.</p>
+            </div>
+            <button
+              type="button"
+              className={styles.ghostBtn}
+              onClick={() => setDevicesVisible(true)}
+              aria-expanded={false}
+              aria-controls="settings-devices-content"
+            >
+              <Eye className="ml-1 h-4 w-4" aria-hidden="true" />
+              إظهار القسم
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className={styles.section} aria-labelledby="settings-stepup-title">
         <div className={styles.sectionHead}>
@@ -744,9 +775,9 @@ export function SettingsTab({ email }: { email: string }) {
               <p className={styles.stepUpTitle}>
                 {stepUpActive ? "الجلسة موثّقة حالياً" : "لا يوجد تحقق حديث"}
               </p>
-              <p className={styles.hint}>
+              <p className={`${styles.hint} ${styles.countdown}`}>
                 {stepUpActive
-                  ? `صالحة حتى ${new Date(stepUpUntil).toLocaleTimeString("ar")}`
+                  ? `باقي ${Math.ceil(remainingMs / 60_000)} دقيقة على صلاحية العمليات الحساسة`
                   : "أعد التحقق قبل تعديل البيانات المالية أو تغيير البريد."}
               </p>
             </div>
@@ -764,7 +795,7 @@ export function SettingsTab({ email }: { email: string }) {
       </section>
 
       <Dialog open={Boolean(renaming)} onOpenChange={(open) => !open && setRenaming(null)}>
-        <DialogContent className={styles.section}>
+        <DialogContent className={styles.dialog}>
           <DialogHeader>
             <DialogTitle className={styles.sectionTitle}>تعديل اسم الجهاز</DialogTitle>
             <DialogDescription className={styles.sectionHint}>

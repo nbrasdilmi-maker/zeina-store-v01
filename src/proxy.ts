@@ -5,11 +5,13 @@ import { getTrustedClientIp } from "@/lib/client-ip";
  */
 import { NextRequest, NextResponse } from "next/server";
 
-const config = {
+const securityConfig = {
   allowedOrigins: (
     process.env.ALLOWED_ORIGINS || "http://localhost:3000"
   ).split(","),
-  rateLimits: { general: 100, auth: 10, upload: 5 },
+  // refresh مسار استباقي متكرر لكل جلسة — حدّ مستقل أعلى كي لا يُقفل
+  // تجديد الجلسة (وبالتالي جلب الطلبات) بسبب تسجيلات/تحديثات أخرى من نفس IP.
+  rateLimits: { general: 100, auth: 10, refresh: 60, upload: 5 },
 };
 const rateStore = new Map<string, { count: number; resetTime: number }>();
 // حظر مؤقت (15 دقيقة) بدل حظر دائم — يمنع إقفال المتجر بالكامل بسبب خطأ تصنيف.
@@ -27,7 +29,7 @@ function getClientIP(r: NextRequest): string {
 function checkRate(ip: string, type = "general") {
   const now = Date.now();
   const k = `${type}:${ip}`;
-  const max = config.rateLimits[type] || 100;
+  const max = securityConfig.rateLimits[type] || 100;
   let r = rateStore.get(k);
   if (!r || now > r.resetTime) {
     rateStore.set(k, { count: 1, resetTime: now + 60000 });
@@ -68,7 +70,7 @@ export default function proxy(req: NextRequest) {
         allowed = false;
       }
       if (!allowed) {
-        allowed = config.allowedOrigins.some((o) => {
+        allowed = securityConfig.allowedOrigins.some((o) => {
           try {
             return new URL(o.trim()).origin === new URL(origin).origin;
           } catch {
@@ -90,7 +92,7 @@ export default function proxy(req: NextRequest) {
       const origin = req.headers.get("origin");
       const allowed =
         !origin ||
-        config.allowedOrigins.some((o) => {
+        securityConfig.allowedOrigins.some((o) => {
           try {
             return new URL(o.trim()).origin === new URL(origin).origin;
           } catch {
@@ -100,7 +102,7 @@ export default function proxy(req: NextRequest) {
       if (allowed) {
         res.headers.set(
           "Access-Control-Allow-Origin",
-          origin || config.allowedOrigins[0],
+          origin || securityConfig.allowedOrigins[0],
         );
         res.headers.set(
           "Access-Control-Allow-Methods",
@@ -120,7 +122,7 @@ export default function proxy(req: NextRequest) {
     const res = new NextResponse(null, { status: 204 });
     res.headers.set(
       "Access-Control-Allow-Origin",
-      req.headers.get("origin") || config.allowedOrigins[0],
+      req.headers.get("origin") || securityConfig.allowedOrigins[0],
     );
     res.headers.set(
       "Access-Control-Allow-Methods",
@@ -162,11 +164,13 @@ export default function proxy(req: NextRequest) {
   if (path.startsWith("/api/")) {
     const rl = checkRate(
       ip,
-      path.includes("/auth/")
-        ? "auth"
-        : path.includes("/upload")
-          ? "upload"
-          : "general",
+      path.includes("/auth/refresh")
+        ? "refresh"
+        : path.includes("/auth/")
+          ? "auth"
+          : path.includes("/upload")
+            ? "upload"
+            : "general",
     );
     if (!rl.allowed) {
       logSec("RATE_LIMITED", ip, req);
@@ -211,7 +215,7 @@ export default function proxy(req: NextRequest) {
     "ws:",
     "wss:",
     realtimeOrigin,
-    ...config.allowedOrigins.map((o) => o.trim()).filter(Boolean),
+    ...securityConfig.allowedOrigins.map((o) => o.trim()).filter(Boolean),
   ]
     .filter(Boolean)
     .join(" ");
@@ -249,7 +253,7 @@ export default function proxy(req: NextRequest) {
   if (path.startsWith("/api/")) {
     const origin = req.headers.get("origin");
     if (
-      config.allowedOrigins.some((o) => {
+      securityConfig.allowedOrigins.some((o) => {
         try {
           if (!origin) return false;
           return new URL(o.trim()).origin === new URL(origin).origin;
@@ -261,7 +265,7 @@ export default function proxy(req: NextRequest) {
     ) {
       response.headers.set(
         "Access-Control-Allow-Origin",
-        origin || config.allowedOrigins[0],
+        origin || securityConfig.allowedOrigins[0],
       );
     }
     response.headers.set(
@@ -275,6 +279,6 @@ export default function proxy(req: NextRequest) {
   return response;
 }
 
-export const matcherConfig = {
+export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|public/).*)"],
 };

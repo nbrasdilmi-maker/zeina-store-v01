@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/admin-api";
 import { currentSessionId, isStepUpFresh } from "@/lib/session";
 import { checkRateLimit, logSecurityEvent } from "@/lib/security";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
+import { broadcastStoreUpdate } from "@/lib/realtime-server";
 import {
   normalizeIconUrl,
   paymentAccountStore,
@@ -93,6 +94,8 @@ export async function POST(request: NextRequest) {
     targetId: row.id,
     metadata: { title: row.title, type: row.type, isActive: row.isActive },
   });
+
+  void broadcastStoreUpdate({ type: "all" });
 
   return NextResponse.json(
     { account: toPublicPaymentAccount(row) },
