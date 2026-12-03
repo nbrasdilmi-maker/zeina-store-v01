@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { readAnyUser } from "@/lib/client-session";
+import { AUTH_CHANGED_EVENT, readAnyUser } from "@/lib/client-session";
 import { clearMyPermissions, loadMyPermissions } from "@/lib/api-client";
 import { CHANNELS, subscribeToChannel } from "@/lib/realtime-client";
 
@@ -17,7 +17,7 @@ export function PermissionsLoader() {
     };
     sync();
     window.addEventListener("storage", sync);
-    window.addEventListener("focus", sync);
+    window.addEventListener(AUTH_CHANGED_EVENT, sync);
     const user = readAnyUser();
     const offPermission = user
       ? subscribeToChannel(CHANNELS.user(user.id), "permission:changed", sync)
@@ -28,7 +28,7 @@ export function PermissionsLoader() {
 
     return () => {
       window.removeEventListener("storage", sync);
-      window.removeEventListener("focus", sync);
+      window.removeEventListener(AUTH_CHANGED_EVENT, sync);
       offPermission();
       offRole();
     };

@@ -424,7 +424,7 @@ function CartContent() {
                                       <Button
                                         size="sm"
                                         variant="ghost"
-                                        className="h-10 w-10 p-0 rounded-full hover:bg-white"
+                                        className="h-10 w-10 p-0 rounded-full hover:bg-[#FFF7F0]"
                                         onClick={() =>
                                           updateQuantity(
                                             item.productId,
@@ -440,7 +440,7 @@ function CartContent() {
                                       <Button
                                         size="sm"
                                         variant="ghost"
-                                        className="h-10 w-10 p-0 rounded-full hover:bg-white"
+                                        className="h-10 w-10 p-0 rounded-full hover:bg-[#FFF7F0]"
                                         onClick={() =>
                                           updateQuantity(
                                             item.productId,

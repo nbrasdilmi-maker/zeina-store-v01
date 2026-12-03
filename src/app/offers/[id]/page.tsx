@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Plus, Sparkles } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/optimized-image";
+import { useCart } from "@/contexts/cart-context";
 import { IslandNavbar } from "@/components/layout/island-navbar";
 import { MeadowFooter } from "@/components/layout/meadow-footer";
 import { STORE_UPDATED_EVENT } from "@/components/shared/realtime-provider";
@@ -17,7 +18,18 @@ interface Offer {
   price?: number | null;
   originalPrice?: number | null;
   items: Array<{
-    product: { id: string; nameAr: string; mainImage: string; price: number };
+    productId: string;
+    isPrimary?: boolean;
+    product: {
+      id: string;
+      name: string | null;
+      nameAr: string;
+      mainImage: string;
+      price: number;
+      originalPrice: number | null;
+      stock: number;
+      isActive: boolean;
+    };
   }>;
 }
 
@@ -25,6 +37,35 @@ export default function OfferDetailsPage() {
   const params = useParams<{ id: string }>();
   const [offer, setOffer] = useState<Offer | null>(null);
   const [loading, setLoading] = useState(true);
+  const { addItems } = useCart();
+
+  const calc = useMemo(() => {
+    if (!offer) return null;
+    const main = offer.items.find((item) => item.isPrimary) ?? offer.items[0];
+    return { main, count: offer.items.length };
+  }, [offer]);
+
+  const canAdd = Boolean(
+    offer && offer.items.every((item) => item.product.stock > 0 && item.product.isActive),
+  );
+
+  const handleAddAll = () => {
+    if (!offer) return;
+    addItems(
+      offer.items
+        .filter((item) => item.product.stock > 0 && item.product.isActive)
+        .map((item) => ({
+          productId: item.productId,
+          name: item.product.name || item.product.nameAr,
+          nameAr: item.product.nameAr,
+          price: item.product.price,
+          originalPrice: item.product.originalPrice ?? undefined,
+          image: item.product.mainImage,
+          quantity: 1,
+          stock: item.product.stock,
+        })),
+    );
+  };
 
   useEffect(() => {
     let active = true;
@@ -63,11 +104,11 @@ export default function OfferDetailsPage() {
           {loading ? (
             <p className="text-center text-sm text-[#8B7355]">جارٍ تحميل العرض…</p>
           ) : !offer ? (
-            <div className="rounded-2xl border border-[#E8E0D8] bg-white p-8 text-center">
+            <div className="rounded-2xl border border-[#E8E0D8] bg-[#FFF7F0] p-8 text-center">
               <p className="font-bold text-[#3D3021]">هذا العرض غير متاح حالياً.</p>
             </div>
           ) : (
-            <article className="overflow-hidden rounded-[28px] border border-[#E8E0D8] bg-white shadow-lg">
+            <article className="overflow-hidden rounded-[28px] border border-[#E8E0D8] bg-[#FFF7F0] shadow-lg">
               <div className="relative h-64 bg-[#FAF7F2]">
                 {offer.image && (
                   <OptimizedImage src={offer.image} alt={offer.titleAr} fill sizes="(max-width: 768px) 100vw, 900px" className="object-cover" />
@@ -85,33 +126,52 @@ export default function OfferDetailsPage() {
                 {offer.descriptionAr && (
                   <p className="text-sm leading-7 text-[#6B5B4A]">{offer.descriptionAr}</p>
                 )}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {offer.items.map((item) => (
-                    <Link
-                      key={item.product.id}
-                      href={`/products/${item.product.id}`}
-                      className="flex items-center gap-3 rounded-2xl border border-[#EDE5DA] p-3 transition-transform duration-200 hover:-translate-y-0.5"
-                    >
-                      <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#FAF7F2]">
-                        <OptimizedImage src={item.product.mainImage} alt="" fill sizes="56px" className="object-cover" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-bold text-[#3D3021]">{item.product.nameAr}</span>
-                        <span className="text-xs text-[#8B7355]">{item.product.price.toLocaleString("ar-YE")} ر.ي</span>
-                      </span>
-                    </Link>
+                <div className="flex snap-x gap-3 overflow-x-auto pb-2" role="list">
+                  {offer.items.map((item, index) => (
+                    <div key={item.productId} className="flex shrink-0 items-center gap-3">
+                      {index > 0 ? (
+                        <Plus className="h-4 w-4 shrink-0 text-[#C9A962]" aria-hidden="true" />
+                      ) : null}
+                      <Link
+                        href={`/products/${item.product.id}`}
+                        role="listitem"
+                        className="relative w-36 shrink-0 snap-start overflow-hidden rounded-2xl border border-[#EDE5DA] bg-white p-2 transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:transition-none motion-reduce:hover:transform-none motion-reduce:active:scale-100"
+                      >
+                        <span className="relative mb-2 block aspect-square overflow-hidden rounded-xl bg-[#FAF7F2]">
+                          <OptimizedImage src={item.product.mainImage} alt={item.product.nameAr} fill sizes="(max-width: 640px) 36vw, 176px" className="object-cover" />
+                          <span className="absolute start-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-[#C9A962] text-[#2F2618]">
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                          {item.productId === calc?.main?.productId ? (
+                            <span className="absolute bottom-2 start-2 rounded-full bg-[#3D3021]/90 px-2 py-0.5 text-[10px] font-bold text-white">
+                              المنتج الأساسي
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="line-clamp-2 min-h-9 text-center text-xs font-bold text-[#3D3021]">
+                          {item.product.nameAr}
+                        </span>
+                        <span className="mt-1 block text-center text-xs font-black text-[#8B7355] tabular-nums">
+                          {item.product.price.toLocaleString("ar-YE")} ر.ي
+                        </span>
+                      </Link>
+                    </div>
                   ))}
                 </div>
-                {(offer.price || offer.originalPrice) && (
-                  <div className="flex items-center gap-3 border-t border-[#EDE5DA] pt-4">
-                    {offer.originalPrice && (
-                      <span className="text-sm text-[#8B7355] line-through">{offer.originalPrice.toLocaleString("ar-YE")} ر.ي</span>
-                    )}
-                    <span className="text-xl font-black text-[#8B7355]">
-                      {offer.price ? `${offer.price.toLocaleString("ar-YE")} ر.ي` : "سعر العرض"}
-                    </span>
+
+                <div className="flex flex-col gap-4 rounded-2xl border border-[#EDE5DA] bg-[#FAF7F2] p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-sm font-bold text-[#6B5B4A]">
+                    المنتجات المحددة ({calc?.count ?? 0})
                   </div>
-                )}
+                  <button
+                    type="button"
+                    onClick={handleAddAll}
+                    disabled={!canAdd}
+                    className="min-h-11 rounded-full bg-gradient-to-l from-[#C9A962] to-[#B8956E] px-6 text-sm font-black text-[#2F2618] shadow-lg transition-transform active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A962] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    إضافة المجموعة كاملة للسلة
+                  </button>
+                </div>
               </div>
             </article>
           )}

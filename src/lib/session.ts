@@ -14,6 +14,8 @@ import { generateAccessToken, logSecurityEvent, verifyToken } from "./security";
 
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+/** H3: لا نكتب «آخر نشاط» أكثر من مرة كل 60 ثانية للجلسة نفسها. */
+const TOUCH_INTERVAL_MS = 60 * 1000;
 
 /** SEC-029: سياسة صلاحية الجلسات حسب الدور (قرار صاحب المشروع 21/11/2026). */
 interface RolePolicy {
@@ -274,6 +276,47 @@ export async function rotateRefreshToken(
     refreshExpiresAt: session.expiresAt,
     accessExpiresIn: policy.accessSeconds,
   };
+}
+
+/**
+ * H3 — فحص الجلسة وتحديث نشاطها في استعلام واحد.
+ * نفس فحوص الأمان في `isSessionActive` + `touchSession`، لكن الكتابة تتم
+ * فقط إن مضى 60 ثانية على آخر نشاط ⇒ 4 استعلامات ⇒ 2 لكل طلب مُصادَق.
+ * لا كاش للجلسة: الإبطال يبقى فورياً كما كان.
+ */
+export async function verifySessionActivity(
+  sessionId?: string | null,
+): Promise<{ active: boolean }> {
+  if (!sessionId) return { active: false };
+
+  const session = await db.session.findUnique({
+    where: { sessionId },
+    include: { user: { select: { role: true } } },
+  });
+  if (!session || session.revokedAt) return { active: false };
+
+  const now = Date.now();
+  // السقف المطلق لا يُمدَّد أبداً.
+  if (session.expiresAt.getTime() <= now) return { active: false };
+
+  const policy = policyFor(session.user?.role);
+  const idleDeadline = session.idleExpiresAt
+    ? session.idleExpiresAt.getTime()
+    : session.lastUsedAt.getTime() + policy.idleMs;
+  if (idleDeadline <= now) return { active: false };
+
+  // كتابة واحدة على الأقل كل 60 ثانية بدل كتابة في كل طلب.
+  if (now - session.lastUsedAt.getTime() >= TOUCH_INTERVAL_MS) {
+    await db.session.update({
+      where: { id: session.id },
+      data: {
+        lastUsedAt: new Date(now),
+        idleExpiresAt: new Date(now + policy.idleMs),
+      },
+    });
+  }
+
+  return { active: true };
 }
 
 /** هل الجلسة ما زالت صالحة؟ (يُستخدم في verifyAuth لكل المسارات المحمية) */

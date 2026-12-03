@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, useState, useEffect, useMemo, type MouseEvent } from "react";
 import { STORE_UPDATED_EVENT } from "@/components/shared/realtime-provider";
 import { motion } from "framer-motion";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,6 +12,7 @@ import {
   Sparkles,
   Star,
   Check,
+  ShoppingCart,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -41,9 +42,11 @@ import { CheckoutDialog } from "@/components/checkout/checkout-dialog";
 import { IslandNavbar } from "@/components/layout/island-navbar";
 import { MeadowFooter } from "@/components/layout/meadow-footer";
 import { AdSlot } from "@/components/store/ad-slot";
+import { ProductCylinder } from "@/components/store/product-cylinder";
 import { useCart } from "@/contexts/cart-context";
 import { isGuestCheckoutEnabled } from "@/lib/client-session";
 import { useWishlist } from "@/contexts/wishlist-context";
+import { toast } from "@/hooks/use-toast";
 
 interface UserData {
   id: string;
@@ -398,7 +401,7 @@ function FilterPanel({
             className={`flex h-5 w-5 items-center justify-center rounded-md border ${
               inStockOnly
                 ? "border-[#C9A962] bg-[#C9A962] text-white"
-                : "border-[#D8CFC3] bg-white"
+                : "border-[#D8CFC3] bg-[#FFF7F0]"
             }`}
           >
             {inStockOnly && <Check className="h-3.5 w-3.5" />}
@@ -476,7 +479,7 @@ function ProductsPageContent() {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"dashboard" | "store">("store");
 
-  const { state: cartState, clearCart } = useCart();
+  const { state: cartState, clearCart, addItem: addToCart } = useCart();
   const { isInWishlist, toggleItem: toggleWishlist } = useWishlist();
 
   useEffect(() => {
@@ -572,6 +575,25 @@ function ProductsPageContent() {
     window.open(url, "_blank");
   };
 
+  const handleQuickAdd = (product: Product, event: MouseEvent) => {
+    event.stopPropagation();
+    if (product.stock <= 0) return;
+    addToCart({
+      productId: product.id,
+      name: product.name,
+      nameAr: product.nameAr,
+      price: product.price,
+      originalPrice: product.originalPrice,
+      image: product.mainImage,
+      quantity: 1,
+      stock: product.stock,
+    });
+    toast({
+      title: "تمت الإضافة إلى السلة",
+      description: `تمت إضافة «${product.nameAr}» إلى سلة التسوق`,
+    });
+  };
+
   const getCategoryCount = (category: Category) => {
     const ids = collectCategoryIds(category);
     return products.filter(
@@ -664,6 +686,40 @@ function ProductsPageContent() {
       a.nameAr.localeCompare(b.nameAr, "ar"),
     );
   }
+
+  /* صف أفقي لكل قسم رئيسي — المجموعات الصغيرة تُدمج في «منتجات أخرى» */
+  const groupedForStrips = useMemo(() => {
+    const parentById = new Map<string, Category>();
+    const visit = (nodes: Category[], root: Category) => {
+      for (const node of nodes) {
+        parentById.set(node.id, root);
+        visit(node.children || [], root);
+      }
+    };
+    for (const root of categories) {
+      parentById.set(root.id, root);
+      visit(root.children || [], root);
+    }
+
+    const collected = new Map<string, { key: string; title: string; items: Product[] }>();
+    for (const product of filteredProducts) {
+      const root = product.categoryId ? parentById.get(product.categoryId) : undefined;
+      const key = root?.id || "__other__";
+      const entry = collected.get(key) || { key, title: root?.nameAr || "منتجات أخرى", items: [] };
+      entry.items.push(product);
+      collected.set(key, entry);
+    }
+
+    const groups = [...collected.values()];
+    const full = groups.filter((group) => group.items.length >= 3);
+    const small = groups
+      .filter((group) => group.items.length < 3)
+      .flatMap((group) => group.items);
+    if (small.length > 0) {
+      full.push({ key: "__other__", title: "منتجات أخرى", items: small });
+    }
+    return full;
+  }, [categories, filteredProducts]);
 
   const activeFilterCount =
     (selectedCategory !== "all" ? 1 : 0) +
@@ -878,14 +934,14 @@ function ProductsPageContent() {
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_1fr]">
             {/* Sidebar - desktop */}
             <aside className="hidden lg:block">
-              <div className="sticky top-28 rounded-2xl border border-[#E8E0D8] bg-white p-5 shadow-lg">
+              <div className="sticky top-28 rounded-2xl border border-[#E8E0D8] bg-[#FFF7F0] p-5 shadow-lg">
                 <FilterPanel {...filterPanelProps} />
               </div>
             </aside>
 
             <div>
               {/* Toolbar */}
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8E0D8] bg-white p-3 shadow-sm">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8E0D8] bg-[#FFF7F0] p-3 shadow-sm">
                 <div className="flex items-center gap-3">
                   <Button
                     variant="outline"
@@ -956,18 +1012,36 @@ function ProductsPageContent() {
                   </Button>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 xl:grid-cols-4">
-                  {filteredProducts.map((product, index) => (
-                    <Fragment key={product.id}>
+                <div className="space-y-12">
+                  {groupedForStrips.map((group, groupIndex) => (
+                    <Fragment key={group.key}>
+                    <section className="space-y-4">
+                      <div className="flex items-end justify-between gap-4 border-b border-[#E8E0D8] pb-3">
+                        <div className="flex items-center gap-3">
+                          <span className="h-6 w-1 rounded-full bg-[#C9A962]" aria-hidden="true" />
+                          <h2 className="text-xl font-bold text-[#3D3021] md:text-2xl">
+                            {group.title}
+                          </h2>
+                        </div>
+                        <span className="text-xs text-[#8B7355]">
+                          {group.items.length} منتج
+                        </span>
+                      </div>
+                      <ProductCylinder
+                        label={`منتجات ${group.title}`}
+                        tone="light"
+                        layout="full"
+                      >
+                        {group.items.map((product, index) => (
                     <motion.div
                       key={product.id}
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: index * 0.04 }}
-                      className="group cursor-pointer"
+                      className="group h-full cursor-pointer"
                       onClick={() => router.push(`/products/${product.id}`)}
                     >
-                      <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-all duration-500 bg-white rounded-2xl h-full">
+                      <Card className="overflow-hidden border-0 shadow-[0_16px_40px_-24px_rgba(30,30,30,0.45)] hover:shadow-[0_24px_56px_-26px_rgba(30,30,30,0.6)] transition-all duration-500 bg-[#FFF7F0] rounded-2xl h-full">
                         <div className="relative aspect-square overflow-hidden">
                           <OptimizedImage
                             src={product.mainImage}
@@ -995,10 +1069,11 @@ function ProductsPageContent() {
                                 </Badge>
                               )}
                           </div>
-                          <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                          <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-[#FFF7F0]/95 via-[#FFF7F0]/45 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                             <div className="flex gap-2">
                               <Button
                                 size="sm"
+                                aria-label={`استفسار عن ${product.nameAr}`}
                                 className="flex-1 bg-gradient-to-r from-[#C9A962] to-[#B8956E] hover:from-[#B8956E] hover:to-[#9A7B4F] text-white rounded-full"
                                 onClick={(event) => {
                                   event.stopPropagation();
@@ -1013,7 +1088,8 @@ function ProductsPageContent() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="bg-white/90 hover:bg-white rounded-full"
+                                aria-label={`إضافة ${product.nameAr} إلى المفضلة`}
+                                className="bg-[#FFF7F0]/90 hover:bg-[#FFF7F0] rounded-full"
                                 onClick={(event) => {
                                   event.stopPropagation();
                                   toggleWishlist({
@@ -1044,27 +1120,39 @@ function ProductsPageContent() {
                           <h3 className="font-semibold text-[#3D3021] text-base mb-3 line-clamp-2 min-h-[48px]">
                             {product.nameAr}
                           </h3>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xl font-bold text-[#8B7355]">
-                              {product.price.toLocaleString()} ر.ي
-                            </span>
-                            {product.originalPrice &&
-                              product.originalPrice > product.price && (
-                                <span className="text-sm text-[#A69B8D] line-through">
-                                  {product.originalPrice.toLocaleString()}
-                                </span>
-                              )}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+                              <span className="text-xl font-bold text-[#8B7355]">
+                                {product.price.toLocaleString()} ر.ي
+                              </span>
+                              {product.originalPrice &&
+                                product.originalPrice > product.price && (
+                                  <span className="text-sm text-[#A69B8D] line-through">
+                                    {product.originalPrice.toLocaleString()}
+                                  </span>
+                                )}
+                            </div>
+                            <button
+                              type="button"
+                              aria-label={`إضافة ${product.nameAr} إلى السلة`}
+                              disabled={product.stock <= 0}
+                              onClick={(event) => handleQuickAdd(product, event)}
+                              className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#F1D89C]/60 bg-gradient-to-br from-[#D9BB76] via-[#C9A962] to-[#A98245] text-[#FFF9EC] shadow-[0_5px_14px_rgba(91,67,25,0.25)] transition-all hover:scale-110 hover:shadow-[0_8px_20px_rgba(91,67,25,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A962] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                            </button>
                           </div>
                         </CardContent>
                       </Card>
                     </motion.div>
-                    {(index + 1) % 8 === 0 &&
-                      index + 1 < filteredProducts.length &&
-                      Math.floor(index / 8) < 4 && (
-                        <div className="col-span-full">
-                          <AdSlot slot={2 + Math.floor(index / 8)} inline />
-                        </div>
-                      )}
+                        ))}
+                      </ProductCylinder>
+                    </section>
+                    {groupIndex === 1 ? (
+                      <div className="my-8">
+                        <AdSlot slot={3} inline />
+                      </div>
+                    ) : null}
                     </Fragment>
                   ))}
                 </div>
@@ -1078,7 +1166,7 @@ function ProductsPageContent() {
       <Sheet open={isFiltersOpen} onOpenChange={setIsFiltersOpen}>
         <SheetContent
           side="right"
-          className="w-[320px] overflow-y-auto bg-white p-5 sm:w-[360px]"
+          className="w-[320px] overflow-y-auto bg-[#FFF7F0] p-5 sm:w-[360px]"
         >
           <SheetTitle className="sr-only">تصفية النتائج</SheetTitle>
           <FilterPanel {...filterPanelProps} />

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { cachedJson } from "@/lib/cache";
+import { descendantIds, uniqueSlug } from "@/lib/catalog-tree";
 import { requirePermission } from "@/lib/admin-api";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 
@@ -11,50 +13,6 @@ type CategoryRecord = Prisma.CategoryGetPayload<{
 interface CategoryNode extends CategoryRecord {
   productCount: number;
   children: CategoryNode[];
-}
-
-function toLatinSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-}
-
-async function uniqueSlug(value: string, excludeId?: string): Promise<string> {
-  const base = toLatinSlug(value) || `category-${Date.now().toString(36)}`;
-  let candidate = base;
-  let counter = 2;
-  while (
-    await db.category.findFirst({
-      where: {
-        slug: candidate,
-        ...(excludeId ? { id: { not: excludeId } } : {}),
-      },
-      select: { id: true },
-    })
-  ) {
-    candidate = `${base}-${counter}`;
-    counter += 1;
-  }
-  return candidate;
-}
-
-async function descendantIds(categoryId: string): Promise<string[]> {
-  const all = await db.category.findMany({ select: { id: true, parentId: true } });
-  const ids = new Set<string>([categoryId]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const category of all) {
-      if (category.parentId && ids.has(category.parentId) && !ids.has(category.id)) {
-        ids.add(category.id);
-        grew = true;
-      }
-    }
-  }
-  return [...ids];
 }
 
 function buildTree(categories: CategoryRecord[]) {
@@ -90,18 +48,22 @@ function buildTree(categories: CategoryRecord[]) {
 // Get all categories as a flat list plus an unlimited-depth tree.
 export async function GET() {
   try {
-    const categories = await db.category.findMany({
-      include: { _count: { select: { products: true } } },
-      orderBy: { createdAt: "asc" },
+    const data = await cachedJson("categories:public", 300, async () => {
+      const categories = await db.category.findMany({
+        include: { _count: { select: { products: true } } },
+        orderBy: { createdAt: "asc" },
+      });
+
+      const tree = buildTree(categories);
+      const flatCategories = categories.map((category) => ({
+        ...category,
+        productCount: category._count.products,
+      }));
+
+      return { categories: flatCategories, tree };
     });
 
-    const tree = buildTree(categories);
-    const flatCategories = categories.map((category) => ({
-      ...category,
-      productCount: category._count.products,
-    }));
-
-    return NextResponse.json({ categories: flatCategories, tree });
+    return NextResponse.json(data);
   } catch (error) {
     console.error("Get categories error:", error);
     return NextResponse.json(

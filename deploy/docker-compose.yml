@@ -6,13 +6,19 @@
 #   db       → PostgreSQL (قاعدة البيانات)
 #   redis    → الكاش + محوّل Socket.io
 #   realtime → خادم اللحظية (Socket.io) — 
-#   mail     → Postfix (بريد داخلي) — production profile فقط
+#   mail     → Postfix (بريد داخلي) — production profile  brevo عبر الخطة المجانية وقد تم استخراج السجلات وربطها بالنطاق وتم استخراج المفاتيح والاسرار الخاص ب brevo بنجاحفقط وفي بيئة الانتاج على السيرفر 
 #   mailpit  → صندوق بريد للتجربة — development profile
 #   web      → Next.js + PM2 (المتجر)
 #   nginx    → الوكيل العكسي + SSL
 # ==========================================================
 
 name: zeina-store
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   # ---------- قاعدة البيانات (PostgreSQL) ----------
@@ -26,6 +32,15 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-zeina}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
       TZ: UTC
+    # H5: ذاكرة Postgres مناسبة لمتجر صغير على سيرفر 8GB+
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - work_mem=16MB
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init-db:/docker-entrypoint-initdb.d:ro
@@ -38,6 +53,12 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 3072M
+    logging: *default-logging
     networks: [zeina]
 
   # ---------- الكاش (Redis) ----------
@@ -62,6 +83,12 @@ services:
       interval: 10s
       timeout: 3s
       retries: 12
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    logging: *default-logging
     networks: [zeina]
 
   # ---------- خادم اللحظية (Socket.io) ----------
@@ -97,6 +124,12 @@ services:
       timeout: 8s
       retries: 5
       start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    logging: *default-logging
     networks: [zeina]
 
   # ---------- البريد الداخلي (Postfix) — الإنتاج فقط ----------
@@ -118,6 +151,7 @@ services:
       RELAY_USERNAME: ${SMTP_USER:-}
       RELAY_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: ${SMTP_FROM:-no-reply@localhost}
+    logging: *default-logging
     networks: [zeina]
 
   # ---------- صندوق الإيميل المحلي (Mailpit) — التطوير فقط ----------
@@ -136,6 +170,12 @@ services:
     ports:
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+    logging: *default-logging
     networks: [zeina]
 
   # ---------- المتجر (Next.js + PM2) ----------
@@ -195,6 +235,12 @@ services:
       timeout: 10s
       retries: 5
       start_period: 90s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1536M
+    logging: *default-logging
     networks: [zeina]
 
   # ---------- الوكيل العكسي (Nginx) ----------
@@ -220,6 +266,12 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    logging: *default-logging
     networks: [zeina]
 
 volumes:

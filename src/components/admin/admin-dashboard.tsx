@@ -61,8 +61,6 @@ import {
 import { uploadImage } from "@/lib/upload";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
-// (جميع الواجهات (interfaces) كما هي بدون تغيير... تم اختصارها هنا للحفاظ على المساحة، لكن الكود الكامل يحتويها)
-// interfaces: AdminDashboardProps, Stats, User, Order, Category, Product, Merchant, Governorate, decodeHtml
 
 interface AdminDashboardProps {
   user: {
@@ -223,7 +221,6 @@ export function AdminDashboard({
     useState<GovernorateCapabilities>(() =>
       getGovernorateCapabilities([], isAdmin),
     );
-  // جميع حالات useState والدوال كما هي بدون تغيير
   const [activeTab, setActiveTab] = useState(isAdmin ? "overview" : "shipping");
   const [accountingTab, setAccountingTab] = useState("delivered");
   const [stats, setStats] = useState<Stats | null>(null);
@@ -985,7 +982,6 @@ export function AdminDashboard({
     };
   }, [isAdmin]);
 
-  // (جميع دوال useEffect و fetch كما هي بدون تغيير)
   useEffect(() => {
     if (!isAdmin && !allowedTabs?.length) return;
     void Promise.resolve().then(() => {

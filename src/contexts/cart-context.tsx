@@ -45,6 +45,7 @@ interface CartState {
 type CartAction =
   | { type: "SET_CART"; payload: Cart }
   | { type: "ADD_ITEM"; payload: CartItem }
+  | { type: "ADD_ITEMS"; payload: CartItem[] }
   | { type: "REMOVE_ITEM"; payload: string }
   | {
       type: "UPDATE_QUANTITY";
@@ -134,6 +135,40 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       };
     }
 
+    case "ADD_ITEMS": {
+      let newItems = [...state.cart.items];
+      for (const incoming of action.payload) {
+        const existingIndex = newItems.findIndex(
+          (item) =>
+            item.productId === incoming.productId &&
+            item.color === incoming.color,
+        );
+
+        if (existingIndex >= 0) {
+          newItems = newItems.map((item, index) =>
+            index === existingIndex
+              ? {
+                  ...item,
+                  quantity: Math.min(
+                    item.quantity + incoming.quantity,
+                    item.stock,
+                  ),
+                }
+              : item,
+          );
+        } else {
+          newItems = [...newItems, incoming];
+        }
+      }
+
+      const totals = calculateTotals(newItems);
+      return {
+        ...state,
+        cart: { items: newItems, ...totals },
+        lastUpdated: new Date(),
+      };
+    }
+
     case "REMOVE_ITEM": {
       const newItems = state.cart.items.filter(
         (item) => item.productId !== action.payload,
@@ -189,6 +224,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
 interface CartContextType {
   state: CartState;
   addItem: (item: Omit<CartItem, "id">) => void;
+  addItems: (items: Array<Omit<CartItem, "id">>) => void;
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
@@ -273,6 +309,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const addItems = useCallback((items: Array<Omit<CartItem, "id">>) => {
+    if (!items.length) return;
+    dispatch({
+      type: "ADD_ITEMS",
+      payload: items.map((item) => ({
+        ...item,
+        id: `cart-${item.productId}-${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 7)}`,
+      })),
+    });
+  }, []);
+
   const removeItem = useCallback((productId: string) => {
     dispatch({ type: "REMOVE_ITEM", payload: productId });
   }, []);
@@ -308,6 +357,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       value={{
         state,
         addItem,
+        addItems,
         removeItem,
         updateQuantity,
         clearCart,

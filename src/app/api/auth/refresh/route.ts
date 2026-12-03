@@ -1,6 +1,6 @@
 import { getTrustedClientIp } from "@/lib/client-ip";
 import { rotateRefreshToken } from "@/lib/session";
-import { checkRateLimit } from "@/lib/security";
+import { checkRateLimit, ACCOUNT_DISABLED_MESSAGE } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -23,7 +23,7 @@ const MESSAGE: Record<string, string> = {
   expired: "انتهت صلاحية الجلسة — سجّل الدخول مجدداً",
   idle_expired: "انتهت الجلسة بسبب عدم النشاط — سجّل الدخول مجدداً",
   reuse_detected: "تم اكتشاف استخدام غير اعتيادي — أُلغيت جميع جلسات هذا الجهاز",
-  user_inactive: "تم تعطيل الحساب",
+  user_inactive: ACCOUNT_DISABLED_MESSAGE,
 };
 
 /** POST /api/auth/refresh — تدويرRefresh Token مع كشف إعادة الاستخدام. */
@@ -60,10 +60,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // SEC: التوكنات تُرسل في كوكيات HttpOnly فقط — لا تُعاد في جسم الرد.
     const response = NextResponse.json({
       success: true,
-      token: result.accessToken,
-      accessToken: result.accessToken,
       sessionId: result.sessionId,
       refreshExpiresAt: result.refreshExpiresAt,
       accessExpiresIn: result.accessExpiresIn,

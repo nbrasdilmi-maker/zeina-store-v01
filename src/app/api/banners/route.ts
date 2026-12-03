@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { cachedJson } from "@/lib/cache";
 import { requirePermission } from "@/lib/admin-api";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
             if (!guard.ok) return guard.response;
         }
 
-        const banners = await db.heroBanner.findMany({
+        const loadBanners = () => db.heroBanner.findMany({
             where: showAll ? undefined : { isActive: true },
             orderBy: { order: "asc" },
             include: {
@@ -22,6 +23,11 @@ export async function GET(request: NextRequest) {
                 },
             },
         });
+
+        // نسخة الإدارة (all=true) لا تُخزَّن — فيها بنرات غير مفعّلة.
+        const banners = showAll
+            ? await loadBanners()
+            : await cachedJson("banners:public", 120, loadBanners);
         return NextResponse.json({ banners });
     } catch (error) {
         console.error("Error fetching banners:", error);

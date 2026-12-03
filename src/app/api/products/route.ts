@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { cachedJson } from "@/lib/cache";
+import { descendantIds } from "@/lib/catalog-tree";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 import { sendNotificationToAdmins } from "@/lib/notifications";
 import { deleteBlobImage } from "@/lib/blob-server";
@@ -61,6 +63,14 @@ export async function GET(request: NextRequest) {
     const inStock = searchParams.get("inStock");
     const sort = searchParams.get("sort");
 
+    // H2: تقسيم اختياري متوافق للخلف — بدون limit لا يتغيّر شيء إطلاقاً.
+    const limitParam = searchParams.get("limit") ?? searchParams.get("pageSize");
+    const paginate = limitParam !== null;
+    const limit = paginate
+      ? Math.min(100, Math.max(1, Number(limitParam) || 20))
+      : 0;
+    const page = paginate ? Math.max(1, Number(searchParams.get("page")) || 1) : 1;
+
     // N-1A-02: "all=true" ليس للزائر؛ الإدارة ترى الكل، والتاجر متجره فقط.
     const wantsAll = all === "true";
     const where: Record<string, unknown> = wantsAll ? {} : { isActive: true };
@@ -95,21 +105,8 @@ export async function GET(request: NextRequest) {
       });
 
       if (category) {
-        const allCategories = await db.category.findMany({
-          select: { id: true, parentId: true },
-        });
-        const ids = new Set<string>([category.id]);
-        let grew = true;
-        while (grew) {
-          grew = false;
-          for (const item of allCategories) {
-            if (item.parentId && ids.has(item.parentId) && !ids.has(item.id)) {
-              ids.add(item.id);
-              grew = true;
-            }
-          }
-        }
-        where.categoryId = { in: [...ids] };
+        const ids = await descendantIds(category.id);
+        where.categoryId = { in: ids };
       } else {
         where.categoryId = categoryId;
       }
@@ -173,23 +170,46 @@ export async function GET(request: NextRequest) {
             ? { nameAr: "asc" }
             : { createdAt: "desc" };
 
-    const products = await db.product.findMany({
-      where,
-      include: {
-        category: true,
-        brand: true,
-        agent: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
+    const loadProducts = () =>
+      db.product.findMany({
+        where,
+        include: {
+          category: true,
+          brand: true,
+          agent: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
           },
         },
-      },
-      orderBy,
-    });
+        orderBy,
+        ...(paginate ? { skip: (page - 1) * limit, take: limit } : {}),
+      });
 
-    return NextResponse.json({ products });
+    // الزائر فقط يستفيد من الكاش — المستخدم المسجّل يمرّ إلى DB كما كان.
+    const products =
+      !authUser && !wantsAll
+        ? await cachedJson(
+            `products:${request.nextUrl.search}`,
+            60,
+            loadProducts,
+          )
+        : await loadProducts();
+
+    if (!paginate) return NextResponse.json({ products });
+
+    const total = await db.product.count({ where });
+    return NextResponse.json({
+      products,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
     console.error("Get products error:", error);
     return NextResponse.json(

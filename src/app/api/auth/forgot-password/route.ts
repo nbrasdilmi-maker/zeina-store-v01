@@ -2,8 +2,8 @@ import { getTrustedClientIp } from "@/lib/client-ip";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
-import { createVerificationCode } from "@/lib/auth";
-import { sendPasswordResetEmail } from "@/lib/email";
+import { createPasswordResetToken } from "@/lib/password-reset";
+import { sendPasswordResetTokenEmail } from "@/lib/email";
 import { checkRateLimit, logSecurityEvent } from "@/lib/security";
 import { z } from "zod";
 
@@ -96,10 +96,12 @@ export async function POST(request: NextRequest) {
     });
 
     if (user) {
-      const code = await createVerificationCode(user.id, "PASSWORD_RESET");
+      // رمز قوي لمرة واحدة (64 محرفاً عشوائياً، بصمة sha256، صلاحية 30 دقيقة)
+      // بدل كود سداسي أضعف — يمنع التخمين ويمنع تخفيض قوة كلمة المرور.
+      const token = await createPasswordResetToken(user.id);
 
-      // لا ننتظر SMTP: مدة الإرسال تكشف وجود الحساب. الفشل يُسجّل بلا بريد ولا كود.
-      void sendPasswordResetEmail(user.email, code, user.name)
+      // لا ننتظر SMTP: مدة الإرسال تكشف وجود الحساب. الفشل يُسجّل بلا بريد ولا رمز.
+      void sendPasswordResetTokenEmail(user.email, token, user.name)
         .then((result) => {
           if (!result.success) {
             console.error("Failed to send password reset email");

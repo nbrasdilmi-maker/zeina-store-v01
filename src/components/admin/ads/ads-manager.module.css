@@ -292,6 +292,7 @@
 .cardMeta {
   margin-top: 0.25rem;
   font-size: 0.72rem;
+  line-height: 1.7;
   color: var(--z-text-muted);
 }
 

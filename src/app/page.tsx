@@ -28,7 +28,7 @@ import {
   Shield,
   ArrowLeft,
 } from "lucide-react";
-import { useState, useEffect, Suspense, useMemo, useRef } from "react";
+import { useState, useEffect, Suspense, useMemo, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -58,7 +58,6 @@ import { AdSlot } from "@/components/store/ad-slot";
 import { NewsRibbon } from "@/components/store/news-ribbon";
 import { ProductCard } from "@/components/store/product-card";
 import { CategoryBannerSlider } from "@/components/store/category-banner-slider";
-import { ProductStripControls } from "@/components/store/product-strip-controls";
 import { CategoryCard } from "@/components/store/category-card";
 import { BrandsSection, type StoreBrand } from "@/components/store/brands-section";
 import {
@@ -76,10 +75,21 @@ import { ProductsViewAll } from "@/components/store/products-view-all";
 import {
   clearAuthSession,
   detachPushFromCurrentSession,
+  emitAuthChanged,
   isGuestCheckoutEnabled,
   readAnyUser,
 } from "@/lib/client-session";
 import { toPromoAds } from "@/lib/storefront-banners";
+
+/** قراءة آمنة لنقطة كتالوج؛ فشل واحدة لا يُفشل بقية الطلبات المتوازية. */
+async function fetchCatalogJson(url: string): Promise<any | null> {
+  try {
+    const response = await fetch(url);
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
 
 // Types
 interface UserData {
@@ -204,35 +214,6 @@ function HomeContent() {
   // بنرات الواجهة المرفوعة من الإدارة — تُعرض كما هي عبر شريط الإعلانات الحالي.
   const bannerAds = useMemo(() => toPromoAds(heroBanners), [heroBanners]);
 
-  // تمرير أفقي لشريط القسم (RTL)
-  const stripRefsRef = useRef<Map<string, HTMLDivElement>>(new Map());
-  const progressRefsRef = useRef<Map<string, HTMLDivElement>>(new Map());
-  const scrollStrip = (groupId: string, direction: 1 | -1) => {
-    const el = stripRefsRef.current.get(groupId);
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth;
-    if (max <= 0) return;
-    // تنقّل فوري موثوق (يعمل حتى مع بطء الحركة) — السحب اللمسي يعمل بسلاسة
-    const page = el.clientWidth * 0.9;
-    const startNorm = Math.abs(el.scrollLeft);
-    const targetNorm = Math.min(max, Math.max(0, startNorm + direction * page));
-    const isNegative = el.scrollLeft <= 0;
-    el.scrollLeft = isNegative ? -targetNorm : targetNorm;
-    // تحديث شريط التقدّم مباشرة (قد لا يصل حدث التمرير دائماً)
-    const bar = progressRefsRef.current.get(groupId);
-    if (bar) {
-      bar.style.width = `${Math.max(8, Math.min(100, (targetNorm / max) * 100))}%`;
-    }
-  };
-  const handleStripScroll = (groupId: string, el: HTMLDivElement) => {
-    // تحديث مباشر لشريط التقدم بدون إعادة رسم (حتى لا يتوقف التمرير السلس)
-    const bar = progressRefsRef.current.get(groupId);
-    if (!bar) return;
-    const max = el.scrollWidth - el.clientWidth;
-    const ratio = max <= 0 ? 0 : Math.abs(el.scrollLeft) / max;
-    bar.style.width = `${Math.max(8, Math.min(100, ratio * 100))}%`;
-  };
-
   const handleAddToCart = (product: Product, event?: React.MouseEvent) => {
     event?.stopPropagation();
     addToCart({
@@ -313,6 +294,7 @@ function HomeContent() {
           clearAuthSession();
 
           localStorage.setItem("user", JSON.stringify(userData));
+          emitAuthChanged();
           // SEC-GUIDE 1: التوكن في كوكي HttpOnly أعده خادم Google callback.
           setUser(userData);
 
@@ -392,16 +374,20 @@ function HomeContent() {
     const fetchData = async () => {
       setIsLoadingProducts(true);
       try {
-        // جلب جميع المنتجات لعرضها مصنّفة حسب الأقسام
-        const productsRes = await fetch("/api/products");
-        if (productsRes.ok) {
-          const productsData = await productsRes.json();
-          setProducts(productsData.products || []);
-        }
+        // كل نقاط الكتالوج تُطلب معاً بدل انتظار كل واحدة للأخرى.
+        const [productsData, categoriesData, bannersData, adsData, brandsData, newArrivalsData] =
+          await Promise.all([
+            fetchCatalogJson("/api/products"),
+            fetchCatalogJson("/api/categories"),
+            fetchCatalogJson("/api/banners"),
+            fetchCatalogJson("/api/advertisements"),
+            fetchCatalogJson("/api/brands"),
+            fetchCatalogJson("/api/storefront/new-arrivals"),
+          ]);
 
-        const categoriesRes = await fetch("/api/categories");
-        if (categoriesRes.ok) {
-          const categoriesData = await categoriesRes.json();
+        if (productsData) setProducts(productsData.products || []);
+
+        if (categoriesData) {
           setCategories(
             categoriesData.tree?.length
               ? categoriesData.tree
@@ -411,31 +397,10 @@ function HomeContent() {
           );
         }
 
-        // 👈 إضافة جلب البنرات هنا
-        const bannersRes = await fetch("/api/banners");
-        if (bannersRes.ok) {
-          const bannersData = await bannersRes.json();
-          setHeroBanners(bannersData.banners || []);
-        }
-
-        // 👈 إضافة جلب الإعلانات الترويجية هنا
-        const adsRes = await fetch("/api/advertisements");
-        if (adsRes.ok) {
-          const adsData = await adsRes.json();
-          setPromoAds(adsData.advertisements || []);
-        }
-
-        // الماركات — نفس مصدر إدارة الماركات في لوحة التحكم
-        const brandsRes = await fetch("/api/brands");
-        if (brandsRes.ok) {
-          const brandsData = await brandsRes.json();
-          setBrands(brandsData.brands || []);
-        }
-
-        // قسم «وصل حديثاً» — إعداد ومنتجات من لوحة التحكم
-        const newArrivalsRes = await fetch("/api/storefront/new-arrivals");
-        if (newArrivalsRes.ok) {
-          const newArrivalsData = await newArrivalsRes.json();
+        if (bannersData) setHeroBanners(bannersData.banners || []);
+        if (adsData) setPromoAds(adsData.advertisements || []);
+        if (brandsData) setBrands(brandsData.brands || []);
+        if (newArrivalsData) {
           setNewArrivals({
             config: newArrivalsData.config ?? null,
             products: newArrivalsData.products || [],
@@ -459,70 +424,64 @@ function HomeContent() {
       return () => clearInterval(timer);
     }, []);
 
-  // ⚡ التحديث اللحظي للواجهة الرئيسية (للزوار والمستخدمين) — Socket.io داخلي
-  useEffect(() => {
-    const unsubscribe = subscribeToChannel(
-      CHANNELS.PUBLIC,
-      "store:updated",
-      async () => {
-        // تحديث المنتجات والتصنيفات في الخلفية (بصمت وبدون ظهور شاشة التحميل)
-        try {
-          const productsRes = await fetch("/api/products");
-          if (productsRes.ok) {
-            const productsData = await productsRes.json();
-            setProducts(productsData.products || []);
-          }
+  // ⚡ تحديث الواجهة الرئيسية — يخدم البث اللحظي والتحديث اليدوي من الإدارة.
+  // L1: عند حدث محدّد نُحدّث الجزء المعني فقط بدل إعادة جلب الست نقاط كلها.
+  const refreshStorefront = useCallback(async (only?: string) => {
+    const wantsAll = !only || only === "all";
+    const wantsProducts = wantsAll || only === "products";
+    const wantsCategories = wantsAll || only === "categories";
+    const wantsBanners = wantsAll || only === "banners";
+    const wantsAds = wantsAll || only === "ads";
 
-          const categoriesRes = await fetch("/api/categories");
-          if (categoriesRes.ok) {
-            const categoriesData = await categoriesRes.json();
-            setCategories(
-              categoriesData.tree?.length
-                ? categoriesData.tree
-                : (categoriesData.categories || []).filter(
-                    (category: Category) => !category.parentId,
-                  ),
-            );
-          }
+    try {
+      const [productsData, categoriesData, bannersData, adsData, brandsData, newArrivalsData] =
+        await Promise.all([
+          wantsProducts ? fetchCatalogJson("/api/products") : Promise.resolve(null),
+          wantsCategories ? fetchCatalogJson("/api/categories") : Promise.resolve(null),
+          wantsBanners ? fetchCatalogJson("/api/banners") : Promise.resolve(null),
+          wantsAds ? fetchCatalogJson("/api/advertisements") : Promise.resolve(null),
+          // الماركات و«وصل حديثاً» تتبعان تغيّر المنتجات.
+          wantsProducts ? fetchCatalogJson("/api/brands") : Promise.resolve(null),
+          wantsProducts
+            ? fetchCatalogJson("/api/storefront/new-arrivals")
+            : Promise.resolve(null),
+        ]);
 
-          // تحديث البنرات لحظياً
-          const bannersRes = await fetch("/api/banners");
-          if (bannersRes.ok) {
-            const bannersData = await bannersRes.json();
-            setHeroBanners(bannersData.banners || []);
-          }
-
-          // تحديث الإعلانات الترويجية لحظياً
-          const adsRes = await fetch("/api/advertisements");
-          if (adsRes.ok) {
-            const adsData = await adsRes.json();
-            setPromoAds(adsData.advertisements || []);
-          }
-
-          // تحديث الماركات لحظياً
-          const brandsRes = await fetch("/api/brands");
-          if (brandsRes.ok) {
-            const brandsData = await brandsRes.json();
-            setBrands(brandsData.brands || []);
-          }
-
-          // تحديث قسم «وصل حديثاً» لحظياً
-          const newArrivalsRes = await fetch("/api/storefront/new-arrivals");
-          if (newArrivalsRes.ok) {
-            const newArrivalsData = await newArrivalsRes.json();
-            setNewArrivals({
-              config: newArrivalsData.config ?? null,
-              products: newArrivalsData.products || [],
-            });
-          }
-        } catch (error) {
-          console.error("Error fetching live updates:", error);
-        }
-      },
-    );
-
-    return unsubscribe;
+      if (productsData) setProducts(productsData.products || []);
+      if (categoriesData) {
+        setCategories(
+          categoriesData.tree?.length
+            ? categoriesData.tree
+            : (categoriesData.categories || []).filter(
+                (category: Category) => !category.parentId,
+              ),
+        );
+      }
+      if (bannersData) setHeroBanners(bannersData.banners || []);
+      if (adsData) setPromoAds(adsData.advertisements || []);
+      if (brandsData) setBrands(brandsData.brands || []);
+      if (newArrivalsData) {
+        setNewArrivals({
+          config: newArrivalsData.config ?? null,
+          products: newArrivalsData.products || [],
+        });
+      }
+    } catch (error) {
+      console.error("Error fetching live updates:", error);
+    }
   }, []);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToChannel(CHANNELS.PUBLIC, "store:updated", (data: any) => {
+      void refreshStorefront(data?.type || "all");
+    });
+    const onManualRefresh = () => void refreshStorefront("all");
+    window.addEventListener("zeina:refresh-store", onManualRefresh);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("zeina:refresh-store", onManualRefresh);
+    };
+  }, [refreshStorefront]);
 
   const handleLogout = () => {
     // خروج كامل: مسح الجلسة + إخفاء لوحة الإدارة + فتح نافذة تسجيل الدخول
@@ -874,16 +833,6 @@ function HomeContent() {
                         totalGroups={groupedProducts.length}
                         banner={null}
                         variants={fadeInUp}
-                        stripRef={(el) => {
-                          if (el) stripRefsRef.current.set(groupId, el);
-                          else stripRefsRef.current.delete(groupId);
-                        }}
-                        progressRef={(el) => {
-                          if (el) progressRefsRef.current.set(groupId, el);
-                          else progressRefsRef.current.delete(groupId);
-                        }}
-                        onStripScroll={(el) => handleStripScroll(groupId, el)}
-                        scrollStrip={(dir) => scrollStrip(groupId, dir)}
                         onOpenProduct={(id) => router.push(`/products/${id}`)}
                         onAddToCart={handleAddToCart}
                         onWhatsApp={openWhatsApp}

@@ -30,7 +30,7 @@ export function AgentDashboardHeader({
       <div className="container mx-auto px-4">
         <div className={styles.headerInner}>
           <div className={styles.brand}>
-            <Link href="/products" aria-label="زينة — الصفحة الرئيسية">
+            <Link href="/" aria-label="زينة — الصفحة الرئيسية">
               <OptimizedImage
                 src="/zeina-logo-header.webp"
                 alt="زينة"

@@ -10,6 +10,7 @@ import {
   clearFailedAttempt as redisClearFailedAttempt,
   clearRateLimit as redisClearRateLimit,
   recordFailedAttempt as redisRecordFailedAttempt,
+  getFailedAttemptState as redisGetFailedAttemptState,
 } from "@/lib/rate-limit";
 
 // ==================== JWT CONFIGURATION ====================
@@ -52,12 +53,16 @@ export function isValidEmail(email: string): boolean {
   return /^[^@]+@[^@]+\.[^@]+$/.test(email);
 }
 
+// ==================== PASSWORD POLICY ====================
+// حد أدنى متفق عليه عبر كل مسارات إنشاء/إعادة تعيين كلمة المرور (SEC-STAGE6).
+export const MIN_PASSWORD_LENGTH = 12;
+
 export function validatePassword(password: string): {
   isValid: boolean;
   errors: string[];
 } {
   const e: string[] = [];
-  if (password.length < 8) e.push("8+ أحرف مطلوبة");
+  if (password.length < MIN_PASSWORD_LENGTH) e.push(`${MIN_PASSWORD_LENGTH}+ أحرف مطلوبة`);
   if (!/[A-Z]/.test(password)) e.push("حرف كبير مطلوب");
   if (!/[a-z]/.test(password)) e.push("حرف صغير مطلوب");
   if (!/[0-9]/.test(password)) e.push("رقم مطلوب");
@@ -124,6 +129,14 @@ export async function recordFailedAttempt(
       : undefined,
   };
 }
+/** هل الحساب/العنوان مغلق بسبب محاولات فاشلة سابقة؟ (قراءة فقط) */
+export async function getFailedAttemptState(
+  id: string,
+  max = 5,
+): Promise<{ count: number; locked: boolean; retryAfterSeconds: number }> {
+  return redisGetFailedAttemptState(id, max);
+}
+
 export async function clearFailedAttempt(id: string): Promise<void> {
   await redisClearFailedAttempt(id);
 }
@@ -150,22 +163,17 @@ export async function verifyPassword(
 }
 
 // ==================== JWT TOKENS ====================
+const TOKEN_ISSUER = "tarifa-store";
+
 export function generateAccessToken(payload: any, expiresIn?: string): string {
   return jwt.sign(payload, getJWTSecret(), {
     expiresIn: (expiresIn || process.env.JWT_ACCESS_EXPIRES_IN || "15m") as any,
-    issuer: "tarifa-store",
+    issuer: TOKEN_ISSUER,
   });
-}
-export function generateRefreshToken(userId: string): string {
-  return jwt.sign(
-    { userId, type: "refresh" },
-    process.env.JWT_REFRESH_SECRET || getJWTSecret(),
-    { expiresIn: "7d" },
-  );
 }
 export function verifyToken(token: string): { valid: boolean; payload?: any } {
   try {
-    return { valid: true, payload: jwt.verify(token, getJWTSecret()) };
+    return { valid: true, payload: jwt.verify(token, getJWTSecret(), { issuer: TOKEN_ISSUER }) };
   } catch {
     return { valid: false };
   }
@@ -212,24 +220,9 @@ export function generateSessionId(): string {
 export function addUserSession(userId: string, sid: string): void {
   userSessions.set(sid, { sid, createdAt: Date.now() });
 }
-export async function generateAuthTokens(user: {
-  id: string;
-  email: string;
-  role: string;
-}) {
-  const sid = generateSessionId();
-  addUserSession(user.id, sid);
-  return {
-    accessToken: generateAccessToken({
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-      sessionId: sid,
-    }),
-    refreshToken: generateRefreshToken(user.id),
-    sessionId: sid,
-  };
-}
+// ==================== MESSAGES ====================
+export const ACCOUNT_DISABLED_MESSAGE = "تم تعطيل حسابك. يرجى التواصل مع الإدارة";
+
 // ==================== DATA ENCRYPTION (AES-256-GCM) ====================
 const getEncryptionKey = (): Buffer => {
   const key = process.env.ENCRYPTION_KEY;
@@ -303,7 +296,8 @@ export function generateSecureToken(l = 32): string {
 }
 export const generateToken = generateSecureToken;
 export function generateVerificationCode(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  // مولّد تشفيري بدل Math.random() — لا يمكن التنبؤ بالأرقام التالية.
+  return String(crypto.randomInt(100000, 1000000));
 }
 interface LogE {
   action: string;

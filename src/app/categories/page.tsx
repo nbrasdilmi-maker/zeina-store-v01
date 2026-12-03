@@ -337,7 +337,7 @@ export default function CategoriesPage() {
                     className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
                       selectedCategory === child.slug
                         ? "bg-gradient-to-r from-[#C9A962] to-[#B8956E] text-white"
-                        : "border border-[#E8E0D8] bg-white text-[#8B7355] hover:border-[#C9A962]"
+                        : "border border-[#E8E0D8] bg-[#FFF7F0] text-[#8B7355] hover:border-[#C9A962]"
                     }`}
                   >
                     {child.depth > 1 ? "↳ " : ""}
@@ -347,7 +347,7 @@ export default function CategoriesPage() {
               </div>
 
               {filteredProducts.length === 0 ? (
-                <div className="text-center py-16 bg-white rounded-2xl">
+                <div className="text-center py-16 bg-[#FFF7F0] rounded-2xl">
                   <Sparkles className="h-12 w-12 text-[#C9A962] mx-auto mb-4" />
                   <p className="text-[#8B7355]">لا توجد منتجات في هذه الفئة بعد</p>
                   <p className="text-sm text-[#A69B8D] mt-2">
@@ -367,7 +367,7 @@ export default function CategoriesPage() {
                       className="cursor-pointer group"
                       onClick={() => router.push(`/products/${product.id}`)}
                     >
-                      <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-all duration-500 bg-white rounded-2xl">
+                      <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-all duration-500 bg-[#FFF7F0] rounded-2xl">
                         <div className="relative aspect-square overflow-hidden">
                           <OptimizedImage
                             src={product.mainImage}
@@ -405,7 +405,7 @@ export default function CategoriesPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="bg-white/90 hover:bg-white rounded-full"
+                                className="bg-[#FFF7F0]/90 hover:bg-[#FFF7F0] rounded-full"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   toggleWishlist({
@@ -460,7 +460,7 @@ export default function CategoriesPage() {
               )}
             </div>
           ) : categories.length === 0 ? (
-            <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-[#E8E0D8] bg-white px-6 py-16 text-center shadow-sm">
+            <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-[#E8E0D8] bg-[#FFF7F0] px-6 py-16 text-center shadow-sm">
               <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#FAF7F2] text-[#C9A962]">
                 <Sparkles className="h-8 w-8" />
               </span>
@@ -493,7 +493,7 @@ export default function CategoriesPage() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.04 }}
                   >
-                    <Card className="group h-full overflow-hidden rounded-2xl border border-[#EDE5DA] bg-white shadow-sm transition-all duration-300 hover:border-[#C9A962]/50 hover:shadow-xl">
+                    <Card className="group h-full overflow-hidden rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] shadow-sm transition-all duration-300 hover:border-[#C9A962]/50 hover:shadow-xl">
                       <button
                         type="button"
                         onClick={() => setSelectedCategory(category.slug)}
@@ -542,7 +542,7 @@ export default function CategoriesPage() {
                                 key={child.id}
                                 type="button"
                                 onClick={() => setSelectedCategory(child.slug)}
-                                className="rounded-full border border-[#EDE5DA] bg-[#FAF7F2] px-2.5 py-1 text-[11px] font-semibold text-[#8B7355] transition-colors hover:border-[#C9A962] hover:bg-white hover:text-[#3D3021]"
+                                className="rounded-full border border-[#EDE5DA] bg-[#FAF7F2] px-2.5 py-1 text-[11px] font-semibold text-[#8B7355] transition-colors hover:border-[#C9A962] hover:bg-[#FFF7F0] hover:text-[#3D3021]"
                               >
                                 {child.depth > 1 ? "↳ " : ""}
                                 {child.nameAr}

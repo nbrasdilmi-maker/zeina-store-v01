@@ -22,6 +22,14 @@ function isBrowser(): boolean {
   return typeof window !== "undefined";
 }
 
+/** M3: إشارة واحدة تُخبر كل المستمعين أن الهوية تغيّرت في هذا التبويب. */
+export const AUTH_CHANGED_EVENT = "zeina:auth-changed";
+
+export function emitAuthChanged(): void {
+  if (!isBrowser()) return;
+  window.dispatchEvent(new CustomEvent(AUTH_CHANGED_EVENT));
+}
+
 function normalizeUser(raw: any): AuthUser {
   return {
     id: String(raw?.id || ""),
@@ -64,6 +72,7 @@ export function clearAuthSession() {
   if (!isBrowser()) return;
   // SEC-GUIDE 1: لا يوجد توكن محلي لإرساله؛ فك ربط Push يتم عبر مسار الخادم.
   localStorage.removeItem("user");
+  emitAuthChanged();
 }
 
 /**

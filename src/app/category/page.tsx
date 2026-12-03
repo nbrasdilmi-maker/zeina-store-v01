@@ -62,7 +62,7 @@ export default function CategoriesPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-[var(--muted)] to-background">
       {/* Header */}
-      <header className="bg-white/95 backdrop-blur-lg border-b sticky top-0 z-50">
+      <header className="bg-[#FFF7F0]/95 backdrop-blur-lg border-b sticky top-0 z-50">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             <Link href="/">

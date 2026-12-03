@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { cachedJson } from "@/lib/cache";
 import { requirePermission } from "@/lib/admin-api";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
@@ -98,39 +99,43 @@ const productSelect = {
  */
 export async function GET() {
   try {
-    const setting = await db.setting.findUnique({
-      where: { key: SETTING_KEY },
-      select: { value: true },
-    });
-    const config = readConfig(setting?.value);
+    const data = await cachedJson("storefront:new-arrivals", 60, async () => {
+      const setting = await db.setting.findUnique({
+        where: { key: SETTING_KEY },
+        select: { value: true },
+      });
+      const config = readConfig(setting?.value);
 
-    if (!config.enabled) {
-      return NextResponse.json({ config, products: [] });
-    }
-
-    if (config.mode === "manual") {
-      const ids = [...new Set(config.productIds)].slice(0, config.count);
-      if (ids.length === 0) {
-        return NextResponse.json({ config, products: [] });
+      if (!config.enabled) {
+        return { config, products: [] };
       }
 
-      const rows = await db.product.findMany({
-        where: { isActive: true, id: { in: ids } },
-        select: productSelect,
-      });
-      const order = new Map(ids.map((id, index) => [id, index]));
-      rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-      return NextResponse.json({ config, products: rows });
-    }
+      if (config.mode === "manual") {
+        const ids = [...new Set(config.productIds)].slice(0, config.count);
+        if (ids.length === 0) {
+          return { config, products: [] };
+        }
 
-    const products = await db.product.findMany({
-      where: { isActive: true },
-      select: productSelect,
-      orderBy: { createdAt: "desc" },
-      take: config.count,
+        const rows = await db.product.findMany({
+          where: { isActive: true, id: { in: ids } },
+          select: productSelect,
+        });
+        const order = new Map(ids.map((id, index) => [id, index]));
+        rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+        return { config, products: rows };
+      }
+
+      const products = await db.product.findMany({
+        where: { isActive: true },
+        select: productSelect,
+        orderBy: { createdAt: "desc" },
+        take: config.count,
+      });
+
+      return { config, products };
     });
 
-    return NextResponse.json({ config, products });
+    return NextResponse.json(data);
   } catch (error) {
     console.error("Get new arrivals error:", error);
     return NextResponse.json(

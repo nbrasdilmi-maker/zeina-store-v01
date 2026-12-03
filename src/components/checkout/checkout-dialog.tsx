@@ -35,7 +35,6 @@ import { toast } from "@/hooks/use-toast";
 import { uploadImage } from "@/lib/upload";
 import {
     ensureCheckoutIdentity,
-    getAuthToken,
     type AuthUser,
 } from "@/lib/client-session";
 import { usePaymentOptions } from "./use-payment-options";
@@ -325,17 +324,15 @@ export function CheckoutDialog({
         // --- بداية معالجة الطلب في السيرفر ---
         setIsProcessing(true);
         try {
-            // المستخدم المسجّل: تُستخدم هويته الحالية قبل إنشاء الطلب.
+            // المستخدم المسجّل: هويته من الجلسة (كوكي HttpOnly) — بلا توكن محلي.
             let effectiveUserId = userId;
-            let authToken = getAuthToken();
 
-            if (!effectiveUserId || !authToken) {
+            if (!effectiveUserId) {
                 const identity = await ensureCheckoutIdentity({
                     name: customerName,
                     phone,
                 });
                 effectiveUserId = identity.user.id;
-                authToken = identity.token;
                 onSessionReady?.(identity.user);
             }
 
@@ -343,9 +340,6 @@ export function CheckoutDialog({
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    ...(authToken
-                        ? { Authorization: `Bearer ${authToken}` }
-                        : {}),
                 },
                 body: JSON.stringify({
                     customerId: effectiveUserId,
@@ -567,7 +561,7 @@ export function CheckoutDialog({
                                 {/* ----- العمود الرئيسي: بيانات الطلب ----- */}
                                 <div className="space-y-4">
                                     {/* 1. حقل الاسم الكامل */}
-                                    <div className="rounded-2xl border border-[#EDE5DA] bg-white p-4 shadow-sm sm:p-5">
+                                    <div className="rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] p-4 shadow-sm sm:p-5">
                                         <Label className="text-[#3D3021] font-bold">الاسم الكامل *</Label>
                                         <Input
                                             placeholder="اكتب اسم المستلم الكامل"
@@ -578,7 +572,7 @@ export function CheckoutDialog({
                                     </div>
 
                                     {/* Shipping Details */}
-                                    <div className="space-y-4 rounded-2xl border border-[#EDE5DA] bg-white p-4 shadow-sm sm:p-5">
+                                    <div className="space-y-4 rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] p-4 shadow-sm sm:p-5">
                                         <div>
                                             <Label>رقم الهاتف *</Label>
                                             <Input
@@ -622,7 +616,7 @@ export function CheckoutDialog({
                                                 <div className="space-y-2">
                                                     <Label className="text-xs">اختر المحافظة من القائمة:</Label>
                                                     <select
-                                                        className="w-full p-3 rounded-lg border border-[#E8E0D8] bg-white text-sm outline-none focus:border-[#C9A962] h-12"
+                                                        className="w-full p-3 rounded-lg border border-[#E8E0D8] bg-[#FFF7F0] text-sm outline-none focus:border-[#C9A962] h-12"
                                                         value={governorate}
                                                         onChange={(e) => {
                                                             const gov = governoratesList.find(g => g.nameAr === e.target.value);
@@ -780,7 +774,7 @@ export function CheckoutDialog({
                                             className={`h-auto w-full justify-start gap-3 rounded-2xl border-[#EDE5DA] p-4 text-right transition-all ${
                                                 paymentMethod === "transfer"
                                                     ? "border-[#C9A962] bg-gradient-to-l from-[#C9A962] to-[#B8956E] text-white shadow-md"
-                                                    : "bg-white text-[#3D3021] hover:border-[#C9A962]/60"
+                                                    : "bg-[#FFF7F0] text-[#3D3021] hover:border-[#C9A962]/60"
                                             }`}
                                             onClick={() => {
                                                 void paymentOptions.ensureLoaded();
@@ -803,7 +797,7 @@ export function CheckoutDialog({
                                             className={`h-auto w-full justify-start gap-3 rounded-2xl border-[#EDE5DA] p-4 text-right transition-all ${
                                                 paymentMethod === "wallet"
                                                     ? "border-[#C9A962] bg-gradient-to-l from-[#C9A962] to-[#B8956E] text-white shadow-md"
-                                                    : "bg-white text-[#3D3021] hover:border-[#C9A962]/60"
+                                                    : "bg-[#FFF7F0] text-[#3D3021] hover:border-[#C9A962]/60"
                                             }`}
                                             onClick={() => {
                                                 void paymentOptions.ensureLoaded();
@@ -826,7 +820,7 @@ export function CheckoutDialog({
                                             className={`h-auto w-full justify-start gap-3 rounded-2xl border-[#EDE5DA] p-4 text-right transition-all ${
                                                 paymentMethod === "cod"
                                                     ? "border-[#C9A962] bg-gradient-to-l from-[#C9A962] to-[#B8956E] text-white shadow-md"
-                                                    : "bg-white text-[#3D3021] hover:border-[#C9A962]/60"
+                                                    : "bg-[#FFF7F0] text-[#3D3021] hover:border-[#C9A962]/60"
                                             }`}
                                             onClick={() => setPaymentMethod("cod")}
                                         >
@@ -926,7 +920,7 @@ export function CheckoutDialog({
                                         <motion.div
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{ opacity: 1, height: "auto" }}
-                                            className="space-y-3 rounded-2xl border border-[#EDE5DA] bg-white p-4 sm:p-5"
+                                            className="space-y-3 rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] p-4 sm:p-5"
                                         >
                                             <p className="text-sm font-medium">اختر المحفظة أو البنك:</p>
                                             <PaymentAccountGrid
@@ -988,7 +982,7 @@ export function CheckoutDialog({
                                     )}
 
                                     {/* Notes */}
-                                    <div className="rounded-2xl border border-[#EDE5DA] bg-white p-4 sm:p-5">
+                                    <div className="rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] p-4 sm:p-5">
                                         <Label>ملاحظات (اختياري)</Label>
                                         <Input
                                             placeholder="أي ملاحظات إضافية..."

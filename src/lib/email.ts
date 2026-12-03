@@ -142,15 +142,15 @@ export async function sendPasswordResetTokenEmail(
 ): Promise<SendResult> {
   return sendEmail({
     to: email,
-    subject: "زينة — رمز إعادة تعيين كلمة المرور",
+    subject: "زينة — كود إعادة تعيين كلمة المرور",
     html: emailShell(
       "إعادة تعيين كلمة المرور",
       `<p style="margin:0 0 14px;">مرحباً <strong>${name}</strong>،</p>
-       <p style="margin:0 0 10px;">استلمنا طلب إعادة تعيين كلمة المرور لحسابك. استخدم الرمز التالي مرة واحدة فقط:</p>
-       <div style="direction:ltr;text-align:center;background:#FAF7F2;border:2px solid #C9A962;border-radius:16px;padding:16px;font-size:16px;letter-spacing:.08em;color:#3D3021;font-weight:700;word-break:break-all;">${token}</div>
-       <p style="margin:14px 0 0;font-size:13px;color:#A69B8D;">الرمز صالح لمدة 30 دقيقة. إذا لم تطلب ذلك، تجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.</p>`,
+       <p style="margin:0 0 10px;">استلمنا طلب إعادة تعيين كلمة المرور لحسابك. انسخ الكود التالي والصقه في نافذة الاستعادة:</p>
+       <div dir="ltr" style="text-align:center;background:#FAF7F2;border:2px solid #C9A962;border-radius:16px;padding:18px;font-size:26px;letter-spacing:.18em;color:#3D3021;font-weight:700;font-family:monospace;">${token}</div>
+       <p style="margin:14px 0 0;font-size:13px;color:#A69B8D;">الكود صالح لمدة 30 دقيقة واستخدام واحد فقط. إذا لم تطلب ذلك، تجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.</p>`,
     ),
-    text: `مرحباً ${name}، رمز إعادة تعيين كلمة المرور: ${token} (صالح 30 دقيقة، استخدام واحد فقط)`,
+    text: `مرحباً ${name}، كود إعادة تعيين كلمة المرور: ${token} (صالح 30 دقيقة، استخدام واحد فقط)`,
   });
 }
 

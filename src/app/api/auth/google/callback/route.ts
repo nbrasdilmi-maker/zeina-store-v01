@@ -2,9 +2,10 @@ import { getTrustedClientIp } from "@/lib/client-ip";
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import {
-    generateAuthTokens,
     logSecurityEvent,
+    ACCOUNT_DISABLED_MESSAGE,
 } from "@/lib/security";
+import { generateAuthTokens } from "@/lib/auth";
 import { getAccessTtlSeconds, getAbsoluteTtlSeconds } from "@/lib/session";
 
 /**
@@ -102,7 +103,7 @@ export async function GET(request: NextRequest) {
                 });
 
                 return NextResponse.redirect(
-                    new URL("/?auth=error&message=" + encodeURIComponent("تم تعطيل حسابك. يرجى التواصل مع الإدارة"), request.url)
+                    new URL("/?auth=error&message=" + encodeURIComponent(ACCOUNT_DISABLED_MESSAGE), request.url)
                 );
             }
 

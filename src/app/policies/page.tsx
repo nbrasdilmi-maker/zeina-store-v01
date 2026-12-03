@@ -174,7 +174,7 @@ function PoliciesContent() {
             transition={{ delay: 0.2 }}
           >
             <Tabs defaultValue={tabFromUrl} className="w-full">
-              <TabsList className="bg-white/80 backdrop-blur-sm border border-[#E8E0D8] p-2 mb-8 flex-wrap h-auto gap-2 justify-center rounded-2xl">
+              <TabsList className="bg-[#FFF7F0]/80 backdrop-blur-sm border border-[#E8E0D8] p-2 mb-8 flex-wrap h-auto gap-2 justify-center rounded-2xl">
                 {policyTabs.map((tab) => (
                   <TabsTrigger
                     key={tab.id}
@@ -284,7 +284,7 @@ function ShippingPolicy() {
             transition={{ delay: index * 0.1 }}
             dir="ltr"
           >
-            <Card className="h-full border-0 shadow-lg hover:shadow-xl transition-shadow bg-white">
+            <Card className="h-full border-0 shadow-lg hover:shadow-xl transition-shadow bg-[#FFF7F0]">
               <CardContent className="p-6 text-center">
                 <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#C9A962]/20 to-[#C9A962]/10 flex items-center justify-center mx-auto mb-4">
                   <policy.icon className="h-8 w-8 text-[#8B7355]" />
@@ -300,7 +300,7 @@ function ShippingPolicy() {
       </div>
 
       {/* Detailed Policy */}
-      <Card className="border-0 shadow-lg bg-white">
+      <Card className="border-0 shadow-lg bg-[#FFF7F0]">
         <CardHeader>
           <CardTitle className="text-[#3D3021] text-xl">
             تفاصيل سياسة الشحن والتوصيل
@@ -378,7 +378,7 @@ function ReturnsPolicy() {
       </Card>
 
       {/* Conditions */}
-      <Card className="border-0 shadow-lg bg-white">
+      <Card className="border-0 shadow-lg bg-[#FFF7F0]">
         <CardHeader>
           <CardTitle className="text-[#3D3021] text-xl">
             شروط الإرجاع والاستبدال
@@ -412,7 +412,7 @@ function ReturnsPolicy() {
       </Card>
 
       {/* Return Process */}
-      <Card className="border-0 shadow-lg bg-white">
+      <Card className="border-0 shadow-lg bg-[#FFF7F0]">
         <CardHeader>
           <CardTitle className="text-[#3D3021] text-xl">
             كيفية الإرجاع
@@ -529,7 +529,7 @@ function FAQPolicy() {
 
   return (
     <div className="space-y-6" dir="ltr">
-      <Card className="border-0 shadow-lg bg-white">
+      <Card className="border-0 shadow-lg bg-[#FFF7F0]">
         <CardContent className="p-6">
           <Accordion type="single" collapsible className="w-full space-y-3">
             {faqs.map((faq, index) => (
@@ -589,7 +589,7 @@ function FAQPolicy() {
 function TermsPolicy() {
   return (
     <div className="space-y-6">
-      <Card className="border-0 shadow-lg bg-white">
+      <Card className="border-0 shadow-lg bg-[#FFF7F0]">
         <CardContent className="p-8 prose prose-lg max-w-none text-[#5D5D5D]">
           <div className="space-y-6" dir="ltr">
             <section>
@@ -688,7 +688,7 @@ function TermsPolicy() {
 function PrivacyPolicy() {
   return (
     <div className="space-y-6">
-      <Card className="border-0 shadow-lg bg-white">
+      <Card className="border-0 shadow-lg bg-[#FFF7F0]">
         <CardContent className="p-8 prose prose-lg max-w-none text-[#5D5D5D]">
           <div className="space-y-6" dir="ltr">
             <section>

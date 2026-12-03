@@ -25,7 +25,7 @@ export function FeaturesStrip() {
 
   return (
     // الحاوية الخارجية: خلفية الصفحة (شفافة) لتوسيط الشريط
-    <div className="w-full bg-[#FAF7F2] py-8 flex justify-center">
+    <div className="w-full py-8 flex justify-center">
       
       {/* الشريط العائم الفاخر */}
       <div className="relative w-[90%] max-w-3xl bg-[#1F1D1B] rounded-full shadow-lg border border-[#D9831E]/20 overflow-hidden">

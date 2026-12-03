@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { uploadImage } from "@/lib/upload";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
@@ -205,6 +205,46 @@ function RegisterNavButtons({ showBack = true, isFinal = false, isLoading, onBac
     );
 }
 
+/** المرحلة التي توقّف عندها المستخدم أثناء استعادة كلمة المرور (محفوظة في التبويب فقط). */
+const RESET_FLOW_KEY = "zeina:reset-flow";
+type ResetFlowStep = "email" | "verify";
+
+function readResetFlow(): { step: ResetFlowStep; email: string } | null {
+    if (typeof window === "undefined") return null;
+    try {
+        const raw = window.sessionStorage.getItem(RESET_FLOW_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (
+            (parsed?.step === "email" || parsed?.step === "verify") &&
+            typeof parsed.email === "string"
+        ) {
+            return { step: parsed.step, email: parsed.email };
+        }
+    } catch {
+        // تخزين معطّل أو بيانات قديمة — نتجاهلها بأمان.
+    }
+    return null;
+}
+
+function saveResetFlow(step: ResetFlowStep, email: string): void {
+    if (typeof window === "undefined") return;
+    try {
+        window.sessionStorage.setItem(RESET_FLOW_KEY, JSON.stringify({ step, email }));
+    } catch {
+        // لا يؤثر على التدفّق إن كان التخزين غير متاح.
+    }
+}
+
+function clearResetFlow(): void {
+    if (typeof window === "undefined") return;
+    try {
+        window.sessionStorage.removeItem(RESET_FLOW_KEY);
+    } catch {
+        // لا شيء نفعله.
+    }
+}
+
 export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModalsProps) {
     const prefersReducedMotion = useReducedMotion();
     const [activeTab, setActiveTab] = useState(defaultTab);
@@ -216,6 +256,8 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
     const [userId, setUserId] = useState<string>("");
     const [isLoading, setIsLoading] = useState(false);
     const [verificationCode, setVerificationCode] = useState(["", "", "", "", "", ""]);
+    // رمز استعادة كلمة المرور: حقل واحد بدل 6 خانات (طلب صاحب المشروع).
+    const [resetToken, setResetToken] = useState("");
     const [isMerchantVerify, setIsMerchantVerify] = useState(false);
 
     // Validation errors state
@@ -268,6 +310,28 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
     const [resetEmail, setResetEmail] = useState("");
     const [resetStep, setResetStep] = useState<"email" | "verify" | "success">("email");
     const [newPassword, setNewPassword] = useState("");
+
+    // العودة للنافذة تُكمل من المرحلة التي توقّف عندها (مثلاً بعد الرجوع من البريد).
+    useEffect(() => {
+        if (!isOpen) return;
+        const flow = readResetFlow();
+        if (!flow) return;
+        let cancelled = false;
+        // تأجيل التطبيق خارج جسم الeffect: يمنع setState المتزامن ويحافظ على تطابق الخادم والعميل.
+        queueMicrotask(() => {
+            if (cancelled) return;
+            setActiveTab("login");
+            setShowForgotPassword(true);
+            setResetStep(flow.step);
+            setResetEmail(flow.email);
+            setResetToken("");
+            setNewPassword("");
+            setServerError("");
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen]);
 
     // Clear errors when tab changes
     const handleTabChange = (tab: string) => {
@@ -442,6 +506,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
 
             // SEC-GUIDE 1: بيانات العرض فقط في localStorage؛ التوكن في كوكي HttpOnly.
             localStorage.setItem("user", JSON.stringify(data.user));
+            clearResetFlow();
 
             onClose();
             window.location.reload();
@@ -670,6 +735,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
             }
 
             setResetStep("verify");
+            saveResetFlow("verify", resetEmail);
             toast({
                 title: "تم الإرسال",
                 description: data.message,
@@ -683,23 +749,26 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
         }
     };
 
-    // Handle reset password
+    // Handle reset password — رمز قوي لمرة واحدة من البريد (حقل واحد)
     const handleResetPassword = async () => {
-        const code = verificationCode.join("");
-        if (code.length !== 6 || !newPassword) {
-            setServerError("يرجى ملء جميع الحقول");
+        const token = resetToken.trim();
+        if (!/^(?:[A-HJ-NP-Z2-9]{12}|[a-f0-9]{64})$/.test(token)) {
+            setServerError("صيغة الكود غير صالحة — تحقق من الكود المرسل بالبريد");
+            return;
+        }
+        if (newPassword.length < 12 || newPassword.length > 128) {
+            setServerError("كلمة المرور يجب أن تكون بين 12 و128 محرفاً");
             return;
         }
 
         setIsLoading(true);
         setServerError("");
         try {
-            const response = await fetch("/api/auth/reset-password", {
+            const response = await fetch("/api/auth/reset-password-token", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    email: resetEmail,
-                    code,
+                    token,
                     newPassword,
                 }),
             });
@@ -712,6 +781,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
             }
 
             setResetStep("success");
+            clearResetFlow();
             toast({
                 title: "تم",
                 description: "تم إعادة تعيين كلمة المرور بنجاح",
@@ -738,11 +808,18 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
         }
     };
 
-    // Reset state on close
+    // إغلاق النافذة أثناء الاستعادة يحفظ المرحلة ليُكمل المستخدم عند عودته.
     const handleClose = () => {
+        if (showForgotPassword && (resetStep === "email" || resetStep === "verify")) {
+            saveResetFlow(resetStep, resetEmail);
+        } else {
+            clearResetFlow();
+        }
         setStep("form");
         setRegisterStep(1);
         setVerificationCode(["", "", "", "", "", ""]);
+        setResetToken("");
+        setNewPassword("");
         setShowForgotPassword(false);
         setResetStep("email");
         setValidationErrors([]);
@@ -771,7 +848,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                 </DialogTitle>
                                 <DialogDescription className="text-center">
                                     {resetStep === "email" && "أدخلي بريدك الإلكتروني لاستعادة كلمة المرور"}
-                                    {resetStep === "verify" && "أدخلي الكود المرسل لبريدك وكلمة المرور الجديدة"}
+                                    {resetStep === "verify" && "الصقي الكود المرسل بالبريد وأدخلي كلمة المرور الجديدة"}
                                     {resetStep === "success" && "تم إعادة تعيين كلمة المرور بنجاح"}
                                 </DialogDescription>
                             </DialogHeader>
@@ -819,24 +896,20 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                 {resetStep === "verify" && (
                                     <>
                                         <div className="space-y-2">
-                                            <Label className="text-center block">كود التحقق</Label>
-                                            <div className="flex gap-2 justify-center" dir="ltr">
-                                                {verificationCode.map((digit, index) => (
-                                                    <Input
-                                                        key={index}
-                                                        id={`otp-${index}`}
-                                                        type="text"
-                                                        inputMode="numeric"
-                                                        autoComplete={index === 0 ? "one-time-code" : "off"}
-                                                        aria-label={`رقم التحقق ${index + 1}`}
-                                                        aria-invalid={!!serverError}
-                                                        maxLength={1}
-                                                        value={digit}
-                                                        onChange={(e) => handleOtpChange(index, e.target.value)}
-                                                        className="h-12 w-12 border-[var(--gold)]/30 text-center text-xl font-bold transition-colors focus:border-[var(--gold)] motion-reduce:transition-none"
-                                                    />
-                                                ))}
-                                            </div>
+                                            <Label htmlFor="reset-token" className="block">كود إعادة التعيين</Label>
+                                            <Input
+                                                id="reset-token"
+                                                type="text"
+                                                dir="ltr"
+                                                autoComplete="off"
+                                                aria-label="رمز إعادة التعيين المرسل بالبريد"
+                                                aria-invalid={!!serverError}
+                                                maxLength={64}
+                                                placeholder="كود من 12 محرفاً"
+                                                value={resetToken}
+                                                onChange={(e) => setResetToken(e.target.value.trim())}
+                                                className="h-11 border-[var(--gold)]/30 font-mono text-xs transition-colors focus:border-[var(--gold)] motion-reduce:transition-none"
+                                            />
                                         </div>
                                         <div className="space-y-2">
                                             <Label htmlFor="reset-new-password">كلمة المرور الجديدة</Label>
@@ -1076,6 +1149,7 @@ export function AuthModals({ isOpen, onClose, defaultTab = "login" }: AuthModals
                                         variant="link"
                                         onClick={() => {
                                             setShowForgotPassword(true);
+                                            saveResetFlow("email", resetEmail);
                                             setServerError("");
                                         }}
                                         className="w-full text-[var(--gold-dark)]"

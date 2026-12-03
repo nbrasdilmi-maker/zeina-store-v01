@@ -3,15 +3,14 @@
  * Uses the security module for password hashing and verification
  */
 
+import { createHash, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
-import { createSession, isSessionActive, touchSession } from "./session";
+import { createSession, verifySessionActivity } from "./session";
 import {
   generateVerificationCode as secureGenerateCode,
   generateToken as secureGenerateToken,
   hashPassword,
   verifyPassword,
-  generateAccessToken,
-  generateRefreshToken,
   verifyToken,
   generateSessionId,
   addUserSession,
@@ -23,6 +22,23 @@ import {
 export const generateVerificationCode = secureGenerateCode;
 export const generateToken = secureGenerateToken;
 export { hashPassword, verifyPassword };
+
+/** بصمة كود التحقق — يُخزَّن التجزئة لا النص الصريح. */
+const OTP_HASH_PREFIX = "sha256:";
+
+function hashOtp(code: string): string {
+  return OTP_HASH_PREFIX + createHash("sha256").update(code).digest("hex");
+}
+
+/** مقارنة آمنة، مع تقبّل الأكواد القديمة المخزّنة صريحة حتى انتهاء صلاحيتها. */
+function otpMatches(stored: string, presented: string): boolean {
+  if (stored.startsWith(OTP_HASH_PREFIX)) {
+    const a = Buffer.from(stored);
+    const b = Buffer.from(hashOtp(presented));
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+  return stored === presented;
+}
 
 // Create verification code for user
 export async function createVerificationCode(
@@ -46,7 +62,7 @@ export async function createVerificationCode(
   await db.verificationCode.create({
     data: {
       userId,
-      code,
+      code: hashOtp(code),
       type,
       expiresAt,
     },
@@ -68,16 +84,16 @@ export async function verifyCode(
   const verificationCode = await db.verificationCode.findFirst({
     where: {
       userId: sanitizedUserId,
-      code: sanitizedCode,
       type,
       used: false,
       expiresAt: {
         gt: new Date(),
       },
     },
+    orderBy: { createdAt: "desc" },
   });
 
-  if (!verificationCode) {
+  if (!verificationCode || !otpMatches(verificationCode.code, sanitizedCode)) {
     logSecurityEvent({
       action: "VERIFICATION_FAILED",
       userId: sanitizedUserId,
@@ -207,14 +223,12 @@ export async function verifyAuth(req: Request) {
             return null;
         }
 
-        // SEC-019/028: access token must still belong to a live, non-revoked session.
-        // Tokens issued before session tracking (no matching DB row) are rejected.
-        const sessionOk = await isSessionActive(payload.sessionId);
-        if (!sessionOk) {
+        // SEC-019/028/H3: فحص الجلسة وتحديث الخمول في استعلام واحد،
+        // والكتابة تحدث مرة كل 60 ثانية بدل كل طلب. الإبطال يبقى فورياً.
+        const sessionActivity = await verifySessionActivity(payload.sessionId);
+        if (!sessionActivity.active) {
             return null;
         }
-        // SEC-029: كل طلب مُصادَق يُحدّث نقطة الخمول (لا السقف المطلق).
-        await touchSession(payload.sessionId);
 
         return user;
     } catch (error) {

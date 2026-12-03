@@ -89,7 +89,7 @@ export function CategoriesHeader({
           onClick={() =>
             window.dispatchEvent(new Event("zeina:open-categories"))
           }
-          className="inline-flex items-center gap-2 rounded-full border border-[#3D3021]/15 bg-white px-5 py-3 text-sm font-bold text-[#3D3021] shadow-sm transition-all hover:border-[#C9A962] hover:shadow-md md:hidden"
+          className="inline-flex items-center gap-2 rounded-full border border-[#3D3021]/15 bg-[#FFF7F0] px-5 py-3 text-sm font-bold text-[#3D3021] shadow-sm transition-all hover:border-[#C9A962] hover:shadow-md md:hidden"
         >
           <LayoutGrid className="h-4 w-4 text-[#C9A962]" />
           تسوقي حسب الأقسام
@@ -125,7 +125,7 @@ export function CategoriesHeader({
                       تسوقي حسب الأقسام
                     </p>
                   </div>
-                  <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#8B7355] shadow-sm">
+                  <span className="rounded-full bg-[#FFF7F0] px-3 py-1 text-xs font-bold text-[#8B7355] shadow-sm">
                     {totalCategories} قسماً
                   </span>
                 </div>
@@ -140,7 +140,7 @@ export function CategoriesHeader({
                         return (
                           <div
                             key={category.id}
-                            className="rounded-2xl border border-[#EDE5DA] bg-white p-3 shadow-sm transition-all hover:border-[#C9A962]/60 hover:shadow-md"
+                            className="rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] p-3 shadow-sm transition-all hover:border-[#C9A962]/60 hover:shadow-md"
                           >
                             <Link
                               href={`/products?category=${category.slug}`}
@@ -191,7 +191,7 @@ export function CategoriesHeader({
                       })}
                     </div>
                   ) : (
-                    <div className="rounded-2xl border border-dashed border-[#E8E0D8] bg-white px-4 py-10 text-center">
+                    <div className="rounded-2xl border border-dashed border-[#E8E0D8] bg-[#FFF7F0] px-4 py-10 text-center">
                       <LayoutGrid className="mx-auto mb-3 h-8 w-8 text-[#C9A962]/70" />
                       <p className="text-sm font-bold text-[#3D3021]">
                         لا توجد أقسام بعد
@@ -204,7 +204,7 @@ export function CategoriesHeader({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F1E9DC] bg-white px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F1E9DC] bg-[#FFF7F0] px-5 py-4">
                   <span className="text-xs text-[#A69B8D]">
                     {totalCategories} قسماً رئيسياً وفئات فرعية مختارة بعناية
                   </span>

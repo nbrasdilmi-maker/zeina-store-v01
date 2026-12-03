@@ -39,8 +39,10 @@ export interface BundleItem {
   endsAt?: string | null;
   durationType?: string | null;
   durationValue?: number | null;
+  discountPercent?: number | null;
   items: Array<{
     productId: string;
+    isPrimary?: boolean;
     product: { id: string; nameAr: string; mainImage: string; price: number };
   }>;
 }
@@ -53,6 +55,8 @@ type Form = {
   originalPrice: string;
   durationType: string;
   durationValue: string;
+  discountPercent: string;
+  mainProductId: string;
   productIds: string[];
 };
 
@@ -64,6 +68,8 @@ const EMPTY: Form = {
   originalPrice: "",
   durationType: "DAILY",
   durationValue: "7",
+  discountPercent: "10",
+  mainProductId: "",
   productIds: [],
 };
 
@@ -83,8 +89,11 @@ export function BundlesPanel({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [products, setProducts] = useState<Array<{ id: string; nameAr: string }>>([]);
+  const [products, setProducts] = useState<
+    Array<{ id: string; nameAr: string; price?: number | null }>
+  >([]);
   const [query, setQuery] = useState("");
+  const [mainQuery, setMainQuery] = useState("");
 
   const visible = useMemo(
     () => offers.filter((offer) => offer.archived === archivedView),
@@ -96,6 +105,25 @@ export function BundlesPanel({
     if (!q) return products.slice(0, 8);
     return products.filter((product) => product.nameAr.includes(query.trim()) || product.id.toLowerCase().includes(q)).slice(0, 8);
   }, [products, query]);
+
+  const mainMatches = useMemo(() => {
+    const q = mainQuery.trim().toLowerCase();
+    if (!q) return products.slice(0, 8);
+    return products.filter((product) => product.nameAr.includes(mainQuery.trim()) || product.id.toLowerCase().includes(q)).slice(0, 8);
+  }, [products, mainQuery]);
+
+  const calc = useMemo(() => {
+    const selectedPrice = form.productIds.reduce((sum, id) => {
+      const price = products.find((product) => product.id === id)?.price || 0;
+      return sum + price;
+    }, 0);
+    const discount = Math.min(100, Math.max(0, Number(form.discountPercent) || 0));
+    return {
+      original: Math.round(selectedPrice * 100) / 100,
+      price: Math.round(selectedPrice * (1 - discount / 100) * 100) / 100,
+      saving: Math.round((selectedPrice * discount / 100) * 100) / 100,
+    };
+  }, [form.productIds, form.discountPercent, products]);
 
   const ensureProducts = async () => {
     if (products.length) return;
@@ -120,11 +148,17 @@ export function BundlesPanel({
             originalPrice: offer.originalPrice ? String(offer.originalPrice) : "",
             durationType: offer.durationType || "DAILY",
             durationValue: String(offer.durationValue ?? 7),
+            discountPercent: String(offer.discountPercent ?? 0),
+            mainProductId:
+              offer.items.find((item) => item.isPrimary)?.productId ||
+              offer.items[0]?.productId ||
+              "",
             productIds: offer.items.map((item) => item.productId),
           }
         : EMPTY,
     );
     setQuery("");
+    setMainQuery("");
     setDialogOpen(true);
     void ensureProducts();
   };
@@ -144,10 +178,26 @@ export function BundlesPanel({
   };
 
   const toggleProduct = (id: string) => {
+    setForm((current) => {
+      const productIds = current.productIds.includes(id)
+        ? current.productIds.filter((item) => item !== id)
+        : [...current.productIds, id];
+      return {
+        ...current,
+        productIds,
+        mainProductId: productIds.includes(current.mainProductId)
+          ? current.mainProductId
+          : productIds[0] || "",
+      };
+    });
+  };
+
+  const setMainProduct = (id: string) => {
     setForm((current) => ({
       ...current,
+      mainProductId: id,
       productIds: current.productIds.includes(id)
-        ? current.productIds.filter((item) => item !== id)
+        ? current.productIds
         : [...current.productIds, id],
     }));
   };
@@ -157,16 +207,29 @@ export function BundlesPanel({
       toast.error("بيانات ناقصة", "أدخل عنوان العرض واختر منتجاً واحداً على الأقل");
       return;
     }
+    if (!form.mainProductId || !form.productIds.includes(form.mainProductId)) {
+      toast.error("بيانات ناقصة", "اختر المنتج الأساسي من ضمن المنتجات المختارة");
+      return;
+    }
+    const discount = Math.min(100, Math.max(0, Number(form.discountPercent) || 0));
+    const selectedPrice = form.productIds.reduce((sum, id) => {
+      const price = products.find((product) => product.id === id)?.price || 0;
+      return sum + price;
+    }, 0);
+    const computedOriginal = Math.round(selectedPrice * 100) / 100;
+    const computedPrice = Math.round(selectedPrice * (1 - discount / 100) * 100) / 100;
     setSaving(true);
     try {
       const payload = {
         titleAr: form.titleAr.trim(),
         descriptionAr: form.descriptionAr.trim() || null,
         image: form.image || null,
-        price: form.price ? Number(form.price) : null,
-        originalPrice: form.originalPrice ? Number(form.originalPrice) : null,
+        price: form.price ? Number(form.price) : computedPrice,
+        originalPrice: form.originalPrice ? Number(form.originalPrice) : computedOriginal,
         durationType: form.durationType,
         durationValue: form.durationType === "ONCE" ? null : Number(form.durationValue) || 1,
+        discountPercent: discount,
+        mainProductId: form.mainProductId,
         productIds: form.productIds,
       };
       const response = await fetchWithAuth(
@@ -274,7 +337,15 @@ export function BundlesPanel({
               </div>
               <div className={styles.cardBody}>
                 <h3 className={styles.cardTitle}>{offer.titleAr}</h3>
-                <p className={styles.cardMeta}>{offer.items.length} منتجات · {offer.price ? `${offer.price} ر.ي` : "سعر عند الطلب"}</p>
+                <p className={styles.cardMeta}>
+                  الأساسي: {offer.items.find((item) => item.isPrimary)?.product.nameAr || offer.items[0]?.product.nameAr || "—"}
+                  {" · "}
+                  {offer.items.length} منتجات
+                  {" · "}
+                  خصم {offer.discountPercent ?? 0}%
+                  {" · "}
+                  {offer.price ? `${offer.price} ر.ي` : "سعر عند الطلب"}
+                </p>
                 <div className={styles.actions}>
                   <button type="button" className={styles.iconBtn} onClick={() => void setFlag(offer, archivedView ? "archived" : "isActive")} disabled={busyId === offer.id} aria-label="تغيير الحالة">
                     {archivedView ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
@@ -314,6 +385,18 @@ export function BundlesPanel({
               <Label className={styles.label}>السعر قبل الخصم</Label>
               <Input className={styles.input} type="number" min={0} value={form.originalPrice} onChange={(event) => setForm({ ...form, originalPrice: event.target.value })} />
             </div>
+            <div className={styles.field}>
+              <Label className={styles.label}>نسبة خصم الباقة (٪)</Label>
+              <Input
+                className={styles.input}
+                type="number"
+                min={0}
+                max={100}
+                value={form.discountPercent}
+                onChange={(event) => setForm({ ...form, discountPercent: event.target.value })}
+              />
+              <span className={styles.hint}>تُطبَّق تلقائياً على السعر عند حفظ العرض.</span>
+            </div>
             <div className={`${styles.field} ${styles.fieldWide}`}>
               <Label className={styles.label}>صورة العرض</Label>
               <div className={styles.dropzone} role="button" tabIndex={0} onClick={() => fileRef.current?.click()} onKeyDown={(event) => event.key === "Enter" && fileRef.current?.click()}>
@@ -321,6 +404,28 @@ export function BundlesPanel({
                 <span>{form.image ? "تم اختيار الصورة" : "اضغط لرفع صورة العرض"}</span>
               </div>
               <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void handleUpload(event)} />
+            </div>
+            <div className={`${styles.field} ${styles.fieldWide}`}>
+              <Label className={styles.label}>المنتج الأساسي *</Label>
+              <Input className={styles.input} value={mainQuery} onChange={(event) => setMainQuery(event.target.value)} placeholder="ابحث عن المنتج الأساسي…" />
+              <div className={styles.thumbGrid}>
+                {mainMatches.map((product) => (
+                  <button
+                    key={product.id}
+                    type="button"
+                    className={`${styles.slotButton} ${form.mainProductId === product.id ? styles.slotButtonActive : ""}`}
+                    onClick={() => setMainProduct(product.id)}
+                    aria-pressed={form.mainProductId === product.id}
+                  >
+                    {product.nameAr}
+                  </button>
+                ))}
+              </div>
+              <p className={styles.hint}>
+                {form.mainProductId
+                  ? `المنتج الأساسي: ${products.find((product) => product.id === form.mainProductId)?.nameAr || form.mainProductId}`
+                  : "لم يُاختر منتج أساسي بعد — سيظهر وسم «المنتج الأساسي» على بطاقته."}
+              </p>
             </div>
             <div className={`${styles.field} ${styles.fieldWide}`}>
               <Label className={styles.label}>المنتجات المضمنة في العرض</Label>
@@ -337,7 +442,11 @@ export function BundlesPanel({
                   </button>
                 ))}
               </div>
-              <p className={styles.hint}>تم اختيار {form.productIds.length} منتج</p>
+              <p className={styles.hint}>
+                تم اختيار {form.productIds.length} منتج · المجموع قبل الخصم {calc.original.toLocaleString("ar-YE")} ر.ي
+                {" · "}بعد خصم {Math.min(100, Math.max(0, Number(form.discountPercent) || 0))}%: {calc.price.toLocaleString("ar-YE")} ر.ي
+                {" · "}توفير {calc.saving.toLocaleString("ar-YE")} ر.ي
+              </p>
             </div>
           </div>
           <div className={styles.actions}>

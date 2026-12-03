@@ -25,7 +25,7 @@ export function PromoAdsStrip({
   if (ads.length === 0) return null;
 
   return (
-    <section className="py-12 bg-white overflow-hidden">
+    <section className="py-12 bg-[#FFF7F0] overflow-hidden">
       <div className="container mx-auto px-4">
         <div className="flex overflow-x-auto pb-6 gap-4 md:gap-6 snap-x custom-scrollbar">
           {ads.map((ad, index) => (

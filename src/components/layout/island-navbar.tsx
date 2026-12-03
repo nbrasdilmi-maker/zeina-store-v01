@@ -33,7 +33,6 @@ type Mode = "wide" | "compact" | "open";
 export function IslandNavbar() {
   const shapeRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<Mode>("wide");
-  const [section, setSection] = useState("الرئيسية");
   const [loggedIn, setLoggedIn] = useState(false);
 
   useEffect(() => {
@@ -62,9 +61,6 @@ export function IslandNavbar() {
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
-    const path = window.location.pathname;
-    const active = LINKS.find((l) => (l.href === "/" ? path === "/" : path.startsWith(l.href)));
-    if (active) setSection(active.label);
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
@@ -135,8 +131,16 @@ export function IslandNavbar() {
         {mode === "compact" && (
           <div className={styles.compactRow}>
             <NavbarSearch triggerClassName={styles.compactSearch} />
-            <button type="button" className={styles.compactBtn} onClick={() => setMode("open")}>
-              <span>{section}</span>
+            <a href="/" className={styles.compactBtn} aria-label="الصفحة الرئيسية">
+              <span>الرئيسية</span>
+              <LayoutGrid size={17} strokeWidth={1.8} aria-hidden="true" />
+            </a>
+            <button
+              type="button"
+              className={styles.compactSearch}
+              aria-label="القائمة"
+              onClick={() => setMode("open")}
+            >
               <Menu size={17} strokeWidth={1.8} aria-hidden="true" />
             </button>
           </div>

@@ -24,6 +24,8 @@ const updateSchema = z
     endsAt: z.union([z.coerce.date(), z.null()]).optional(),
     durationType: z.string().nullable().optional(),
     durationValue: z.coerce.number().int().nullable().optional(),
+    discountPercent: z.coerce.number().int().min(0).max(100).optional(),
+    mainProductId: z.string().optional(),
     isActive: z.boolean().optional(),
     archived: z.boolean().optional(),
     productIds: z.array(z.string()).min(1).max(30).optional(),
@@ -50,14 +52,55 @@ export async function PUT(request: NextRequest, context: RouteParams) {
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات التحديث غير صالحة" }, { status: 400 });
     }
-    const { productIds, ...fields } = parsed.data;
+    const { productIds, mainProductId, ...fields } = parsed.data;
+
+    let existingItems: Array<{ productId: string; isPrimary: boolean }> = [];
+    if (productIds || mainProductId) {
+      existingItems = await db.bundleOfferItem.findMany({
+        where: { offerId: id },
+        select: { productId: true, isPrimary: true },
+      });
+    }
+
+    const targetIds = productIds
+      ? [...new Set(productIds)]
+      : existingItems.map((item) => item.productId);
+
+    if (mainProductId && !targetIds.includes(mainProductId)) {
+      return NextResponse.json(
+        { error: "المنتج الأساسي يجب أن يكون ضمن منتجات العرض" },
+        { status: 400 },
+      );
+    }
+
+    const currentPrimaryId = existingItems.find((item) => item.isPrimary)?.productId;
+    const primaryId =
+      mainProductId ??
+      (currentPrimaryId && targetIds.includes(currentPrimaryId)
+        ? currentPrimaryId
+        : targetIds[0]);
 
     await db.$transaction(async (tx) => {
       await tx.bundleOffer.update({ where: { id }, data: fields });
       if (productIds) {
         await tx.bundleOfferItem.deleteMany({ where: { offerId: id } });
         await tx.bundleOfferItem.createMany({
-          data: [...new Set(productIds)].map((productId) => ({ offerId: id, productId })),
+          data: targetIds.map((productId) => ({
+            offerId: id,
+            productId,
+            isPrimary: productId === primaryId,
+          })),
+        });
+      } else if (mainProductId) {
+        await tx.bundleOfferItem.updateMany({
+          where: { offerId: id },
+          data: { isPrimary: false },
+        });
+        await tx.bundleOfferItem.update({
+          where: {
+            offerId_productId: { offerId: id, productId: mainProductId },
+          },
+          data: { isPrimary: true },
         });
       }
     });

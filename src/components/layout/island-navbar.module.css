@@ -41,10 +41,13 @@
 .authText{color:#fff;background:transparent;border:0;cursor:pointer;font:700 .85rem var(--font-aljazeera),system-ui,sans-serif;padding:.35rem .5rem}
 .authText:hover{color:#e8d5a3}
 .compactBtn{
-  display:inline-flex;align-items:center;gap:.7rem;
+  display:inline-flex;align-items:center;gap:.55rem;
   color:#fff;background:transparent;border:0;cursor:pointer;
+  text-decoration:none;
   font:700 .92rem var(--font-aljazeera),system-ui,sans-serif;
+  transition:color .3s ease;
 }
+.compactBtn:hover{color:#e8d5a3}
 .compactBtn svg{color:#e8d5a3}
 .compactRow{display:flex;align-items:center;gap:.55rem}
 .compactSearch{

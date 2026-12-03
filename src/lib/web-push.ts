@@ -19,6 +19,29 @@ function deviceTag(endpoint: string): string {
   return createHash("sha256").update(endpoint).digest("hex").slice(0, 12);
 }
 
+/** M9: سقف زمني لكل إرسال كي لا يعلّق جهاز واحد باقي الإشعارات. */
+const PUSH_TIMEOUT_MS = 8_000;
+
+class PushTimeoutError extends Error {
+  constructor() {
+    super("push timeout");
+    this.name = "PushTimeoutError";
+  }
+}
+
+/** يسبق أي مهلة، ويُلغي المؤقت دائماً حتى لا يبقى مؤقت معلق. */
+async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new PushTimeoutError()), ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer!);
+  }
+}
+
 /** خريطة حالة الفشل القادمة من خدمة Push إلى سبب مفهوم. */
 function failureReason(status: number): string {
   if (status === 404 || status === 410) return "EXPIRED";
@@ -126,22 +149,26 @@ export async function sendPushToDevices(
     subscriptions.map(async (subscription) => {
       const device = deviceTag(subscription.endpoint);
       try {
-        await webpush.sendNotification(
-          {
-            endpoint: subscription.endpoint,
-            keys: {
-              p256dh: subscription.p256dh,
-              auth: subscription.auth,
+        await withTimeout(
+          webpush.sendNotification(
+            {
+              endpoint: subscription.endpoint,
+              keys: {
+                p256dh: subscription.p256dh,
+                auth: subscription.auth,
+              },
             },
-          },
-          body,
-          { TTL: 60 * 60 * 24 * 7 },
+            body,
+            { TTL: 60 * 60 * 24 * 7 },
+          ),
+          PUSH_TIMEOUT_MS,
         );
         sent += 1;
       } catch (error: any) {
         failed += 1;
         const status = Number(error?.statusCode) || 0;
-        const reason = failureReason(status);
+        const reason =
+          error instanceof PushTimeoutError ? "TIMEOUT" : failureReason(status);
         reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
 
         console.warn(

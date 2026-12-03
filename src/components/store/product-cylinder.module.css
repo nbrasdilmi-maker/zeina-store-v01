@@ -1,0 +1,253 @@
+.stage {
+  position: relative;
+  min-width: 0;
+  /* On wide screens the rail stays centered instead of stretching edge to edge. */
+  width: 100%;
+  max-width: 50rem;
+  margin-inline: auto;
+}
+
+.stage[data-layout="full"] {
+  max-width: 75rem;
+}
+
+.viewport {
+  position: relative;
+  min-width: 0;
+}
+
+/*
+ * Horizontal rail.
+ * Native scrolling on purpose: touch/trackpad keep their own momentum,
+ * snapping and accessibility, while the script only paints the 3D pose.
+ */
+.track {
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  perspective: 1200px;
+  perspective-origin: 50% 45%;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.track[data-static="true"] {
+  scroll-snap-type: none;
+}
+
+.track:focus-visible {
+  outline: none;
+  border-radius: 1.25rem;
+  box-shadow: inset 0 0 0 2px rgba(201, 169, 98, 0.9);
+}
+
+/* Mirrors the card widths exactly, so the cards render at their original size. */
+.item {
+  position: relative;
+  flex: 0 0 auto;
+  /* One full card per view on phones: the next one starts outside the rail,
+     so no cut-off sliver appears. The 3D tilt stays active while scrolling. */
+  width: 100%;
+  scroll-snap-align: center;
+}
+
+/* Only this inner layer is transformed — the snap target keeps its layout box. */
+.pose {
+  width: 100%;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.item > *,
+.pose > * {
+  width: 100%;
+}
+
+.fade {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: clamp(2rem, 6vw, 4rem);
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    #1c1c1c 0%,
+    rgba(28, 28, 28, 0.72) 55%,
+    rgba(28, 28, 28, 0) 100%
+  );
+}
+
+:global([dir="ltr"]) .fade {
+  background: linear-gradient(
+    to left,
+    #1c1c1c 0%,
+    rgba(28, 28, 28, 0.72) 55%,
+    rgba(28, 28, 28, 0) 100%
+  );
+}
+
+/* Light sections (product page, products listing) — no charcoal inside the rail. */
+.stage[data-tone="light"] .fade {
+  background: linear-gradient(
+    to right,
+    #fff7f0 0%,
+    rgba(255, 247, 240, 0.7) 55%,
+    rgba(255, 247, 240, 0) 100%
+  );
+}
+
+:global([dir="ltr"]) .stage[data-tone="light"] .fade {
+  background: linear-gradient(
+    to left,
+    #fff7f0 0%,
+    rgba(255, 247, 240, 0.7) 55%,
+    rgba(255, 247, 240, 0) 100%
+  );
+}
+
+.stage[data-tone="light"] .arrow {
+  border-color: rgba(201, 169, 98, 0.4);
+  background: rgba(255, 247, 240, 0.92);
+  color: #8b7355;
+}
+
+.stage[data-tone="light"] .arrow:hover:not(:disabled) {
+  color: #fff7f0;
+}
+
+.stage[data-tone="light"] .arrow:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff7f0,
+    0 0 0 4px rgba(201, 169, 98, 0.85);
+}
+
+.stage[data-tone="light"] .progress {
+  background: rgba(61, 48, 33, 0.12);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 1rem 1rem;
+}
+
+.arrow {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgba(201, 169, 98, 0.32);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #ead9b6;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    opacity 180ms ease;
+}
+
+.arrow:hover:not(:disabled) {
+  border-color: #c9a962;
+  background: #c9a962;
+  color: #1c1c1c;
+}
+
+.arrow:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #1c1c1c,
+    0 0 0 4px rgba(201, 169, 98, 0.85);
+}
+
+.arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.progress {
+  flex: 1 1 auto;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.progressBar {
+  width: 8%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(to left, #eddcb6, #c9a962);
+  transition: width 220ms ease;
+}
+
+@media (min-width: 640px) {
+  .track {
+    gap: 1rem;
+  }
+
+  .item {
+    width: calc(33.333% - 8.7px);
+  }
+}
+
+@media (min-width: 768px) {
+  .track {
+    padding: 1.5rem;
+    perspective: 1700px;
+  }
+
+  .controls {
+    padding: 0.4rem 1.5rem 1.25rem;
+  }
+}
+
+/* Wider rows for the products listing: more cards per viewport, same 3D pose. */
+@media (min-width: 640px) {
+  .stage[data-layout="full"] .item {
+    width: calc(50% - 6px);
+  }
+}
+
+@media (min-width: 768px) {
+  .stage[data-layout="full"] .item {
+    width: calc(33.333% - 8.7px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .stage[data-layout="full"] .item {
+    width: calc(25% - 9px);
+  }
+}
+
+@media (min-width: 1440px) {
+  .stage[data-layout="full"] .item {
+    width: calc(20% - 11px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressBar {
+    transition: none;
+  }
+
+  .track {
+    scroll-behavior: auto;
+  }
+
+  .pose {
+    will-change: auto;
+  }
+}

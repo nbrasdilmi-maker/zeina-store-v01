@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { z } from "zod";
 import { verifyAuth } from "@/lib/auth";
 import { dispatchOrderNotifications } from "@/lib/order-notifications";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { requirePermission } from "@/lib/admin-api";
 import { encryptData, decryptData } from "@/lib/security";
 import {
@@ -154,6 +155,17 @@ export async function GET(request: NextRequest) {
     const customerId = searchParams.get("customerId");
     const agentId = searchParams.get("agentId");
 
+    // H2: تقسيم اختياري — بدون limit تُعاد كل الطلبات كما كانت سابقاً.
+    const limitParam = searchParams.get("limit") ?? searchParams.get("pageSize");
+    const paginate = limitParam !== null;
+    const limit = paginate
+      ? Math.min(100, Math.max(1, Number(limitParam) || 20))
+      : 0;
+    const page = paginate ? Math.max(1, Number(searchParams.get("page")) || 1) : 1;
+    const paginationArgs: { skip?: number; take?: number } = paginate
+      ? { skip: (page - 1) * limit, take: limit }
+      : {};
+
     // SEC-001: never query the whole table. The scope is derived from the
     // session role and id; client-supplied ids are only honoured for ADMIN.
     const where = await buildOrderScope(authUser, {
@@ -207,17 +219,29 @@ export async function GET(request: NextRequest) {
         orderBy: {
           createdAt: "desc",
         },
+        ...paginationArgs,
       });
 
+      const mapped = merchantOrders.map((order) => ({
+        ...order,
+        // مجموع بنود هذا التاجر فقط (السعر المخزّن وقت الطلب × الكمية).
+        merchantSubtotal: order.items.reduce(
+          (sum, item) => sum + item.price * item.quantity,
+          0,
+        ),
+      }));
+
+      if (!paginate) return NextResponse.json({ orders: mapped });
+
+      const total = await db.order.count({ where });
       return NextResponse.json({
-        orders: merchantOrders.map((order) => ({
-          ...order,
-          // مجموع بنود هذا التاجر فقط (السعر المخزّن وقت الطلب × الكمية).
-          merchantSubtotal: order.items.reduce(
-            (sum, item) => sum + item.price * item.quantity,
-            0,
-          ),
-        })),
+        orders: mapped,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
       });
     }
 
@@ -264,6 +288,7 @@ export async function GET(request: NextRequest) {
       orderBy: {
         createdAt: "desc",
       },
+      ...paginationArgs,
     });
 
     // فك تشفير paymentDetails للطلبات المسموح بها فقط
@@ -275,7 +300,18 @@ export async function GET(request: NextRequest) {
           : null,
     }));
 
-    return NextResponse.json({ orders: decryptedOrders });
+    if (!paginate) return NextResponse.json({ orders: decryptedOrders });
+
+    const total = await db.order.count({ where });
+    return NextResponse.json({
+      orders: decryptedOrders,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
     if (error instanceof OrderScopeError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
@@ -297,6 +333,18 @@ export async function POST(request: NextRequest) {
     const authUser = await verifyAuth(request);
     if (!authUser) {
       return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+    }
+
+    // حد صريح على إنشاء الطلبات لكل مستخدم مسجّل (10/دقيقة) — يمنع إغراء الطلبات.
+    const orderRate = await checkRateLimit(`orders_create:${authUser.id}`, 10, 60);
+    if (!orderRate.allowed) {
+      return NextResponse.json(
+        { error: "تم تجاوز عدد الطلبات المسموحة، حاول بعد قليل" },
+        {
+          status: 429,
+          headers: { "Retry-After": String(orderRate.retryAfterSeconds) },
+        },
+      );
     }
 
     const body = await request.json();
@@ -361,6 +409,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "العميل غير موجود" }, { status: 404 });
     }
 
+    // M6: استعلام واحد لكل المنتجات بدل استعلام لكل عنصر (N+1).
+    const productIds = [
+      ...new Set(validatedData.items.map((item) => item.productId)),
+    ];
+    const sourceProducts = await db.product.findMany({
+      where: { id: { in: productIds } },
+    });
+    const productsById = new Map(
+      sourceProducts.map((product) => [product.id, product]),
+    );
+
     // Verify all products and calculate total
     let totalAmount = 0;
     const orderItems: Array<{
@@ -371,9 +430,7 @@ export async function POST(request: NextRequest) {
     }> = [];
 
     for (const item of validatedData.items) {
-      const sourceProduct = await db.product.findUnique({
-        where: { id: item.productId },
-      });
+      const sourceProduct = productsById.get(item.productId);
 
       if (!sourceProduct) {
         return NextResponse.json(
@@ -413,7 +470,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Use product price from database (security)
+      // السعر يُؤخذ من قاعدة البيانات (security) — الخصم معلّق ولا يُطبَّق.
       const itemTotal = product.price * item.quantity;
       totalAmount += itemTotal;
 
@@ -456,6 +513,28 @@ export async function POST(request: NextRequest) {
       locationLink: validatedData.locationLink,
     };
 
+    // M8: تجميع الكميات لنفس المنتج ⇒ تحديث مخزون واحد لكل منتج،
+    // ومهلة تتناسب مع حجم السلة بسقف آمن 60 ثانية.
+    const stockQuantities = new Map<string, number>();
+    for (const item of orderItems) {
+      stockQuantities.set(
+        item.productId,
+        (stockQuantities.get(item.productId) ?? 0) + item.quantity,
+      );
+    }
+    const stockUpdates = [...stockQuantities.entries()].map(
+      ([productId, quantity]) => ({ productId, quantity }),
+    );
+    const transactionTimeout = Math.min(
+      60_000,
+      Math.max(20_000, stockUpdates.length * 1_500),
+    );
+    if (stockUpdates.length > 10) {
+      console.warn(
+        `[ORDER] large basket: items=${orderItems.length} updates=${stockUpdates.length}`,
+      );
+    }
+
     // Create order with transaction
     const order = await db.$transaction(
       async (tx) => {
@@ -484,18 +563,18 @@ export async function POST(request: NextRequest) {
         // Update product stock — conditional decrement prevents oversell.
         // If another request already took the last unit, count === 0 and the
         // whole transaction is rolled back (no order without stock).
-        for (const item of orderItems) {
+        for (const update of stockUpdates) {
           const updated = await tx.product.updateMany({
             where: {
-              id: item.productId,
-              stock: { gte: item.quantity },
+              id: update.productId,
+              stock: { gte: update.quantity },
             },
             data: {
-              stock: { decrement: item.quantity },
+              stock: { decrement: update.quantity },
             },
           });
           if (updated.count !== 1) {
-            throw new OutOfStockError(item.productId);
+            throw new OutOfStockError(update.productId);
           }
         }
 
@@ -503,7 +582,7 @@ export async function POST(request: NextRequest) {
       },
       {
         maxWait: 5000,
-        timeout: 20000,
+        timeout: transactionTimeout,
       },
     );
 

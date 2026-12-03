@@ -121,48 +121,46 @@ export async function GET(req: NextRequest) {
     let orderFilter: any = {};
     if (isAgent) orderFilter = { agentId: user.id };
 
-    // --- 2. جلب الإحصائيات بالتوازي مع تطبيق الفلاتر للصلاحيات ---
+    // --- 2. جلب الإحصائيات بالتوازي (M6: groupBy بدل عدّادات متكررة) ---
+    type RoleGroup = { role: string; _count: { _all: number } };
+    const emptyRoles: RoleGroup[] = [];
+
     const [
-      totalUsers,
-      totalCustomers,
-      totalAgents,
-      totalMerchants,
-      totalCaptains,
+      userGroups,
+      orderGroups,
       totalProducts,
-      totalOrders,
-      pendingOrders,
-      processingOrders,
-      completedOrders,
       totalRevenueAggr,
       recentOrders,
-      recentUsers
+      recentUsers,
     ] = await Promise.all([
-      // أ. إحصائيات المستخدمين (للأدمن فقط، للمندوبين نرجع 0)
-      isAdmin ? db.user.count({ where: userFilter }) : Promise.resolve(0),
-      isAdmin ? db.user.count({ where: { ...userFilter, role: "CUSTOMER" } }) : Promise.resolve(0),
-      isAdmin ? db.user.count({ where: { ...userFilter, role: "AGENT" } }) : Promise.resolve(0),
-      isAdmin ? db.user.count({ where: { ...userFilter, role: "MERCHANT" } }) : Promise.resolve(0),
-      isAdmin ? db.user.count({ where: { ...userFilter, role: "DELIVERY_AGENT" } }) : Promise.resolve(0),
+      // أ. مستخدمون: مجموعة واحدة حسب الدور بدل 5 عدّادات (للمندوب ⇒ 0)
+      isAdmin
+        ? db.user.groupBy({
+            by: ["role"],
+            where: userFilter,
+            _count: { _all: true },
+          })
+        : Promise.resolve(emptyRoles),
 
-      // ب. إحصائيات المنتجات (مع دمج فلتر الصلاحيات)
+      // ب. منتجات + ج. طلبات: مجموعة واحدة حسب الحالة بدل 4 عدّادات
+      db.order.groupBy({
+        by: ["status"],
+        where: orderFilter,
+        _count: { _all: true },
+      }),
+
       db.product.count({ where: { ...productFilter, isActive: true } }),
 
-      // ج. إحصائيات الطلبات (مع دمج فلتر الصلاحيات)
-      db.order.count({ where: orderFilter }),
-      db.order.count({ where: { ...orderFilter, status: "PENDING" } }),
-      db.order.count({ where: { ...orderFilter, status: "PROCESSING" } }),
-      db.order.count({ where: { ...orderFilter, status: { in: ["DELIVERED", "COMPLETED"] } } }),
-
-      // د. حساب الإيرادات (المعدل ليشمل المكتملة COMPLETED والمسلمة DELIVERED)
+      // د. الإيراد (المكتملة + المسلّمة)
       db.order.aggregate({
         _sum: { totalAmount: true },
         where: {
           ...orderFilter,
-          status: { in: ["DELIVERED", "COMPLETED"] }
+          status: { in: ["DELIVERED", "COMPLETED"] },
         },
       }),
 
-      // هـ. آخر 5 طلبات (مع دمج فلتر الصلاحيات ونفس البيانات التي تتوقعها الواجهة)
+      // هـ. آخر 5 طلبات بنفس الشكل الذي تتوقعه الواجهة
       db.order.findMany({
         take: 5,
         orderBy: { createdAt: "desc" },
@@ -173,13 +171,38 @@ export async function GET(req: NextRequest) {
       }),
 
       // و. آخر 5 مستخدمين (للأدمن فقط)
-      isAdmin ? db.user.findMany({
-        take: 5,
-        orderBy: { createdAt: "desc" },
-        where: userFilter,
-        select: { id: true, name: true, email: true, role: true, createdAt: true },
-      }) : Promise.resolve([])
+      isAdmin
+        ? db.user.findMany({
+            take: 5,
+            orderBy: { createdAt: "desc" },
+            where: userFilter,
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+              createdAt: true,
+            },
+          })
+        : Promise.resolve([]),
     ]);
+
+    const roleCount = (role: string) =>
+      userGroups.find((g) => g.role === role)?._count._all ?? 0;
+    const totalUsers = userGroups.reduce((sum, g) => sum + g._count._all, 0);
+    const totalCustomers = roleCount("CUSTOMER");
+    const totalAgents = roleCount("AGENT");
+    const totalMerchants = roleCount("MERCHANT");
+    const totalCaptains = roleCount("DELIVERY_AGENT");
+
+    const statusCount = (status: string) =>
+      orderGroups.find((g) => g.status === status)?._count._all ?? 0;
+    const totalOrders = orderGroups.reduce((sum, g) => sum + g._count._all, 0);
+    const pendingOrders = statusCount("PENDING");
+    const processingOrders = statusCount("PROCESSING");
+    const completedOrders = orderGroups
+      .filter((g) => g.status === "DELIVERED" || g.status === "COMPLETED")
+      .reduce((sum, g) => sum + g._count._all, 0);
 
     const totalRevenue = totalRevenueAggr?._sum?.totalAmount || 0;
 

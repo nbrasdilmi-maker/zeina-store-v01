@@ -158,6 +158,41 @@ export async function recordFailedAttempt(
   };
 }
 
+/**
+ * قراءة فقط لحالة المحاولات الفاشلة — لا تزيد العدّاد.
+ * يُستخدم لمنع إدخال كلمة المرور أصلاً بعد تجاوز الحد (قفل 15 دقيقة).
+ */
+export async function getFailedAttemptState(
+  key: string,
+  maxAttempts = 5,
+): Promise<{ count: number; locked: boolean; retryAfterSeconds: number }> {
+  const redisKey = `fail:${key}`;
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const results = await redis.multi().get(redisKey).ttl(redisKey).exec();
+      const count = Number(results?.[0]?.[1] ?? 0);
+      const ttl = Number(results?.[1]?.[1] ?? 0);
+      return {
+        count,
+        locked: count > maxAttempts && ttl !== 0,
+        retryAfterSeconds: ttl > 0 ? ttl : 0,
+      };
+    } catch {
+      // نتابع للبديل في الذاكرة
+    }
+  }
+
+  const bucket = memoryStore.get(redisKey);
+  if (!bucket) return { count: 0, locked: false, retryAfterSeconds: 0 };
+  const remainingMs = bucket.resetTime - Date.now();
+  return {
+    count: bucket.count,
+    locked: bucket.count > maxAttempts && remainingMs > 0,
+    retryAfterSeconds: Math.max(0, Math.ceil(remainingMs / 1000)),
+  };
+}
+
 /** مسح عدّاد المحاولات الفاشلة بعد نجاح العملية */
 export async function clearFailedAttempt(key: string): Promise<void> {
   await clearRateLimit(`fail:${key}`);

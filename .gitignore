@@ -17,7 +17,7 @@ node_modules
 .env.*
 *.env
 auth_key.json
-
+opencode-backup-20261203
 # logs and local files
 *.log
 npm-debug.log*
@@ -77,10 +77,13 @@ next-env.d.ts
 /prisma/*.json
 
 # local data
+.opencode-backup-20261203
 /prisma/dev.db
 /prisma/dev.db-journal
 deploy/data/
 deploy/.env
+# نسخ قاعدة البيانات الاحتياطية — بيانات عملاء، لا تُرفع إلى Git
+/backups/
 
 # skills / tooling
 /skills/

@@ -144,7 +144,10 @@ export function AdsManager() {
             <Button
               type="button"
               className={styles.ghostBtn}
-              onClick={() => void load(true)}
+              onClick={() => {
+                void load(true);
+                window.dispatchEvent(new Event("zeina:refresh-store"));
+              }}
               disabled={refreshing}
             >
               <RefreshCw className={`ml-2 h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />

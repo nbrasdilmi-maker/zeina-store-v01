@@ -7,6 +7,7 @@ import {
   verifyPassword,
   checkRateLimit,
   logSecurityEvent,
+  checkPasswordStrength,
 } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -111,9 +112,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (newPassword.length < 12 || newPassword.length > 128) {
+    if (newPassword.length > 128) {
       return NextResponse.json(
         { error: "كلمة المرور الجديدة يجب أن تكون بين 12 و128 محرفاً" },
+        { status: 400 },
+      );
+    }
+
+    const strength = checkPasswordStrength(newPassword);
+    if (!strength.isValid) {
+      return NextResponse.json(
+        { error: "كلمة المرور ضعيفة", details: strength.errors },
         { status: 400 },
       );
     }

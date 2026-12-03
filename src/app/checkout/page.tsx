@@ -26,7 +26,6 @@ import { useCart } from "@/contexts/cart-context";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 import {
   ensureCheckoutIdentity,
-  getAuthToken,
   readAnyUser,
 } from "@/lib/client-session";
 import { uploadImage } from "@/lib/upload";
@@ -231,17 +230,15 @@ export default function CheckoutPage() {
     try {
       const finalTotal = total;
 
-      // المستخدم المسجّل يُستخدم مباشرة — لا هوية مؤقتة أو ضيف.
+      // المستخدم المسجّل يُستخدم مباشرة من الجلسة (كوكي HttpOnly).
       let effectiveUserId = user?.id || "";
-      let authToken = getAuthToken();
 
-      if (!effectiveUserId || !authToken) {
+      if (!effectiveUserId) {
         const identity = await ensureCheckoutIdentity({
           name: customerName,
           phone,
         });
         effectiveUserId = identity.user.id;
-        authToken = identity.token;
         setUser(identity.user);
       }
 
@@ -249,9 +246,6 @@ export default function CheckoutPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(authToken
-            ? { Authorization: `Bearer ${authToken}` }
-            : {}),
         },
         body: JSON.stringify({
           customerId: effectiveUserId,
@@ -396,7 +390,7 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="bg-white/95 backdrop-blur-md border-b sticky top-0 z-50">
+      <header className="bg-[#FFF7F0]/95 backdrop-blur-md border-b sticky top-0 z-50">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
             <Sheet>

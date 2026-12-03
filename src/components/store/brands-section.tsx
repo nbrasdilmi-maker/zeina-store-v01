@@ -111,7 +111,7 @@ export function BrandsSection({ brands }: { brands: StoreBrand[] }) {
               >
                 <Link
                   href={`/products?brand=${brand.id}`}
-                  className="group flex h-full flex-col items-center rounded-2xl border border-[#E8E0D8] bg-white px-4 pb-4 pt-5 text-center shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#C9A962]/70 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A962] focus-visible:ring-offset-2"
+                  className="group flex h-full flex-col items-center rounded-2xl border border-[#E8E0D8] bg-[#FFF7F0] px-4 pb-4 pt-5 text-center shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#C9A962]/70 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A962] focus-visible:ring-offset-2"
                 >
                   <span className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-[#FAF7F2] ring-1 ring-[#C9A962]/25 transition-transform duration-500 group-hover:scale-105 md:h-[4.5rem] md:w-[4.5rem]">
                     {brand.logo ? (

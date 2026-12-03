@@ -5,10 +5,13 @@ import {
     hashPassword,
     checkRateLimit,
     recordFailedAttempt,
+    getFailedAttemptState,
+    clearFailedAttempt,
     logSecurityEvent,
     sanitizeInput,
     sanitizeObject,
     checkPasswordStrength,
+    MIN_PASSWORD_LENGTH,
 } from "@/lib/security";
 import { createVerificationCode } from "@/lib/auth";
 import { sendVerificationEmail } from "@/lib/email";
@@ -51,7 +54,7 @@ const registerSchema = z.object({
         .max(255, "البريد الإلكتروني طويل جداً")
         .transform(val => val.toLowerCase()),
     password: z.string()
-        .min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل")
+        .min(MIN_PASSWORD_LENGTH, "كلمة المرور يجب أن تكون 12 أحرف على الأقل")
         .max(128, "كلمة المرور طويلة جداً"),
     phone: phoneSchema,
     address: z.string().max(500, "العنوان طويل جداً").optional(),
@@ -97,6 +100,15 @@ export async function POST(request: NextRequest) {
                     error: rateLimitResult.message || "تم تجاوز عدد المحاولات المسموحة",
                     lockedUntil: rateLimitResult.lockedUntil,
                 },
+                { status: 429 }
+            );
+        }
+
+        // قفل المحاولات الفاشلة يُمنع الاستمرار أثناء سريانه.
+        const attempts = await getFailedAttemptState(`register_${ip}`);
+        if (attempts.locked) {
+            return NextResponse.json(
+                { error: "محاولات فاشلة كثيرة. حاولي بعد قليل" },
                 { status: 429 }
             );
         }
@@ -212,6 +224,9 @@ export async function POST(request: NextRequest) {
             console.error("Failed to send verification email:", emailResult.error);
             // Continue anyway - user can request resend
         }
+
+        // نجاح التسجيل يُصفّر عدّاد المحاولات الفاشلة لهذا العنوان.
+        await clearFailedAttempt(`register_${ip}`);
 
         // Log successful registration
         logSecurityEvent({

@@ -68,7 +68,7 @@ export function CartPanel({
         className="w-full sm:max-w-md lg:max-w-xl flex flex-col p-0 bg-gradient-to-b from-[#FAF7F2] to-white border-l-0 shadow-2xl"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E8E0D8] bg-white/80 backdrop-blur-sm shrink-0">
+        <div className="px-5 py-4 border-b border-[#E8E0D8] bg-[#FFF7F0]/80 backdrop-blur-sm shrink-0">
           <SheetHeader>
             <SheetTitle className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -139,7 +139,7 @@ export function CartPanel({
                     initial="hidden"
                     animate="visible"
                     exit="exit"
-                    className="flex flex-col sm:flex-row gap-4 p-4 bg-white rounded-2xl shadow-sm border border-[#E8E0D8] hover:shadow-lg hover:border-[#C9A962]/30 transition-all duration-300"
+                    className="flex flex-col sm:flex-row gap-4 p-4 bg-[#FFF7F0] rounded-2xl shadow-sm border border-[#E8E0D8] hover:shadow-lg hover:border-[#C9A962]/30 transition-all duration-300"
                   >
                     {/* Product Image */}
                     <div className="relative w-full sm:w-28 h-40 sm:h-28 rounded-xl overflow-hidden shrink-0 bg-[#FAF7F2] shadow-inner">
@@ -207,7 +207,7 @@ export function CartPanel({
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-10 w-10 p-0 rounded-full hover:bg-white hover:shadow-sm transition-all"
+                            className="h-10 w-10 p-0 rounded-full hover:bg-[#FFF7F0] hover:shadow-sm transition-all"
                             onClick={() =>
                               handleQuantityChange(
                                 item.productId,
@@ -223,7 +223,7 @@ export function CartPanel({
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-10 w-10 p-0 rounded-full hover:bg-white hover:shadow-sm transition-all"
+                            className="h-10 w-10 p-0 rounded-full hover:bg-[#FFF7F0] hover:shadow-sm transition-all"
                             onClick={() =>
                               handleQuantityChange(
                                 item.productId,
@@ -256,7 +256,7 @@ export function CartPanel({
             </div>
 
             {/* Footer with Summary */}
-            <div className="shrink-0 border-t border-[#E8E0D8] bg-white/90 backdrop-blur-sm">
+            <div className="shrink-0 border-t border-[#E8E0D8] bg-[#FFF7F0]/90 backdrop-blur-sm">
               {/* Order Summary */}
               <div className="px-5 pb-5 space-y-4">
                 <div className="space-y-3">

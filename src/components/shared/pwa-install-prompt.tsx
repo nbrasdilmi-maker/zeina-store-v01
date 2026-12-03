@@ -94,7 +94,7 @@ export function PwaInstallPrompt() {
 
   return (
     <div className="fixed inset-x-3 bottom-20 z-40 md:inset-x-auto md:right-4 md:w-80">
-      <div className="flex items-start gap-3 rounded-2xl border border-[#C9A962]/40 bg-white/95 p-3 shadow-xl backdrop-blur">
+      <div className="flex items-start gap-3 rounded-2xl border border-[#C9A962]/40 bg-[#FFF7F0]/95 p-3 shadow-xl backdrop-blur">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#C9A962] to-[#B8956E] text-white">
           {ios ? <Share className="h-5 w-5" /> : <Download className="h-5 w-5" />}
         </span>

@@ -1,11 +1,10 @@
 "use client";
 
-import { useRef } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { ChevronLeft, Sparkles } from "lucide-react";
 import { ProductCard } from "./product-card";
-import { ProductStripControls } from "./product-strip-controls";
+import { ProductCylinder } from "./product-cylinder";
 
 export interface NewArrivalsConfig {
   enabled: boolean;
@@ -84,44 +83,13 @@ export function NewArrivalsSection({
   showToast: (options: { title: string; description: string }) => void;
 }) {
   const reduceMotion = useReducedMotion();
-  const stripRef = useRef<HTMLDivElement | null>(null);
-  const progressRef = useRef<HTMLDivElement | null>(null);
 
   if (!config?.enabled || products.length === 0) return null;
-
-  const scrollStrip = (direction: 1 | -1) => {
-    const element = stripRef.current;
-    if (!element) return;
-    const max = element.scrollWidth - element.clientWidth;
-    if (max <= 0) return;
-
-    const page = element.clientWidth * 0.9;
-    const startNorm = Math.abs(element.scrollLeft);
-    const targetNorm = Math.min(
-      max,
-      Math.max(0, startNorm + direction * page),
-    );
-    const isNegative = element.scrollLeft <= 0;
-    element.scrollLeft = isNegative ? -targetNorm : targetNorm;
-
-    const bar = progressRef.current;
-    if (bar) {
-      bar.style.width = `${Math.max(8, Math.min(100, (targetNorm / max) * 100))}%`;
-    }
-  };
-
-  const handleScroll = (element: HTMLDivElement) => {
-    const bar = progressRef.current;
-    if (!bar) return;
-    const max = element.scrollWidth - element.clientWidth;
-    const ratio = max <= 0 ? 0 : Math.abs(element.scrollLeft) / max;
-    bar.style.width = `${Math.max(8, Math.min(100, ratio * 100))}%`;
-  };
 
   return (
     <section
       aria-labelledby="home-new-arrivals-title"
-      className="relative overflow-hidden bg-white py-16 md:py-24"
+      className="relative overflow-hidden bg-[#FFF7F0] py-16 md:py-24"
     >
       <div
         aria-hidden="true"
@@ -168,22 +136,19 @@ export function NewArrivalsSection({
           initial={reduceMotion ? false : "hidden"}
           whileInView={reduceMotion ? undefined : "show"}
           viewport={{ once: true, amount: 0.1 }}
-          className="relative overflow-hidden rounded-[28px] border border-[#EDE5DA] bg-gradient-to-b from-[#FFFDF9] to-white shadow-[0_26px_70px_-46px_rgba(61,48,33,0.55)]"
+          className="relative overflow-hidden rounded-[28px] border border-[#C9A962]/25 bg-[#1C1C1C] shadow-[0_30px_80px_-34px_rgba(0,0,0,0.75)]"
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(95%_70%_at_50%_0%,rgba(201,169,98,0.14),transparent_68%)]"
+          />
           <span
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-[#C9A962]/70 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-[#C9A962]/70 to-transparent"
           />
 
-          <div className="relative">
-            <div
-              ref={stripRef}
-              role="region"
-              aria-label="منتجات وصل حديثاً"
-              tabIndex={0}
-              onScroll={(event) => handleScroll(event.currentTarget)}
-              className="no-scrollbar flex gap-3 overflow-x-auto p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C9A962] sm:gap-4 md:p-6"
-            >
+          <div className="relative z-10">
+            <ProductCylinder label="منتجات وصل حديثاً">
               {products.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -198,16 +163,7 @@ export function NewArrivalsSection({
                   showToast={showToast}
                 />
               ))}
-            </div>
-
-            <ProductStripControls
-              count={products.length}
-              onPrev={() => scrollStrip(-1)}
-              onNext={() => scrollStrip(1)}
-              progressRef={(element) => {
-                progressRef.current = element;
-              }}
-            />
+            </ProductCylinder>
           </div>
         </motion.div>
       </div>

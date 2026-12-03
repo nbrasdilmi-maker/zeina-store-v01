@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/security";
 
@@ -24,11 +24,23 @@ export function safeHashEquals(a: string, b: string): boolean {
   return timingSafeEqual(ba, bb);
 }
 
-export async function createAdminPasswordResetToken(
-  userId: string,
-): Promise<string> {
-  const rawToken = randomBytes(32).toString("hex");
+/** أبجدية بلا محارف ملتبسة (0/O و1/I) لتسهيل النسخ واللصق. */
+const RESET_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const RESET_CODE_LENGTH = 12;
 
+/** كود مقروء وقوي (60 بت إنتروبيا) بدل سلسلة hex طويلة. */
+export function generatePasswordResetCode(): string {
+  let code = "";
+  for (let i = 0; i < RESET_CODE_LENGTH; i += 1) {
+    code += RESET_CODE_ALPHABET[randomInt(RESET_CODE_ALPHABET.length)];
+  }
+  return code;
+}
+
+async function issuePasswordResetToken(
+  userId: string,
+  rawToken: string,
+): Promise<string> {
   // أي رمز سابق غير مستخدم لهذا المستخدم يُبطل قبل إصدار رمز جديد.
   await db.verificationCode.updateMany({
     where: { userId, type: "PASSWORD_RESET", used: false },
@@ -45,6 +57,20 @@ export async function createAdminPasswordResetToken(
   });
 
   return rawToken;
+}
+
+/** كود إعادة تعيين يطلبه صاحب الحساب بنفسه (نسيت كلمة المرور). */
+export async function createPasswordResetToken(
+  userId: string,
+): Promise<string> {
+  return issuePasswordResetToken(userId, generatePasswordResetCode());
+}
+
+/** رمز قوي يصدره الأدمن لمستخدم آخر — يبقى بصيغة hex الطويلة. */
+export async function createAdminPasswordResetToken(
+  userId: string,
+): Promise<string> {
+  return issuePasswordResetToken(userId, randomBytes(32).toString("hex"));
 }
 
 /**

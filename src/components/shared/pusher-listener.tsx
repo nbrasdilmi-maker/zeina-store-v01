@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { CHANNELS, subscribeToChannel } from "@/lib/realtime-client";
-import { readAnyUser } from "@/lib/client-session";
+import { AUTH_CHANGED_EVENT, readAnyUser } from "@/lib/client-session";
 import { useLuxuryToast } from "@/components/shared/luxury-toaster";
 import {
   installNotificationSoundUnlock,
@@ -59,14 +59,26 @@ export function RealtimeListener() {
     };
 
     syncUserChannel();
-    const syncTimer = setInterval(syncUserChannel, 3000);
+
+    // M3: أحداث بدل الاستطلاع كل 3 ثوانٍ.
+    const onAuthChanged = () => syncUserChannel();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") syncUserChannel();
+    };
     window.addEventListener("storage", syncUserChannel);
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    document.addEventListener("visibilitychange", onVisible);
+
+    // فحص احتياطي بطيء لأي كتابة مباشرة قديمة في localStorage.
+    const syncTimer = setInterval(syncUserChannel, 30_000);
 
     return () => {
       unsubscribeStore();
       unsubscribeUser?.();
       clearInterval(syncTimer);
       window.removeEventListener("storage", syncUserChannel);
+      window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [toast]);
 

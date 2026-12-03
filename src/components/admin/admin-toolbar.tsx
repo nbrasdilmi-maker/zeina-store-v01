@@ -20,6 +20,12 @@ export function AdminToolbar({
   refreshing,
   searchHint = "بحث في الطلبات والمستخدمين",
 }: AdminToolbarProps) {
+  const handleRefresh = () => {
+    onRefresh();
+    // التحديث اليدوي يُحدّث واجهة المتجر في نفس الصفحة فوراً
+    window.dispatchEvent(new Event("zeina:refresh-store"));
+  };
+
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
       <label className="relative block flex-1">
@@ -45,7 +51,7 @@ export function AdminToolbar({
         </span>
         <button
           type="button"
-          onClick={onRefresh}
+          onClick={handleRefresh}
           aria-label="تحديث البيانات"
           className={`${styles["zadmin-btn"]} ${styles["zadmin-btn-ghost"]} h-11 min-h-11 px-4 py-2`}
         >

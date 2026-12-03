@@ -1,7 +1,7 @@
 "use client";
 import { getAuthToken } from "@/lib/client-session";
 import { Clock } from "lucide-react";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, type MouseEvent } from "react";
 import { STORE_UPDATED_EVENT } from "@/components/shared/realtime-provider";
 import { motion } from "framer-motion";
 import {
@@ -34,7 +34,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { IslandNavbar } from "@/components/layout/island-navbar";
-import { BundleTeaser } from "@/components/store/bundle-teaser";
+import { RoutineBundleSection } from "@/components/store/routine-bundle-section";
+import { ProductCylinder } from "@/components/store/product-cylinder";
 import { AdSlot } from "@/components/store/ad-slot";
 import { Footer } from "@/components/layout/footer";
 import { AuthModals } from "@/components/auth/auth-modals";
@@ -172,14 +173,18 @@ export default function ProductDetailPage() {
       const foundProduct = allProducts.find((p: Product) => p.id === productId);
       if (foundProduct) {
         setProduct(foundProduct);
-        const related = allProducts
-          .filter(
-            (p: Product) =>
-              p.categoryId === foundProduct.categoryId &&
-              p.id !== foundProduct.id,
-          )
-          .slice(0, 4);
-        setRelatedProducts(related);
+        const inCategory = allProducts.filter(
+          (p: Product) =>
+            p.categoryId === foundProduct.categoryId &&
+            p.id !== foundProduct.id,
+        );
+        const others = allProducts.filter(
+          (p: Product) =>
+            p.id !== foundProduct.id &&
+            !inCategory.some((c: Product) => c.id === p.id),
+        );
+        /* بيانات حقيقية فقط — نملأ الشريط حتى 8 منتجات ليصبح التمرير فعلياً */
+        setRelatedProducts([...inCategory, ...others].slice(0, 8));
       }
     } catch (error) {
       console.error("Error fetching product:", error);
@@ -311,6 +316,29 @@ export default function ProductDetailPage() {
     toast({
       title: "تمت الإضافة",
       description: "تم إضافة المنتج للسلة بنجاح",
+    });
+  };
+
+  const handleQuickAddRelated = (item: RelatedProduct, event: MouseEvent<HTMLButtonElement>) => {
+    /* البطاقة كلها رابط — نمنع التنقّل حتى تبقى الإضافة داخل الصفحة */
+    event.preventDefault();
+    event.stopPropagation();
+    if (item.stock <= 0) return;
+
+    addToCart({
+      productId: item.id,
+      name: item.name,
+      nameAr: item.nameAr,
+      price: item.price,
+      originalPrice: item.originalPrice,
+      image: item.mainImage,
+      quantity: 1,
+      stock: item.stock,
+    });
+
+    toast({
+      title: "تمت الإضافة إلى السلة",
+      description: `تمت إضافة «${item.nameAr}» إلى سلة التسوق`,
     });
   };
 
@@ -492,7 +520,6 @@ export default function ProductDetailPage() {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6]">
       <IslandNavbar />
-      <BundleTeaser productId={product.id} />
       <AdSlot slot={1} />
 
       <AuthModals
@@ -551,7 +578,7 @@ export default function ProductDetailPage() {
               className="space-y-4"
             >
               {/* Main Image */}
-              <div className="relative aspect-square rounded-2xl overflow-hidden bg-white shadow-xl border border-[#E8E0D8]">
+              <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#FFF7F0] shadow-xl border border-[#E8E0D8]">
                 <OptimizedImage
                   src={productImages[selectedImage] || product.mainImage}
                   alt={product.nameAr}
@@ -740,7 +767,7 @@ export default function ProductDetailPage() {
                         className={`px-5 py-2 rounded-xl border-2 transition-all font-bold text-sm ${
                           selectedSize === size
                             ? "border-[#C9A962] bg-[#C9A962] text-white shadow-md scale-105"
-                            : "border-[#E8E0D8] text-[#5D5D5D] hover:border-[#C9A962]/50 bg-white"
+                            : "border-[#E8E0D8] text-[#5D5D5D] hover:border-[#C9A962]/50 bg-[#FFF7F0]"
                         }`}
                       >
                         {size}
@@ -847,21 +874,21 @@ export default function ProductDetailPage() {
 
               {/* Features */}
               <div className="grid grid-cols-3 gap-4 pt-4">
-                <div className="text-center p-4 bg-white rounded-xl shadow-md border border-[#E8E0D8]">
+                <div className="text-center p-4 bg-[#FFF7F0] rounded-xl shadow-md border border-[#E8E0D8]">
                   <Truck className="h-8 w-8 mx-auto text-[#C9A962] mb-2" />
                   <p className="text-sm font-medium text-[#3D3021]">
                     توصيل سريع
                   </p>
                   <p className="text-xs text-[#8B7355]">لجميع المحافظات</p>
                 </div>
-                <div className="text-center p-4 bg-white rounded-xl shadow-md border border-[#E8E0D8]">
+                <div className="text-center p-4 bg-[#FFF7F0] rounded-xl shadow-md border border-[#E8E0D8]">
                   <Shield className="h-8 w-8 mx-auto text-[#C9A962] mb-2" />
                   <p className="text-sm font-medium text-[#3D3021]">
                     منتجات أصلية
                   </p>
                   <p className="text-xs text-[#8B7355]">ضمان الجودة</p>
                 </div>
-                <div className="text-center p-4 bg-white rounded-xl shadow-md border border-[#E8E0D8]">
+                <div className="text-center p-4 bg-[#FFF7F0] rounded-xl shadow-md border border-[#E8E0D8]">
                   <RotateCcw className="h-8 w-8 mx-auto text-[#C9A962] mb-2" />
                   <p className="text-sm font-medium text-[#3D3021]">
                     استبدال سهل
@@ -919,7 +946,7 @@ export default function ProductDetailPage() {
                             ✨ المميزات والفوائد
                           </span>
                         </AccordionTrigger>
-                        <AccordionContent className="text-[#5D5D5D] leading-relaxed text-sm whitespace-pre-line py-4 px-2 bg-white/30 rounded-lg">
+                        <AccordionContent className="text-[#5D5D5D] leading-relaxed text-sm whitespace-pre-line py-4 px-2 bg-[#FFF7F0]/30 rounded-lg">
                           {product.featuresAr}
                         </AccordionContent>
                       </AccordionItem>
@@ -935,7 +962,7 @@ export default function ProductDetailPage() {
                             📝 طريقة الاستخدام
                           </span>
                         </AccordionTrigger>
-                        <AccordionContent className="text-[#5D5D5D] leading-relaxed text-sm whitespace-pre-line py-4 px-2 bg-white/30 rounded-lg">
+                        <AccordionContent className="text-[#5D5D5D] leading-relaxed text-sm whitespace-pre-line py-4 px-2 bg-[#FFF7F0]/30 rounded-lg">
                           {product.usageAr}
                         </AccordionContent>
                       </AccordionItem>
@@ -948,7 +975,7 @@ export default function ProductDetailPage() {
                             🧪 المكونات
                           </span>
                         </AccordionTrigger>
-                        <AccordionContent className="text-[#5D5D5D] leading-relaxed text-sm whitespace-pre-line py-4 px-2 bg-white/30 rounded-lg">
+                        <AccordionContent className="text-[#5D5D5D] leading-relaxed text-sm whitespace-pre-line py-4 px-2 bg-[#FFF7F0]/30 rounded-lg">
                           {product.ingredientsAr}
                         </AccordionContent>
                       </AccordionItem>
@@ -971,7 +998,7 @@ export default function ProductDetailPage() {
                   </div>
                   <Badge
                     variant="outline"
-                    className="text-[#C9A962] border-[#C9A962] px-4 py-1.5 bg-white shadow-sm font-bold"
+                    className="text-[#C9A962] border-[#C9A962] px-4 py-1.5 bg-[#FFF7F0] shadow-sm font-bold"
                   >
                     {reviews.length} تقييمات
                   </Badge>
@@ -986,7 +1013,7 @@ export default function ProductDetailPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: idx * 0.05 }}
                         key={idx}
-                        className="bg-white p-6 rounded-2xl shadow-sm border border-[#F5EFE6] hover:border-[#C9A962]/30 transition-colors"
+                        className="bg-[#FFF7F0] p-6 rounded-2xl shadow-sm border border-[#F5EFE6] hover:border-[#C9A962]/30 transition-colors"
                       >
                         <div className="flex justify-between items-start mb-4">
                           <div className="flex items-center gap-3">
@@ -1043,7 +1070,7 @@ export default function ProductDetailPage() {
                       </motion.div>
                     ))
                   ) : (
-                    <div className="text-center py-16 bg-white/50 rounded-3xl border-2 border-dashed border-[#E8E0D8] space-y-3">
+                    <div className="text-center py-16 bg-[#FFF7F0]/50 rounded-3xl border-2 border-dashed border-[#E8E0D8] space-y-3">
                       <div className="bg-[#FAF7F2] w-16 h-16 rounded-full flex items-center justify-center mx-auto">
                         <MessageCircle className="h-8 w-8 text-gray-300" />
                       </div>
@@ -1075,7 +1102,7 @@ export default function ProductDetailPage() {
                       <p className="text-sm font-medium text-[#3D3021]">
                         كيف تقيم تجربتك؟
                       </p>
-                      <div className="flex gap-3 bg-white p-3 rounded-2xl shadow-sm border border-[#E8E0D8]">
+                      <div className="flex gap-3 bg-[#FFF7F0] p-3 rounded-2xl shadow-sm border border-[#E8E0D8]">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <button
                             key={star}
@@ -1106,7 +1133,7 @@ export default function ProductDetailPage() {
                       </div>
                       <textarea
                         placeholder="اكتب تجربتك هنا.. هل أعجبك المنتج؟ كيف كانت سرعة التوصيل؟"
-                        className="w-full p-5 rounded-2xl border border-[#E8E0D8] focus:ring-2 focus:ring-[#C9A962] focus:border-transparent outline-none text-sm min-h-[140px] bg-white shadow-sm transition-all resize-none"
+                        className="w-full p-5 rounded-2xl border border-[#E8E0D8] focus:ring-2 focus:ring-[#C9A962] focus:border-transparent outline-none text-sm min-h-[140px] bg-[#FFF7F0] shadow-sm transition-all resize-none"
                         value={userComment}
                         onChange={(e) => setUserComment(e.target.value)}
                       />
@@ -1161,22 +1188,38 @@ export default function ProductDetailPage() {
             </motion.div>
           </div>
 
+          {/* Routine Bundle — قبل المنتجات المشابهة مباشرة */}
+          <RoutineBundleSection productId={product.id} />
+
           {/* Related Products */}
           {relatedProducts.length > 0 && (
             <section className="mt-16">
-              <h2 className="text-2xl font-bold mb-6 text-[#3D3021]">
-                منتجات مشابهة
-              </h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="mb-6 flex items-end justify-between gap-4">
+                <h2 className="text-2xl font-bold text-[#3D3021]">
+                  منتجات مشابهة
+                </h2>
+                <span className="text-xs text-[#8B7355]">
+                  {relatedProducts.length} منتج · اسحب لاستعراض المزيد
+                </span>
+              </div>
+              <ProductCylinder
+                label="منتجات مشابهة"
+                tone="light"
+                layout="focused"
+              >
                 {relatedProducts.map((item) => (
-                  <Link key={item.id} href={`/products/${item.id}`}>
-                    <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-all cursor-pointer bg-white rounded-2xl">
+                  <Link
+                    key={item.id}
+                    href={`/products/${item.id}`}
+                    className="block h-full"
+                  >
+                    <Card className="overflow-hidden border-0 shadow-[0_16px_40px_-24px_rgba(30,30,30,0.45)] hover:shadow-[0_24px_56px_-26px_rgba(30,30,30,0.6)] transition-all cursor-pointer bg-[#FFF7F0] rounded-2xl">
                       <div className="relative aspect-square overflow-hidden">
                         <OptimizedImage
                           src={item.mainImage}
                           alt={item.nameAr}
                           fill
-                          sizes="(max-width: 767px) 50vw, 25vw"
+                          sizes="(max-width: 767px) 100vw, 33vw"
                           className="object-cover hover:scale-110 transition-transform duration-500"
                         />
                         {item.isFeatured && (
@@ -1192,14 +1235,25 @@ export default function ProductDetailPage() {
                         <h3 className="font-semibold text-sm text-[#3D3021] line-clamp-1">
                           {item.nameAr}
                         </h3>
-                        <p className="font-bold text-[#8B7355]">
-                          {formatPrice(item.price)}
-                        </p>
+                        <div className="mt-1 flex items-center justify-between gap-2">
+                          <p className="font-bold text-[#8B7355]">
+                            {formatPrice(item.price)}
+                          </p>
+                          <button
+                            type="button"
+                            aria-label={`إضافة ${item.nameAr} إلى السلة`}
+                            disabled={item.stock <= 0}
+                            onClick={(event) => handleQuickAddRelated(item, event)}
+                            className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#F1D89C]/60 bg-gradient-to-br from-[#D9BB76] via-[#C9A962] to-[#A98245] text-[#FFF9EC] shadow-[0_5px_14px_rgba(91,67,25,0.25)] transition-all hover:scale-110 hover:shadow-[0_8px_20px_rgba(91,67,25,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A962] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
                       </CardContent>
                     </Card>
                   </Link>
                 ))}
-              </div>
+              </ProductCylinder>
               <div className="mt-6">
                 <AdSlot slot={2} inline />
               </div>

@@ -12,6 +12,9 @@ node_modules
 logs
 deploy/data
 deploy/.env
+# نسخ قاعدة البيانات الاحتياطية تحتوي بيانات عملاء — لا تُرفع داخل صورة Docker
+backups
+*.dump
 next-env.d.ts
 tsconfig.tsbuildinfo
 *.docx

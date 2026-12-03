@@ -176,7 +176,7 @@ export default function WishlistPage() {
               animate={{ opacity: 1, scale: 1 }}
               className="max-w-md mx-auto"
             >
-              <Card className="border-0 shadow-xl bg-white rounded-3xl overflow-hidden">
+              <Card className="border-0 shadow-xl bg-[#FFF7F0] rounded-3xl overflow-hidden">
                 <div className="p-12 text-center">
                   <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6] flex items-center justify-center mx-auto mb-6">
                     <Heart className="h-12 w-12 text-[#C9A962]/50" />
@@ -229,7 +229,7 @@ export default function WishlistPage() {
                       transition={{ delay: index * 0.05 }}
                       layout
                     >
-                      <Card className="group border-0 shadow-lg hover:shadow-2xl transition-all duration-500 bg-white rounded-2xl overflow-hidden">
+                      <Card className="group border-0 shadow-lg hover:shadow-2xl transition-all duration-500 bg-[#FFF7F0] rounded-2xl overflow-hidden">
                         <div className="relative aspect-square">
                           <OptimizedImage
                             src={item.image}
@@ -241,7 +241,7 @@ export default function WishlistPage() {
                           
                           {/* Remove Button */}
                           <button
-                            className="absolute top-3 left-3 w-9 h-9 rounded-full bg-white/90 hover:bg-rose-50 flex items-center justify-center shadow-md transition-all duration-300 opacity-0 group-hover:opacity-100"
+                            className="absolute top-3 left-3 w-9 h-9 rounded-full bg-[#FFF7F0]/90 hover:bg-rose-50 flex items-center justify-center shadow-md transition-all duration-300 opacity-0 group-hover:opacity-100"
                             onClick={() => handleRemoveFromWishlist(item.productId, item.nameAr)}
                           >
                             <X className="h-4 w-4 text-rose-500" />
@@ -278,7 +278,7 @@ export default function WishlistPage() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="bg-white/90 hover:bg-white rounded-full"
+                                className="bg-[#FFF7F0]/90 hover:bg-[#FFF7F0] rounded-full"
                                 onClick={() => openWhatsApp(`استفسار عن منتج: ${item.nameAr}`)}
                               >
                                 <MessageCircle className="h-4 w-4 text-green-600" />

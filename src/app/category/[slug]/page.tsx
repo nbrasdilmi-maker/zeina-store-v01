@@ -200,7 +200,7 @@ export default function CategoryPage() {
                   className="group cursor-pointer"
                   onClick={() => setSelectedProduct(product)}
                 >
-                  <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-all bg-white rounded-2xl">
+                  <Card className="overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-all bg-[#FFF7F0] rounded-2xl">
                     <div className="relative aspect-square overflow-hidden">
                       <OptimizedImage
                         src={product.mainImage}
@@ -255,7 +255,7 @@ export default function CategoryPage() {
 
       {/* Product Detail Dialog */}
       <Dialog open={!!selectedProduct} onOpenChange={() => setSelectedProduct(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-white rounded-3xl">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-[#FFF7F0] rounded-3xl">
           {selectedProduct && (
             <div className="grid md:grid-cols-2 gap-6 p-4">
               <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#FAF7F2]">
@@ -299,7 +299,7 @@ export default function CategoryPage() {
                 {isInCart(selectedProduct.id) && (
                   <div className="flex items-center gap-4 p-4 bg-[#FAF7F2] rounded-xl">
                     <span className="font-medium text-[#3D3021]">الكمية:</span>
-                    <div className="flex items-center gap-3 bg-white rounded-full p-1">
+                    <div className="flex items-center gap-3 bg-[#FFF7F0] rounded-full p-1">
                       <Button
                         size="sm"
                         variant="ghost"

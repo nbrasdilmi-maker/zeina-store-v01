@@ -4,8 +4,10 @@ import { db } from "@/lib/db";
 import { verifyCode, createVerificationCode } from "@/lib/auth";
 import { 
   checkRateLimit, 
-  recordFailedAttempt, 
-  logSecurityEvent, 
+  recordFailedAttempt,
+  getFailedAttemptState,
+  clearFailedAttempt,
+  logSecurityEvent,
   sanitizeInput 
 } from "@/lib/security";
 import {
@@ -56,6 +58,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const attempts = await getFailedAttemptState(`verify_${sanitizedUserId}_${ip}`);
+    if (attempts.locked) {
+      return NextResponse.json(
+        { error: "محاولات فاشلة كثيرة. حاولي بعد قليل" },
+        { status: 429 }
+      );
+    }
+
     const isValid = await verifyCode(
       sanitizedUserId,
       sanitizedCode,
@@ -79,6 +89,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    await clearFailedAttempt(`verify_${sanitizedUserId}_${ip}`);
 
     return NextResponse.json({
       success: true,
@@ -112,6 +124,12 @@ export async function PUT(request: NextRequest) {
     const { userId, type = "EMAIL_VERIFICATION" } = body;
     
     const sanitizedUserId = sanitizeInput(userId);
+    if (!sanitizedUserId) {
+      return NextResponse.json(
+        { error: "معرف المستخدم مطلوب" },
+        { status: 400 },
+      );
+    }
 
     // Check rate limit for resend
     const rateLimitResult = await checkRateLimit(`resend_${sanitizedUserId}_${ip}`);
@@ -129,10 +147,14 @@ export async function PUT(request: NextRequest) {
       where: { id: sanitizedUserId },
     });
 
+    // SEC-STAGE5: رسالة موحّدة للجميع — لا نكشف وجود الحساب (لا 404) ولا نرسل إلا إذا وُجد.
+    const unifiedMessage = "تم إرسال كود التحقق الجديد";
+
     if (!user) {
+      // لا نكشف وجود الحساب عبر رسائل مختلفة.
       return NextResponse.json(
-        { error: "المستخدم غير موجود" },
-        { status: 404 }
+        { success: true, message: unifiedMessage },
+        { status: 200 },
       );
     }
 
@@ -162,9 +184,10 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    // SEC-STAGE5: رسالة موحّدة للأنواع المختلفة — لا كشف حسابات.
     return NextResponse.json({
       success: true,
-      message: "تم إرسال كود التحقق الجديد",
+      message: unifiedMessage,
       // ملاحظة أمنية: لا نعيد الكود في الرد — يُرسل بالبريد فقط.
     });
   } catch (error) {

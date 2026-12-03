@@ -5,6 +5,7 @@
  * - نُعيد `null` بأمان إذا لم يكن خادم اللحظية متاحاً (لا يكسر المتجر).
  */
 import { createHmac } from "node:crypto";
+import { invalidateCatalogCache } from "@/lib/cache";
 
 const REALTIME_INTERNAL_URL =
   process.env.REALTIME_INTERNAL_URL || "http://realtime:3001";
@@ -68,10 +69,17 @@ export async function triggerRealtime(
   }
 }
 
-/** تحديث عام للمتجر (منتجات/أقسام/بنرات) */
+/** تحديث عام للمتجر (منتجات/أقسام/بنرات) + إبطال كاش الكتالوج */
 export async function broadcastStoreUpdate(payload: {
   type: "products" | "categories" | "banners" | "ads" | "all";
 }) {
+  // كل تعديل أدمن يبثّ حدثاً — نرفع جيل الكاش أولاً فتظهر النتيجة فوراً.
+  // الفشل في الإبطال لا يُفشل التعديل ولا البث.
+  try {
+    await invalidateCatalogCache();
+  } catch {
+    // Fail-Open: الكاش ينتهي تلقائياً بـTTL حتى لو تعذّر الإبطال.
+  }
   return triggerRealtime(
     "store:public",
     REALTIME_EVENTS.STORE_UPDATED,

@@ -50,7 +50,7 @@ export function BundleTeaser({ productId }: { productId: string }) {
     <div className="mx-auto mt-4 max-w-6xl px-4">
       <Link
         href={`/offers/${offer.id}`}
-        className="group flex items-center gap-3 rounded-2xl border border-[#C9A962]/40 bg-white/80 p-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
+        className="group flex items-center gap-3 rounded-2xl border border-[#C9A962]/40 bg-[#FFF7F0]/80 p-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
       >
         <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-xl bg-[#FAF7F2]">
           {offer.image ? (

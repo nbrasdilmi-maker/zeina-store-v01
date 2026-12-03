@@ -223,6 +223,11 @@ model Product {
   bundleItems    BundleOfferItem[]
 
   @@index([brandId])
+  @@index([isActive, createdAt])
+  @@index([categoryId, isActive])
+  @@index([isFeatured, isActive])
+  @@index([agentId])
+  @@index([merchantId])
   @@map("products")
 }
 
@@ -357,6 +362,10 @@ model Order {
 
   // نفس مفتاح الدفع لا يمكن أن يُستخدم مرتين لنفس العميل.
   @@unique([customerId, idempotencyKey])
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([agentId])
+  @@index([deliveryAgentId])
 
   @@map("orders")
 }
@@ -402,6 +411,8 @@ model OrderItem {
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id])
 
+  @@index([orderId])
+  @@index([productId])
   @@map("order_items")
 }
 
@@ -536,22 +547,23 @@ model Advertisement {
 // ==================== العروض الجماعية (الباقات) ====================
 
 model BundleOffer {
-  id            String   @id @default(cuid())
-  titleAr       String
-  title         String?
-  descriptionAr String?
-  image         String?
-  videoUrl      String?
-  price         Float?
-  originalPrice Float?
-  startsAt      DateTime?
-  endsAt        DateTime?
-  durationType  String?
-  durationValue Int?
-  isActive      Boolean  @default(true)
-  archived      Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id              String   @id @default(cuid())
+  titleAr         String
+  title           String?
+  descriptionAr   String?
+  image           String?
+  videoUrl        String?
+  price           Float?
+  originalPrice   Float?
+  startsAt        DateTime?
+  endsAt          DateTime?
+  durationType    String?
+  durationValue   Int?
+  discountPercent Int      @default(0)
+  isActive        Boolean  @default(true)
+  archived        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   items BundleOfferItem[]
 
@@ -560,14 +572,16 @@ model BundleOffer {
 }
 
 model BundleOfferItem {
-  id        String @id @default(cuid())
+  id        String  @id @default(cuid())
   offerId   String
   productId String
+  isPrimary Boolean @default(false)
 
   offer   BundleOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
   product Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([offerId, productId])
+  @@index([offerId, isPrimary])
   @@map("bundle_offer_items")
 }
 

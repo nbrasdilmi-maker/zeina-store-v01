@@ -4,6 +4,7 @@ import { getTrustedClientIp } from "@/lib/client-ip";
  * Enhanced CORS + Security Headers + Rate Limiting
  */
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const securityConfig = {
   allowedOrigins: (
@@ -13,7 +14,6 @@ const securityConfig = {
   // تجديد الجلسة (وبالتالي جلب الطلبات) بسبب تسجيلات/تحديثات أخرى من نفس IP.
   rateLimits: { general: 100, auth: 10, refresh: 60, upload: 5 },
 };
-const rateStore = new Map<string, { count: number; resetTime: number }>();
 // حظر مؤقت (15 دقيقة) بدل حظر دائم — يمنع إقفال المتجر بالكامل بسبب خطأ تصنيف.
 const blockedIPs = new Map<string, number>();
 const BLOCK_TTL_MS = 15 * 60 * 1000;
@@ -24,19 +24,6 @@ const STATIC_PREFIXES = [
 
 function getClientIP(r: NextRequest): string {
   return getTrustedClientIp(r);
-}
-
-function checkRate(ip: string, type = "general") {
-  const now = Date.now();
-  const k = `${type}:${ip}`;
-  const max = securityConfig.rateLimits[type] || 100;
-  let r = rateStore.get(k);
-  if (!r || now > r.resetTime) {
-    rateStore.set(k, { count: 1, resetTime: now + 60000 });
-    return { allowed: true, remaining: max - 1 };
-  }
-  r.count++;
-  return { allowed: r.count <= max, remaining: Math.max(0, max - r.count) };
 }
 
 function logSec(type, ip, req, details?) {
@@ -52,7 +39,7 @@ function logSec(type, ip, req, details?) {
   );
 }
 
-export default function proxy(req: NextRequest) {
+export default async function proxy(req: NextRequest) {
   const ip = getClientIP(req);
   const path = req.nextUrl.pathname;
 
@@ -160,25 +147,27 @@ export default function proxy(req: NextRequest) {
     }
   }
 
-  // Rate limiting for API
+  // Rate limiting for API — Redis مشترك بين كل نسخ PM2 (بديل ذاكرة عند تعطله)
   if (path.startsWith("/api/")) {
-    const rl = checkRate(
-      ip,
-      path.includes("/auth/refresh")
-        ? "refresh"
-        : path.includes("/auth/")
-          ? "auth"
-          : path.includes("/upload")
-            ? "upload"
-            : "general",
-    );
+    const type = path.includes("/auth/refresh")
+      ? "refresh"
+      : path.includes("/auth/")
+        ? "auth"
+        : path.includes("/upload")
+          ? "upload"
+          : "general";
+    const limit = (securityConfig.rateLimits as Record<string, number>)[type] || 100;
+    const rl = await checkRateLimit(`proxy:${type}:${ip}`, limit, 60);
     if (!rl.allowed) {
       logSec("RATE_LIMITED", ip, req);
       return new NextResponse(
         JSON.stringify({ error: "تم تجاوز حد الطلبات" }),
         {
           status: 429,
-          headers: { "Content-Type": "application/json", "Retry-After": "60" },
+          headers: {
+            "Content-Type": "application/json",
+            "Retry-After": String(rl.retryAfterSeconds),
+          },
         },
       );
     }

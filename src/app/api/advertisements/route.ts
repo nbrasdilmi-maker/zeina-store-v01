@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { cachedJson } from "@/lib/cache";
 import { requirePermission } from "@/lib/admin-api";
 import { isAdVisible } from "@/lib/ad-visibility";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
@@ -37,9 +38,14 @@ export async function GET(request: NextRequest) {
             if (!guard.ok) return guard.response;
         }
 
-        const ads = await db.advertisement.findMany({
+        const loadAds = () => db.advertisement.findMany({
             orderBy: [{ slot: "asc" }, { createdAt: "desc" }]
         });
+
+        // نسخة الإدارة لا تُخزَّن — والزائر يُحدَّث خلال 30 ثانية كحد أقصى.
+        const ads = showAll
+            ? await loadAds()
+            : await cachedJson("ads:public", 30, loadAds);
         const visible = showAll ? ads : ads.filter((ad) => isAdVisible(ad));
         return NextResponse.json({ advertisements: visible });
     } catch (error) {

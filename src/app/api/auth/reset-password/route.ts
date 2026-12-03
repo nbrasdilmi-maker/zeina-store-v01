@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { verifyCode, hashPassword } from "@/lib/auth";
-import { checkRateLimit, logSecurityEvent } from "@/lib/security";
+import { checkRateLimit, logSecurityEvent, checkPasswordStrength } from "@/lib/security";
 import { revokeAllUserSessions } from "@/lib/session";
 import { z } from "zod";
 
@@ -22,7 +22,7 @@ const resetPasswordSchema = z.object({
   code: z.string().length(6, "الكود يجب أن يكون 6 أرقام"),
   newPassword: z
     .string()
-    .min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+    .min(12, "كلمة المرور يجب أن تكون 12 أحرف على الأقل")
     .max(128),
 });
 
@@ -67,6 +67,15 @@ export async function POST(request: NextRequest) {
     }
 
     const { email, code, newPassword } = parsed.data;
+
+    // SEC-STAGE6: قوة كلمة المرور موحّدة (12+ مع تعقيد) على كل مسارات الإنشاء/إعادة التعيين.
+    const strength = checkPasswordStrength(newPassword);
+    if (!strength.isValid) {
+      return NextResponse.json(
+        { error: "كلمة المرور ضعيفة", details: strength.errors },
+        { status: 400 },
+      );
+    }
 
     const emailRate = await checkRateLimit(
       `reset_email:${emailFingerprint(email)}`,

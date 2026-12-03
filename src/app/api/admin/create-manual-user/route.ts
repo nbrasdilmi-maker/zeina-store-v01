@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { MERCHANT_FREEZE_MESSAGE, MERCHANT_ROLE_FROZEN } from "@/lib/role-freeze";
 import { broadcastUserUpdate } from "@/lib/realtime-server";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
+import { checkPasswordStrength } from "@/lib/security";
 export async function POST(req: Request) {
   try {
     // 1. التحقق من صلاحية إنشاء الحسابات
@@ -54,8 +55,18 @@ export async function POST(req: Request) {
       );
     }
 
+    // SEC-STAGE6: قوة كلمة المرور موحّدة (12+ مع تعقيد) عند إنشاء الحسابات يدوياً.
+    const passwordStr = String(password || "").trim();
+    const strength = checkPasswordStrength(passwordStr);
+    if (!strength.isValid) {
+      return NextResponse.json(
+        { success: false, error: "كلمة المرور ضعيفة" },
+        { status: 400 },
+      );
+    }
+
     // 2. تشفير كلمة المرور باستخدام دالة التشفير الأصلية للمتجر
-    const hashedPassword = await hashPassword(password.trim());
+    const hashedPassword = await hashPassword(passwordStr);
 
     // 4. إنشاء المستخدم في قاعدة البيانات
     const user = await prisma.user.create({

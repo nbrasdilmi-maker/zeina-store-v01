@@ -37,21 +37,13 @@ export function useSearchIndex(active: boolean) {
     setStatus("loading");
     (async () => {
       try {
-        const [productsRes, categoriesRes] = await Promise.all([
-          fetch("/api/products", { cache: "no-store" }),
-          fetch("/api/categories", { cache: "no-store" }),
-        ]);
-        const productsData = productsRes.ok
-          ? await productsRes.json().catch(() => ({ products: [] }))
-          : { products: [] };
-        const categoriesData = categoriesRes.ok
-          ? await categoriesRes.json().catch(() => ({ categories: [] }))
-          : { categories: [] };
+        // M4: طلب واحد إلى نقطة الكتالوج الخاصة بالبحث — نفس حقول buildIndex.
+        const res = await fetch("/api/search-index", { cache: "no-store" });
+        const data = res.ok
+          ? await res.json().catch(() => ({ products: [], categories: [] }))
+          : { products: [], categories: [] };
         if (cancelled) return;
-        const built = buildIndex(
-          productsData.products ?? [],
-          categoriesData.categories ?? categoriesData.tree ?? [],
-        );
+        const built = buildIndex(data.products ?? [], data.categories ?? []);
         indexCache = { index: built, at: Date.now() };
         setIndex(built);
         setStatus("ready");

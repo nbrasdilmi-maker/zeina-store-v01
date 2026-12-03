@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { cachedJson } from "@/lib/cache";
 import { requirePermission } from "@/lib/admin-api";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
 
@@ -34,19 +35,23 @@ async function uniqueSlug(value: string, excludeId?: string): Promise<string> {
 // Global brand list — public, with product counts.
 export async function GET() {
   try {
-    const brands = await db.brand.findMany({
-      include: {
-        _count: { select: { products: true } },
-      },
-      orderBy: { createdAt: "asc" },
+    const data = await cachedJson("brands:public", 300, async () => {
+      const brands = await db.brand.findMany({
+        include: {
+          _count: { select: { products: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      });
+
+      return {
+        brands: brands.map((brand) => ({
+          ...brand,
+          productCount: brand._count.products,
+        })),
+      };
     });
 
-    return NextResponse.json({
-      brands: brands.map((brand) => ({
-        ...brand,
-        productCount: brand._count.products,
-      })),
-    });
+    return NextResponse.json(data);
   } catch (error) {
     console.error("Get brands error:", error);
     return NextResponse.json(

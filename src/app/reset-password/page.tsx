@@ -22,8 +22,8 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setMessage(null);
 
-    if (!/^[a-f0-9]{64}$/.test(token)) {
-      setMessage({ ok: false, text: "صيغة الرمز غير صالحة" });
+    if (!/^(?:[A-HJ-NP-Z2-9]{12}|[a-f0-9]{64})$/.test(token)) {
+      setMessage({ ok: false, text: "صيغة الكود غير صالحة" });
       return;
     }
     if (newPassword.length < 12 || newPassword.length > 128) {
@@ -84,20 +84,20 @@ export default function ResetPasswordPage() {
             إعادة تعيين كلمة المرور
           </CardTitle>
           <p className="text-xs text-[var(--muted-foreground)]">
-            أدخل الرمز الذي أُرسل إليك بالبريد وكلمة المرور الجديدة.
+            انسخ الكود الذي أُرسل إليك بالبريد والصقه هنا، ثم أدخل كلمة المرور الجديدة.
           </p>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="reset-token">رمز إعادة التعيين</Label>
+              <Label htmlFor="reset-token">كود إعادة التعيين</Label>
               <Input
                 id="reset-token"
                 value={token}
                 onChange={(e) => setToken(e.target.value.trim())}
                 dir="ltr"
                 autoComplete="off"
-                placeholder="64 hex characters"
+                placeholder="كود من 12 محرفاً"
                 maxLength={64}
                 required
               />

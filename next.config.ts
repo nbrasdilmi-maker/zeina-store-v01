@@ -41,9 +41,30 @@ const nextConfig = {
                 ],
             },
             {
-                // منع تخزين صفحات الحساب/الإدارة في الوسطيات
-                source: "/api/:path*",
+                // منع تخزين مسارات الحساب/الإدارة/الطلبات في الوسطيات.
+                // تُستثنى نقاط الكتالوج العامة فقط — انظر القاعدتين أدناه.
+                source: "/api/:path((?!products|categories|brands|banners|advertisements|storefront/new-arrivals|search-index).*)",
                 headers: [{ key: "Cache-Control", value: "no-store" }],
+            },
+            {
+                // كتالوج عام (بما فيها فهرس البحث): يُخزَّن 60 ثانية عند الوسيط (Cloudflare) فقط،
+                // والمتصفح يعيد التحقق كل مرة ⇒ لا بيانات قديمة للمستخدم.
+                source: "/api/(products|categories|brands|banners|advertisements|search-index)/:path*",
+                headers: [
+                    {
+                        key: "Cache-Control",
+                        value: "public, max-age=0, s-maxage=60, stale-while-revalidate=30",
+                    },
+                ],
+            },
+            {
+                source: "/api/storefront/new-arrivals/:path*",
+                headers: [
+                    {
+                        key: "Cache-Control",
+                        value: "public, max-age=0, s-maxage=60, stale-while-revalidate=30",
+                    },
+                ],
             },
         ];
     },

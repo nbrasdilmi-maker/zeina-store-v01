@@ -6,8 +6,11 @@ import {
   checkRateLimit,
   recordFailedAttempt,
   clearRateLimit,
+  clearFailedAttempt,
+  getFailedAttemptState,
   logSecurityEvent,
   sanitizeInput,
+  ACCOUNT_DISABLED_MESSAGE,
 } from "@/lib/security";
 import { generateAuthTokens } from "@/lib/auth";
 import { getAccessTtlSeconds, getAbsoluteTtlSeconds } from "@/lib/session";
@@ -81,6 +84,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // قفل المحاولات الفاشلة: لا نتحقق من كلمة المرور أصلاً أثناء القفل.
+    const [ipState, emailState] = await Promise.all([
+      getFailedAttemptState(ip),
+      getFailedAttemptState(sanitizedEmail),
+    ]);
+    if (ipState.locked || emailState.locked) {
+      const retryAfter = Math.max(
+        ipState.retryAfterSeconds,
+        emailState.retryAfterSeconds,
+      );
+      logSecurityEvent({
+        action: "LOGIN_LOCKED",
+        ip,
+        email: sanitizedEmail,
+        userAgent,
+        status: "BLOCKED",
+        details: "Failed-attempt lockout",
+      });
+      return NextResponse.json(
+        {
+          error: "محاولات فاشلة كثيرة. حاولي بعد قليل",
+          lockedUntil: new Date(Date.now() + retryAfter * 1000).toISOString(),
+        },
+        { status: 429 },
+      );
+    }
+
     // Find user
     const user = await db.user.findUnique({
       where: { email: sanitizedEmail },
@@ -117,7 +147,7 @@ export async function POST(request: NextRequest) {
       });
 
       return NextResponse.json(
-        { error: "تم تعطيل حسابك. يرجى التواصل مع الإدارة" },
+        { error: ACCOUNT_DISABLED_MESSAGE },
         { status: 403 },
       );
     }
@@ -156,9 +186,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Clear rate limits on successful login
-    clearRateLimit(ip);
-    clearRateLimit(sanitizedEmail);
+    // Clear rate limits and failed-attempt counters on successful login
+    await Promise.all([
+      clearRateLimit(ip),
+      clearRateLimit(sanitizedEmail),
+      clearFailedAttempt(ip),
+      clearFailedAttempt(sanitizedEmail),
+    ]);
 
     // Generate tokens bound to a tracked device session
     const tokens = await generateAuthTokens(user, {
@@ -177,14 +211,13 @@ export async function POST(request: NextRequest) {
       status: "SUCCESS",
     });
 
-    // Return user data with tokens
+    // SEC: التوكن يُرسل في كوكي HttpOnly فقط — لا يُعاد في جسم الرد كي لا يقرأه أي XSS.
     const { password: _, ...userWithoutPassword } = user;
 
     const response = NextResponse.json({
       success: true,
       message: "تم تسجيل الدخول بنجاح",
       user: userWithoutPassword,
-      token: tokens.accessToken,
       sessionId: tokens.sessionId,
     });
 

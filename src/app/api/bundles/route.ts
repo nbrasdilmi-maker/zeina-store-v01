@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/admin-api";
@@ -19,8 +20,29 @@ const createSchema = z.object({
   endsAt: z.union([z.coerce.date(), z.null()]).optional(),
   durationType: z.string().nullable().optional(),
   durationValue: z.coerce.number().int().nullable().optional(),
+  discountPercent: z.coerce.number().int().min(0).max(100).optional().default(0),
+  mainProductId: z.string().optional(),
   productIds: z.array(z.string()).min(1).max(30),
 });
+
+const bundleInclude = {
+  items: {
+    include: {
+      product: {
+        select: {
+          id: true,
+          name: true,
+          nameAr: true,
+          mainImage: true,
+          price: true,
+          originalPrice: true,
+          stock: true,
+          isActive: true,
+        },
+      },
+    },
+  },
+} as const;
 
 function isVisible(offer: {
   isActive: boolean;
@@ -43,17 +65,26 @@ export async function GET(request: NextRequest) {
       if (!guard.ok) return guard.response;
     }
 
+    const productId = request.nextUrl.searchParams.get("productId");
+    const mainProductId = request.nextUrl.searchParams.get("mainProductId");
+    const where: Prisma.BundleOfferWhereInput = showAll
+      ? {}
+      : { isActive: true, archived: false };
+
+    const itemFilters: Prisma.BundleOfferWhereInput[] = [];
+    if (productId) {
+      itemFilters.push({ items: { some: { productId } } });
+    }
+    if (mainProductId) {
+      itemFilters.push({
+        items: { some: { productId: mainProductId, isPrimary: true } },
+      });
+    }
+    if (itemFilters.length) where.AND = itemFilters;
+
     const offers = await db.bundleOffer.findMany({
-      where: showAll ? undefined : { isActive: true, archived: false },
-      include: {
-        items: {
-          include: {
-            product: {
-              select: { id: true, nameAr: true, mainImage: true, price: true },
-            },
-          },
-        },
-      },
+      where,
+      include: bundleInclude,
       orderBy: { createdAt: "desc" },
     });
 
@@ -78,6 +109,15 @@ export async function POST(request: NextRequest) {
     const body = parsed.data;
     const uniqueIds = [...new Set(body.productIds)];
 
+    if (body.mainProductId && !uniqueIds.includes(body.mainProductId)) {
+      return NextResponse.json(
+        { error: "المنتج الأساسي يجب أن يكون ضمن المنتجات المختارة" },
+        { status: 400 },
+      );
+    }
+    // توافق مع العروض القديمة: أول منتج يصبح أساسياً عند غياب التحديد.
+    const primaryId = body.mainProductId ?? uniqueIds[0];
+
     const offer = await db.$transaction(async (tx) => {
       const created = await tx.bundleOffer.create({
         data: {
@@ -92,10 +132,15 @@ export async function POST(request: NextRequest) {
           endsAt: body.endsAt ?? null,
           durationType: body.durationType ?? null,
           durationValue: body.durationValue ?? null,
+          discountPercent: body.discountPercent,
         },
       });
       await tx.bundleOfferItem.createMany({
-        data: uniqueIds.map((productId) => ({ offerId: created.id, productId })),
+        data: uniqueIds.map((productId) => ({
+          offerId: created.id,
+          productId,
+          isPrimary: productId === primaryId,
+        })),
       });
       return created;
     });
@@ -106,11 +151,23 @@ export async function POST(request: NextRequest) {
       action: AUDIT_ACTIONS.BUNDLE_CREATED,
       targetType: "BundleOffer",
       targetId: offer.id,
-      metadata: { titleAr: offer.titleAr, productCount: uniqueIds.length },
+      metadata: {
+        titleAr: offer.titleAr,
+        productCount: uniqueIds.length,
+        mainProductId: primaryId,
+        discountPercent: body.discountPercent,
+      },
     });
     void broadcastStoreUpdate({ type: "all" });
 
-    return NextResponse.json({ success: true, offer });
+    const createdWithItems = await db.bundleOffer.findUnique({
+      where: { id: offer.id },
+      include: bundleInclude,
+    });
+    return NextResponse.json({
+      success: true,
+      offer: createdWithItems ?? offer,
+    });
   } catch (error) {
     console.error("Create bundle error:", error);
     return NextResponse.json({ error: "حدث خطأ أثناء حفظ العرض" }, { status: 500 });

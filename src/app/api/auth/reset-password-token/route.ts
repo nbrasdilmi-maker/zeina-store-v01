@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   checkRateLimit,
   logSecurityEvent,
+  checkPasswordStrength,
 } from "@/lib/security";
 import {
   consumePasswordResetToken,
@@ -19,7 +20,10 @@ export const dynamic = "force-dynamic";
  */
 const schema = z
   .object({
-    token: z.string().regex(/^[a-f0-9]{64}$/, "صيغة الرمز غير صالحة"),
+    // كود مقروء من 12 محرفاً، مع تقبّل رموز hex القديمة حتى انتهائها.
+    token: z
+      .string()
+      .regex(/^(?:[A-HJ-NP-Z2-9]{12}|[a-f0-9]{64})$/, "صيغة الكود غير صالحة"),
     newPassword: z.string().min(12).max(128),
   })
   .strict();
@@ -47,6 +51,15 @@ export async function POST(request: NextRequest) {
     const parsed = schema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: "بيانات الطلب غير صالحة" }, { status: 400 });
+    }
+
+    // SEC-STAGE6: قوة كلمة المرور موحّدة (12+ مع تعقيد) على كل مسارات الإنشاء/إعادة التعيين.
+    const strength = checkPasswordStrength(parsed.data.newPassword);
+    if (!strength.isValid) {
+      return NextResponse.json(
+        { error: "كلمة المرور ضعيفة", details: strength.errors },
+        { status: 400 },
+      );
     }
 
     // الاستهلاك الذرّي يمنع إعادة استخدام الرمز أو تخمينه بالتوازي.

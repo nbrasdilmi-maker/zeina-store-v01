@@ -8,6 +8,7 @@ import {
     logSecurityEvent,
     sanitizeInput,
     sanitizeObject,
+    MIN_PASSWORD_LENGTH,
 } from "@/lib/security";
 import { createVerificationCode } from "@/lib/auth";
 import { sendVerificationEmail } from "@/lib/email";
@@ -59,7 +60,8 @@ const merchantRegisterSchema = z.object({
     jawaliWallet: z.string().max(50, "رقم المحفظة طويل جداً").optional(),
     transferInfo: z.string().max(200, "معلومات الحوالة طويلة جداً").optional(),
     password: z.string()
-        .min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل"),
+        .min(MIN_PASSWORD_LENGTH, "كلمة المرور يجب أن تكون 12 أحرف على الأقل")
+        .max(128, "كلمة المرور طويلة جداً"),
     confirmPassword: z.string()
         .min(1, "تأكيد كلمة المرور مطلوب"),
 }).refine((data) => data.password === data.confirmPassword, {
