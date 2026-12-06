@@ -148,7 +148,16 @@ export function TickerPanel({
     setBusyId(entry.id);
     try {
       const response = await fetchWithAuth(`/api/news-ticker/${entry.id}`, { method: "DELETE" });
-      if (!response.ok) return toast.error("تعذّر الحذف");
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const retry = response.headers.get("Retry-After");
+        return toast.error(
+          "تعذّر الحذف",
+          retry
+            ? `${data.error || "تم تجاوز حد الطلبات"} — أعد المحاولة بعد ${retry} ثانية`
+            : data.error || `الخادم أعاد ${response.status}`,
+        );
+      }
       toast.success("تم", "تم حذف النص");
       void onRefresh();
     } catch {

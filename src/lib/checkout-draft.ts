@@ -4,7 +4,7 @@
  * لا تحتوي على بيانات مالية حساسة سوى روابط إثباتات الرفع التي يملكها العميل.
  */
 export interface CheckoutDraft {
-  /** مفتاح ثابت لكل محاولة طلب — يمنع إنشاء طلبين عند إعادة المحاولة */
+  /** قديم/للتوافق فقط — المفتاح الفعلي صار في zeina_order_key_<userId> */
   idempotencyKey?: string;
   step?: "details" | "payment";
   paymentMethod?: "transfer" | "wallet" | "cod" | null;
@@ -24,6 +24,37 @@ export interface CheckoutDraft {
 
 function draftKey(userId: string): string {
   return `zeina_checkout_draft_${userId}`;
+}
+
+/**
+ * F2/F3: مفتاح الطلب مشتق من بصمة السلة، لا يُخزَّن كسرّ ولا كتوكن.
+ * التوكنات تبقى في كوكي HttpOnly خارج متناول JavaScript.
+ * ORDER_KEY_STORAGE_PREFIX يُستخدم فقط لتنظيف مفتاح قديم من إصدار سابق.
+ */
+const ORDER_KEY_STORAGE_PREFIX = "zeina_order_key_";
+interface FingerprintItem {
+  /** معرّف ثابت لعنصر السلة — يمنع عودة المفتاح القديم لو أُعيدت إضافة المنتج لاحقاً */
+  id?: string;
+  productId: string;
+  quantity: number;
+  color?: string | null;
+}
+
+/** بصمة غير سرية: تتغيّر فقط بتغيّر السلة أو المستخدم، فتُولّد مفتاحاً جديداً. */
+export function cartFingerprint(userId: string, items: FingerprintItem[]): string {
+  const parts = (items || [])
+    .map(
+      (item) =>
+        `${item.id ?? ""}:${item.productId}:${item.quantity}:${item.color ?? ""}`,
+    )
+    .sort();
+  const raw = `${userId}|${parts.join("|")}`;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
 export function loadCheckoutDraft(userId: string): CheckoutDraft | null {
@@ -59,28 +90,42 @@ export function clearCheckoutDraft(userId: string): void {
   }
 }
 
-const IDEMPOTENCY_KEY_PATTERN = /^[a-f0-9]{32}$/;
-
-/** مفتاح عشوائي قوي (16 بايت) — لا يستخدم Math.random القابل للتخمين. */
-function newIdempotencyKey(): string {
-  if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") {
-    throw new Error("المتصفح لا يدعم توليد مفتاح آمن للطلب");
+/** يُستدعى مع تفريغ السلة لتنظيف أي مفتاح قديم محفوظ من إصدار سابق فقط. */
+export function clearOrderIdempotencyKey(userId: string): void {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    window.localStorage.removeItem(ORDER_KEY_STORAGE_PREFIX + userId);
+  } catch {
+    /* تجاهل */
   }
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function hash32(input: string, seed: number): number {
+  let hash = seed >>> 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
 }
 
 /**
- * مفتاح ثابت لكل محاولة دفع: يُحفظ في المسودة ويُعاد إرساله مع كل محاولة.
- * بعد نجاح الطلب تُحذف المسودة ⇒ يُولَّد مفتاح جديد لمحاولة لاحقة.
+ * F3: المفتاح مشتق من (المستخدم + بصمة السلة) — نفس المدخلات تعطي نفس المفتاح
+ * في كل تبويب وفي كل إعادة محاولة، بلا قراءة/كتابة متنافستين. ليس سراً ولا توكن.
  */
-export function getOrderIdempotencyKey(userId: string): string {
-  const draft = loadCheckoutDraft(userId);
-  if (draft?.idempotencyKey && IDEMPOTENCY_KEY_PATTERN.test(draft.idempotencyKey)) {
-    return draft.idempotencyKey;
+function deriveIdempotencyKey(userId: string, fingerprint: string): string {
+  const raw = `zeina|${userId}|${fingerprint}`;
+  return [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b]
+    .map((seed) => hash32(raw, seed).toString(16).padStart(8, "0"))
+    .join("");
+}
+
+export function getOrderIdempotencyKey(
+  userId: string,
+  items: FingerprintItem[],
+): string {
+  if (typeof window === "undefined" || !userId) {
+    throw new Error("تعذر تجهيز مفتاح الطلب");
   }
-  const key = newIdempotencyKey();
-  saveCheckoutDraft(userId, { ...(draft || {}), idempotencyKey: key });
-  return key;
+  return deriveIdempotencyKey(userId, cartFingerprint(userId, items));
 }

@@ -41,6 +41,7 @@ import { usePaymentOptions } from "./use-payment-options";
 import { PaymentAccountDetails, PaymentAccountGrid } from "./payment-account-grid";
 import {
   clearCheckoutDraft,
+  clearOrderIdempotencyKey,
   getOrderIdempotencyKey,
   loadCheckoutDraft,
   saveCheckoutDraft,
@@ -52,6 +53,7 @@ interface CheckoutDialogProps {
     isOpen: boolean;
     onClose: () => void;
     items: Array<{
+        id?: string;
         productId: string;
         name: string;
         nameAr: string;
@@ -343,7 +345,7 @@ export function CheckoutDialog({
                 },
                 body: JSON.stringify({
                     customerId: effectiveUserId,
-                    idempotencyKey: getOrderIdempotencyKey(effectiveUserId),
+                    idempotencyKey: getOrderIdempotencyKey(effectiveUserId, safeItems),
                     customerName,
                     locationLink,
                     items: safeItems.map(item => ({
@@ -410,6 +412,7 @@ export function CheckoutDialog({
 
                 // 2. تحديث واجهة التطبيق
                 clearCheckoutDraft(effectiveUserId);
+                clearOrderIdempotencyKey(effectiveUserId);
                 setDraftReady(false);
                 setOrderId(data.order.id);
                 setStep("success");

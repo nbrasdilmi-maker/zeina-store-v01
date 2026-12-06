@@ -34,10 +34,11 @@ export function ReviewsMarquee() {
         if (cancelled) return;
         setReviews(fetched);
         // لا تقييمات بعد ⇒ ننتظر ثم نحاول مجدداً حتى يظهر أول تقييم.
-        timer = setTimeout(() => void fetchReviews(), fetched.length ? 30000 : 15000);
+        // التقييمات تتغير نادراً — لا داعي لاستهلاك حصة الـRate كل 15 ثانية.
+        timer = setTimeout(() => void fetchReviews(), fetched.length ? 300_000 : 60_000);
       } catch {
         if (!cancelled) {
-          timer = setTimeout(() => void fetchReviews(), 15000);
+          timer = setTimeout(() => void fetchReviews(), 60_000);
         }
       } finally {
         if (!cancelled) setLoading(false);

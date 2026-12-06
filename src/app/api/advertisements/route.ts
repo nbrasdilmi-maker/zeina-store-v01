@@ -5,6 +5,8 @@ import { cachedJson } from "@/lib/cache";
 import { requirePermission } from "@/lib/admin-api";
 import { isAdVisible } from "@/lib/ad-visibility";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
+import { deleteUnusedMedia } from "@/lib/media-deletion";
+import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
 
 const createAdSchema = z.object({
   title: z.string().optional(),
@@ -100,7 +102,7 @@ export async function POST(req: NextRequest) {
 // 3. حذف إعلان نهائياً
 export async function DELETE(req: NextRequest) {
     try {
-        const guard = await requirePermission(req, "manageAds");
+        const guard = await requirePermission(req, "ads.promos.delete");
         if (!guard.ok) return guard.response;
 
         const { searchParams } = new URL(req.url);
@@ -112,7 +114,7 @@ export async function DELETE(req: NextRequest) {
 
         const existing = await db.advertisement.findUnique({
             where: { id },
-            select: {},
+            select: { titleAr: true, image: true, images: true },
         });
 
         if (!existing) {
@@ -123,8 +125,29 @@ export async function DELETE(req: NextRequest) {
             where: { id }
         });
 
+        const cleanup = await deleteUnusedMedia([
+            existing.image,
+            existing.images,
+        ]);
+        await logAudit({
+            actorId: guard.user.id,
+            actorName: guard.user.name,
+            action: AUDIT_ACTIONS.ADVERTISEMENT_DELETED,
+            targetType: "Advertisement",
+            targetId: id,
+            metadata: {
+                titleAr: existing.titleAr,
+                deletedFiles: cleanup.deleted.length,
+                skippedFiles: cleanup.skipped.length,
+            },
+        });
+
         await broadcastStoreUpdate({ type: "ads" });
-        return NextResponse.json({ success: true, message: "تم حذف الإعلان بنجاح" });
+        return NextResponse.json({
+            success: true,
+            deletedFiles: cleanup.deleted.length,
+            message: "تم حذف الإعلان بنجاح",
+        });
     } catch (error) {
         console.error("Error deleting advertisement:", error);
         return NextResponse.json({ error: "حدث خطأ أثناء حذف الإعلان" }, { status: 500 });

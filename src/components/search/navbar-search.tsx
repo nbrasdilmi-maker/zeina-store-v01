@@ -16,7 +16,6 @@ import { useSearchIndex } from "./use-search-index";
 import {
   highlightTokens,
   normalizeArabic,
-  searchIndex,
   type IndexedCategory,
   type IndexedProduct,
 } from "@/lib/search-engine";
@@ -80,7 +79,12 @@ export function NavbarSearch({ triggerClassName, label }: NavbarSearchProps) {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { index, status } = useSearchIndex(open);
+  const {
+    products: serverProducts,
+    categories: serverCategories,
+    suggestions: serverSuggestions,
+    status,
+  } = useSearchIndex(open, debounced);
 
   /* تأخير البحث (Debounce) */
   useEffect(() => {
@@ -90,10 +94,18 @@ export function NavbarSearch({ triggerClassName, label }: NavbarSearchProps) {
 
   const ready = normalizeArabic(debounced).length >= MIN_CHARS;
 
+  // M4: النتائج من الخادم جاهزة ومصفاة — نأخذ الحدود نفسها للعرض.
   const results = useMemo(() => {
-    if (!index || !ready) return null;
-    return searchIndex(index, debounced, { productLimit: 8, categoryLimit: 4 });
-  }, [index, debounced, ready]);
+    if (!ready) return null;
+    return {
+      products: serverProducts
+        .slice(0, 8)
+        .map((item) => ({ kind: "product" as const, score: 0, item })),
+      categories: serverCategories
+        .slice(0, 4)
+        .map((item) => ({ kind: "category" as const, score: 0, item })),
+    };
+  }, [serverProducts, serverCategories, ready]);
 
   const items = useMemo<FlatItem[]>(() => {
     if (!results) return [];
@@ -190,12 +202,7 @@ export function NavbarSearch({ triggerClassName, label }: NavbarSearchProps) {
   useEffect(() => setMounted(true), []);
 
   /* اقتراحات الفئات (حالة فارغة / لا نتائج) */
-  const suggestions = useMemo(() => {
-    if (!index) return [];
-    return [...index.categories]
-      .sort((a, b) => b.productCount - a.productCount)
-      .slice(0, 5);
-  }, [index]);
+  const suggestions = serverSuggestions;
 
   return (
     <>
@@ -297,8 +304,7 @@ export function NavbarSearch({ triggerClassName, label }: NavbarSearchProps) {
                   <PackageSearch size={26} strokeWidth={1.6} aria-hidden="true" />
                   <p className={styles.emptyTitle}>ابحث في زينة ستور</p>
                   <p className={styles.emptyHint}>
-                    اكتب حرفين على الأقل — الأسماء والفئات والوصف معاً، مع تسامح
-                    بسيط في الأخطاء الإملائية.
+                    اكتب حرفين على الأقل — الأسماء والفئات والوصف ورقم المنتج معاً.
                   </p>
                   {suggestions.length > 0 && (
                     <div className={styles.chips}>

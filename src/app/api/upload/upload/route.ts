@@ -6,6 +6,7 @@ import { verifyAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { saveMediaAsset } from "@/lib/media-storage";
 import { checkRateLimit } from "@/lib/security";
+import sharp from "sharp";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -160,7 +161,6 @@ export async function POST(request: NextRequest) {
     await mkdir(targetDir, { recursive: true });
 
     const fileName = safeFileName(file.name || "file");
-    const absolutePath = path.join(targetDir, fileName);
     const buffer = Buffer.from(await file.arrayBuffer());
 
     // SEC-GUIDE 3: المحتوى يجب أن يطابق MIME المعلن والامتداد الآمن.
@@ -171,9 +171,29 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    await writeFile(absolutePath, buffer);
 
-    const publicPath = `/uploads${relativeDir}/${fileName}`;
+    // H4: تحويل الصور محلياً إلى WebP (أصغر بكثير على الجوال) مع رجوع آمن
+    // للأصل عند أي فشل في التحويل. الفيديو لا يُحوَّل.
+    let storedBuffer: Buffer = buffer;
+    let storedMime: string = file.type;
+    let storedFileName: string = fileName;
+    if (isImage) {
+      try {
+        const converted = await sharp(buffer).rotate().webp({ quality: 80 }).toBuffer();
+        storedBuffer = converted;
+        storedMime = "image/webp";
+        storedFileName = /\.webp$/i.test(fileName)
+          ? fileName
+          : `${fileName.replace(/\.[^.]+$/, "")}.webp`;
+      } catch (error) {
+        console.warn("تعذر تحويل الصورة إلى WebP — سيُحفظ الأصل:", (error as Error)?.message || error);
+      }
+    }
+
+    const absolutePath = path.join(targetDir, storedFileName);
+    await writeFile(absolutePath, storedBuffer);
+
+    const publicPath = `/uploads${relativeDir}/${storedFileName}`;
 
     // تسجيل الأصل في قاعدة البيانات (لإدارة التخزين لاحقاً)
     let assetId: string | null = null;
@@ -182,8 +202,8 @@ export async function POST(request: NextRequest) {
         url: publicPath,
         absolutePath,
         name: file.name,
-        mimeType: file.type,
-        size: file.size,
+        mimeType: storedMime,
+        size: storedBuffer.length,
         kind: isImage ? "IMAGE" : "VIDEO",
         folder: relativeDir,
         uploadedById: user.id,
@@ -199,8 +219,8 @@ export async function POST(request: NextRequest) {
       success: true,
       url: publicPath,
       pathname: publicPath,
-      size: file.size,
-      mimeType: file.type,
+      size: storedBuffer.length,
+      mimeType: storedMime,
       kind: isImage ? "image" : "video",
       assetId,
     });

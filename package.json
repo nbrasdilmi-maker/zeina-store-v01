@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "check": "tsc -p tsconfig.check.json --noEmit --incremental false && eslint src/lib/health-checks.ts src/app/api/health/route.ts src/app/api/admin/health/route.ts",
+    "test": "tsx scripts/test-checkout-fingerprint.ts && tsx scripts/test-url-guard.ts",
     "health:alert": "node deploy/scripts/health-alert.mjs",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",

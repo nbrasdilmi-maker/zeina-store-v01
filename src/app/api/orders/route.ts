@@ -64,13 +64,13 @@ function alreadyOrdered(
 // Validation schemas
 const createOrderSchema = z.object({
   customerId: z.string().min(1, "معرف العميل مطلوب"),
-  // مفتاح عشوائي يرسله المتصفح مع كل محاولة — يمنع طلبين عند النقر المزدوج/إعادة المحاولة.
+  // F1: المفتاح إلزامي لكل طلب — بدونه لا يمكن منع التكرار على الخادم/قاعدة البيانات.
+  // المتصفح يرسله مع كل محاولة؛ غيابه يعني عميلاً غير متوافق أو محاولة تجاوز.
   idempotencyKey: z
     .string()
-    .min(16)
-    .max(64)
-    .regex(/^[a-f0-9-]+$/i, "مفتاح الطلب غير صالح")
-    .optional(),
+    .min(16, "مفتاح الطلب مطلوب أو غير صالح — أعد محاولة الدفع من الصفحة")
+    .max(64, "مفتاح الطلب غير صالح")
+    .regex(/^[a-f0-9-]+$/i, "مفتاح الطلب غير صالح"),
   customerName: z.string().optional(),
   locationLink: z.string().optional(),
   items: z
@@ -155,16 +155,11 @@ export async function GET(request: NextRequest) {
     const customerId = searchParams.get("customerId");
     const agentId = searchParams.get("agentId");
 
-    // H2: تقسيم اختياري — بدون limit تُعاد كل الطلبات كما كانت سابقاً.
+    // H2: تقسيم إلزامي — افتراضي 100 وسقف 100، مع إرجاع بيانات الصفحة.
     const limitParam = searchParams.get("limit") ?? searchParams.get("pageSize");
-    const paginate = limitParam !== null;
-    const limit = paginate
-      ? Math.min(100, Math.max(1, Number(limitParam) || 20))
-      : 0;
-    const page = paginate ? Math.max(1, Number(searchParams.get("page")) || 1) : 1;
-    const paginationArgs: { skip?: number; take?: number } = paginate
-      ? { skip: (page - 1) * limit, take: limit }
-      : {};
+    const limit = Math.min(100, Math.max(1, Number(limitParam) || 100));
+    const page = Math.max(1, Number(searchParams.get("page")) || 1);
+    const paginationArgs = { skip: (page - 1) * limit, take: limit };
 
     // SEC-001: never query the whole table. The scope is derived from the
     // session role and id; client-supplied ids are only honoured for ADMIN.
@@ -230,8 +225,6 @@ export async function GET(request: NextRequest) {
           0,
         ),
       }));
-
-      if (!paginate) return NextResponse.json({ orders: mapped });
 
       const total = await db.order.count({ where });
       return NextResponse.json({
@@ -299,8 +292,6 @@ export async function GET(request: NextRequest) {
           ? decryptData(order.paymentDetails)
           : null,
     }));
-
-    if (!paginate) return NextResponse.json({ orders: decryptedOrders });
 
     const total = await db.order.count({ where });
     return NextResponse.json({
@@ -525,13 +516,15 @@ export async function POST(request: NextRequest) {
     const stockUpdates = [...stockQuantities.entries()].map(
       ([productId, quantity]) => ({ productId, quantity }),
     );
+    // سلة كبيرة جداً تحتاج سقفاً أعلى كي لا تنتهي المهلة قبل خصم كل الكميات.
+    const timeoutCeiling = stockUpdates.length > 40 ? 120_000 : 60_000;
     const transactionTimeout = Math.min(
-      60_000,
+      timeoutCeiling,
       Math.max(20_000, stockUpdates.length * 1_500),
     );
     if (stockUpdates.length > 10) {
       console.warn(
-        `[ORDER] large basket: items=${orderItems.length} updates=${stockUpdates.length}`,
+        `[ORDER] large basket: items=${orderItems.length} updates=${stockUpdates.length} timeout=${transactionTimeout}`,
       );
     }
 

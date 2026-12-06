@@ -12,8 +12,68 @@ const securityConfig = {
   ).split(","),
   // refresh مسار استباقي متكرر لكل جلسة — حدّ مستقل أعلى كي لا يُقفل
   // تجديد الجلسة (وبالتالي جلب الطلبات) بسبب تسجيلات/تحديثات أخرى من نفس IP.
-  rateLimits: { general: 100, auth: 10, refresh: 60, upload: 5 },
+  // حدود منفصلة حسب الغرض — لا يستهلك استطلاع الكتالوج حصة تسجيل الدخول
+  // ولا تُحجب بطاقات لوحة الأدمن بسبب كثرة الطلبات من نفس العنوان.
+  rateLimits: {
+    general: 100,
+    auth: 10,
+    refresh: 60,
+    upload: 5,
+    ai: 10,
+    ordersWrite: 30,
+    read: 300,
+    // عمليات الكتابة من جلسة أدمن مسجّلة — لا تُجوع بسبب كثرة التحديثات
+    adminWrite: 300,
+  },
 };
+
+/** نقاط القراءة التي تُخدم لوحة الأدمن والمتجر — حصتها منفصلة عن الحساسات. */
+const READ_PREFIXES = [
+  "/api/products", "/api/categories", "/api/brands", "/api/banners",
+  "/api/advertisements", "/api/storefront/new-arrivals", "/api/search-index",
+  "/api/stats", "/api/orders", "/api/users", "/api/notifications",
+  "/api/reviews", "/api/governorates", "/api/news-ticker", "/api/me/permissions",
+  "/api/bundles",
+];
+
+type RateGroup =
+  | "general"
+  | "auth"
+  | "refresh"
+  | "upload"
+  | "ai"
+  | "ordersWrite"
+  | "read"
+  | "adminWrite";
+
+/** هل الطلب قادم من جلسة مسجّلة (كوكي HttpOnly أو عميل API خارجي)؟ */
+function hasSessionCredentials(req: NextRequest): boolean {
+  if (req.headers.get("authorization")?.startsWith("Bearer ")) return true;
+  return /(?:^|;\s*)(access_token|token)=/.test(req.headers.get("cookie") || "");
+}
+
+function rateGroupFor(req: NextRequest, path: string): RateGroup {
+  if (path.includes("/auth/refresh")) return "refresh";
+  if (path.includes("/auth/")) return "auth";
+  if (path.includes("/upload")) return "upload";
+  if (path.includes("/ai/")) return "ai";
+  if (path === "/api/orders" && req.method === "POST") return "ordersWrite";
+  if (
+    (req.method === "GET" || req.method === "HEAD") &&
+    READ_PREFIXES.some((prefix) => path.startsWith(prefix))
+  ) {
+    return "read";
+  }
+  // الكتابة من مستخدم مسجّل (حذف/تعديل/إضافة لوحة) لها سلة أوسع من الزائر.
+  // المسارات الحساسة (طلبات/دخول/رفع/ذكاء اصطناعي) صُنّفت أعلاه first.
+  if (
+    ["POST", "PUT", "PATCH", "DELETE"].includes(req.method) &&
+    hasSessionCredentials(req)
+  ) {
+    return "adminWrite";
+  }
+  return "general";
+}
 // حظر مؤقت (15 دقيقة) بدل حظر دائم — يمنع إقفال المتجر بالكامل بسبب خطأ تصنيف.
 const blockedIPs = new Map<string, number>();
 const BLOCK_TTL_MS = 15 * 60 * 1000;
@@ -74,6 +134,29 @@ export default async function proxy(req: NextRequest) {
 
   // Development mode - secure CORS (no wildcard with credentials)
   if (process.env.NODE_ENV === "development") {
+    // توافق البيئات: الحد نفسه يعمل في التطوير أيضاً، باستثناء فحوص الصحة،
+    // كي لا يظهر خلل «يعمل محلياً ويفشل في الحاوية» مجدداً.
+    if (
+      path.startsWith("/api/") &&
+      path !== "/api/health" &&
+      path !== "/api/admin/health"
+    ) {
+      const group = rateGroupFor(req, path);
+      const limit = securityConfig.rateLimits[group];
+      const rl = await checkRateLimit(`proxy:${group}:${ip}`, limit, 60);
+      if (!rl.allowed) {
+        return new NextResponse(
+          JSON.stringify({ error: "تم تجاوز حد الطلبات" }),
+          {
+            status: 429,
+            headers: {
+              "Content-Type": "application/json",
+              "Retry-After": String(rl.retryAfterSeconds),
+            },
+          },
+        );
+      }
+    }
     const res = NextResponse.next();
     if (path.startsWith("/api/")) {
       const origin = req.headers.get("origin");
@@ -147,17 +230,17 @@ export default async function proxy(req: NextRequest) {
     }
   }
 
-  // Rate limiting for API — Redis مشترك بين كل نسخ PM2 (بديل ذاكرة عند تعطله)
-  if (path.startsWith("/api/")) {
-    const type = path.includes("/auth/refresh")
-      ? "refresh"
-      : path.includes("/auth/")
-        ? "auth"
-        : path.includes("/upload")
-          ? "upload"
-          : "general";
-    const limit = (securityConfig.rateLimits as Record<string, number>)[type] || 100;
-    const rl = await checkRateLimit(`proxy:${type}:${ip}`, limit, 60);
+  // فحوص الصحة لا تُعدّ طلبات مستخدم — استثناؤها يمنع وسم الحاوية بـunhealthy
+  // عندما يستهلك مصدرٌ آخر حدّ مجموعة أخرى من نفس العنوان.
+  const isHealthProbe = path === "/api/health" || path === "/api/admin/health";
+
+  // Rate limiting for API — Redis مشترك بين كل نسخ PM2 (بديل ذاكرة عند تعطله).
+  // كل مجموعة مفتاحها الخاص ⇒ لا تأكل نقاط الكتالوج حصة تسجيل الدخول،
+  // ولا تُجوع نقاط لوحة الأدمن بسبب استطلاع التقييمات/الإشعارات.
+  if (!isHealthProbe && path.startsWith("/api/")) {
+    const group = rateGroupFor(req, path);
+    const limit = (securityConfig.rateLimits as Record<RateGroup, number>)[group];
+    const rl = await checkRateLimit(`proxy:${group}:${ip}`, limit, 60);
     if (!rl.allowed) {
       logSec("RATE_LIMITED", ip, req);
       return new NextResponse(

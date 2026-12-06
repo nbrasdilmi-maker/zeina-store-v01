@@ -284,7 +284,16 @@ export function BundlesPanel({
     setBusyId(offer.id);
     try {
       const response = await fetchWithAuth(`/api/bundles/${offer.id}`, { method: "DELETE" });
-      if (!response.ok) return toast.error("تعذّر الحذف");
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const retry = response.headers.get("Retry-After");
+        return toast.error(
+          "تعذّر الحذف",
+          retry
+            ? `${data.error || "تم تجاوز حد الطلبات"} — أعد المحاولة بعد ${retry} ثانية`
+            : data.error || `الخادم أعاد ${response.status}`,
+        );
+      }
       toast.success("تم", "تم حذف العرض");
       void onRefresh();
     } catch {

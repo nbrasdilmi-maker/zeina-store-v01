@@ -1,0 +1,80 @@
+/* ChromaRail — صف أفقي فاخر بهوية زينة (برتقالي مرجاني على فحمي دافئ) */
+
+.rail {
+  position: relative;
+  width: 100%;
+}
+
+.track {
+  --visible-count: 3;
+  --gap: 12px;
+  display: flex;
+  gap: var(--gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 6px 2px 18px;
+  overscroll-behavior-x: contain;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  scroll-behavior: auto;
+  user-select: none;
+}
+
+.dragging .shell {
+  pointer-events: none;
+}
+
+.shell {
+  --chroma-mx: 50%;
+  --chroma-my: 50%;
+  --chroma-glow: 0;
+  position: relative;
+  flex: 0 0 calc((100% - (var(--visible-count) - 1) * var(--gap)) / var(--visible-count));
+  min-width: 0;
+  scroll-snap-align: start;
+  border-radius: 20px;
+}
+
+.shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: var(--chroma-glow);
+  transition: opacity 0.35s ease;
+  background: radial-gradient(
+    circle at var(--chroma-mx) var(--chroma-my),
+    rgba(240, 106, 62, 0.55),
+    transparent 58%
+  );
+  mix-blend-mode: screen;
+}
+
+.shell > * {
+  display: block;
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    scroll-behavior: auto;
+  }
+
+  .shell::after {
+    transition: none;
+  }
+}

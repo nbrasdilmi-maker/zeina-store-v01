@@ -11,6 +11,12 @@ import { createHash, randomBytes } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { db } from "./db";
 import { generateAccessToken, logSecurityEvent, verifyToken } from "./security";
+import {
+  forgetAllSessions,
+  forgetSession,
+  peekActiveSession,
+  rememberActiveSession,
+} from "./session-cache";
 
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -289,6 +295,9 @@ export async function verifySessionActivity(
 ): Promise<{ active: boolean }> {
   if (!sessionId) return { active: false };
 
+  // H3: إجابة إيجابية حديثة تكفي؛ لا يوجد كاش للرفض أبداً (Fail-Closed).
+  if (peekActiveSession(sessionId)) return { active: true };
+
   const session = await db.session.findUnique({
     where: { sessionId },
     include: { user: { select: { role: true } } },
@@ -316,6 +325,7 @@ export async function verifySessionActivity(
     });
   }
 
+  rememberActiveSession(sessionId);
   return { active: true };
 }
 

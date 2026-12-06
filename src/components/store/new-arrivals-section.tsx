@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { ChevronLeft, Sparkles } from "lucide-react";
 import { ProductCard } from "./product-card";
-import { ProductCylinder } from "./product-cylinder";
+import { DepthCarousel } from "./depth-carousel";
 
 export interface NewArrivalsConfig {
   enabled: boolean;
@@ -147,23 +147,36 @@ export function NewArrivalsSection({
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-[#C9A962]/70 to-transparent"
           />
 
-          <div className="relative z-10">
-            <ProductCylinder label="منتجات وصل حديثاً">
-              {products.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  categoryTitle={product.category?.nameAr || "وصل حديثاً"}
-                  variants={reduceMotion ? undefined : itemVariants}
-                  onOpen={onOpenProduct}
-                  onAddToCart={onAddToCart}
-                  onWhatsApp={onWhatsApp}
-                  onToggleWishlist={onToggleWishlist}
-                  isInWishlist={isInWishlist}
-                  showToast={showToast}
-                />
-              ))}
-            </ProductCylinder>
+          <div className="relative z-10 h-[460px] md:h-[520px]">
+            <span className="pointer-events-none absolute inset-x-0 top-3 z-[3001] text-center text-xs font-semibold uppercase tracking-[0.22em] text-[#C9A962]">
+              منتجات وصل حديثاً
+            </span>
+            <DepthCarousel
+              items={products.map((product) => ({
+                image: product.mainImage,
+                alt: product.nameAr,
+                product,
+              }))}
+              renderItem={(item) => {
+                const product = item.product as NewArrivalsProduct;
+                return (
+                  <div className="h-full w-full overflow-hidden rounded-[22px] [&>div]:!w-full">
+                    <ProductCard
+                      product={product}
+                      categoryTitle={product.category?.nameAr || "وصل حديثاً"}
+                      variants={reduceMotion ? undefined : itemVariants}
+                      onOpen={onOpenProduct}
+                      onAddToCart={onAddToCart}
+                      onWhatsApp={onWhatsApp}
+                      onToggleWishlist={onToggleWishlist}
+                      isInWishlist={isInWishlist}
+                      showToast={showToast}
+                    />
+                  </div>
+                );
+              }}
+              label="منتجات وصل حديثاً"
+            />
           </div>
         </motion.div>
       </div>

@@ -81,8 +81,9 @@ interface Product {
   isFeatured: boolean;
   categoryId?: string | null;
   brandId?: string | null;
-  colors?: string;
-  sizes?: string;
+  // L3: الخادم يعيد Json (مصفوفة/كائن) أو نصاً قديماً — كلاهما مقبول هنا.
+  colors?: string | unknown[] | Record<string, unknown> | null;
+  sizes?: string | unknown[] | Record<string, unknown> | null;
   videoUrl?: string;
   featuresAr?: string;
   usageAr?: string;
@@ -203,6 +204,7 @@ export function ProductFormDialog({
   const [isUploadingImages, setIsUploadingImages] = useState(false);
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
+  const [aiSources, setAiSources] = useState<Array<{ title: string; uri: string }>>([]);
   const [selectedColors, setSelectedColors] = useState<unknown[]>([]);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
   const [newColorName, setNewColorName] = useState("");
@@ -225,6 +227,7 @@ export function ProductFormDialog({
 
   useEffect(() => {
     if (!isOpen) return;
+    setAiSources([]);
 
     if (selectedProduct) {
       const images = uniqueImages([
@@ -244,11 +247,21 @@ export function ProductFormDialog({
         brandId: selectedProduct.brandId || "",
         isFeatured: selectedProduct.isFeatured,
         isActive: selectedProduct.isActive,
-        colors: selectedProduct.colors || "",
+        colors:
+          typeof selectedProduct.colors === "string"
+            ? selectedProduct.colors
+            : selectedProduct.colors
+              ? JSON.stringify(selectedProduct.colors)
+              : "",
         images: JSON.stringify(images),
         inStock: selectedProduct.inStock ?? true,
         estimatedDays: selectedProduct.estimatedDays?.toString() || "",
-        sizes: selectedProduct.sizes || "",
+        sizes:
+          typeof selectedProduct.sizes === "string"
+            ? selectedProduct.sizes
+            : selectedProduct.sizes
+              ? JSON.stringify(selectedProduct.sizes)
+              : "",
         videoUrl: selectedProduct.videoUrl || "",
         featuresAr: selectedProduct.featuresAr || "",
         usageAr: selectedProduct.usageAr || "",
@@ -257,7 +270,11 @@ export function ProductFormDialog({
 
       try {
         setSelectedColors(
-          selectedProduct.colors ? JSON.parse(selectedProduct.colors) : [],
+          selectedProduct.colors
+            ? typeof selectedProduct.colors === "string"
+              ? JSON.parse(selectedProduct.colors)
+              : selectedProduct.colors
+            : [],
         );
       } catch {
         setSelectedColors([]);
@@ -265,11 +282,17 @@ export function ProductFormDialog({
 
       try {
         const parsedSizes = selectedProduct.sizes
-          ? JSON.parse(selectedProduct.sizes)
+          ? typeof selectedProduct.sizes === "string"
+            ? JSON.parse(selectedProduct.sizes)
+            : selectedProduct.sizes
           : [];
         setSelectedSizes(Array.isArray(parsedSizes) ? parsedSizes : []);
       } catch {
-        setSelectedSizes(selectedProduct.sizes ? [selectedProduct.sizes] : []);
+        setSelectedSizes(
+          typeof selectedProduct.sizes === "string" && selectedProduct.sizes
+            ? [selectedProduct.sizes]
+            : [],
+        );
       }
     } else {
       setForm({
@@ -491,6 +514,7 @@ export function ProductFormDialog({
     }
 
     setIsGeneratingAI(true);
+    setAiSources([]);
     try {
       const token = getAuthToken();
       const response = await fetch("/api/ai/generate-product-details", {
@@ -518,10 +542,20 @@ export function ProductFormDialog({
         description: aiData.descriptionEn || current.description,
         featuresAr: aiData.featuresAr || current.featuresAr,
         usageAr: aiData.usageAr || current.usageAr,
-        price: aiData.priceEstimate
-          ? aiData.priceEstimate.toString()
-          : current.price,
+        ingredientsAr: aiData.ingredientsAr || current.ingredientsAr,
       }));
+
+      setAiSources(
+        Array.isArray(aiData.sources)
+          ? aiData.sources.filter(
+              (s: unknown): s is { title: string; uri: string } =>
+                !!s &&
+                typeof (s as { uri?: unknown }).uri === "string" &&
+                ((s as { uri: string }).uri.startsWith("http://") ||
+                  (s as { uri: string }).uri.startsWith("https://")),
+            )
+          : [],
+      );
 
       toast({
         title: "تم التوليد",
@@ -815,6 +849,28 @@ export function ProductFormDialog({
               الصور: JPG / PNG / WebP، بحد أقصى 5 ميجابايت لكل صورة. الصورة
               الأولى تُعيّن رئيسية تلقائياً ويمكن تغييرها.
             </p>
+
+            {aiSources.length > 0 && (
+              <div className="rounded-xl border border-[var(--z-border-gold)] bg-[var(--z-accent-soft)] p-3">
+                <p className="mb-1.5 text-[11px] font-medium text-[var(--z-accent-strong)]">
+                  مصادر ويب مقترحة للمراجعة قبل الاعتماد:
+                </p>
+                <ul className="space-y-1">
+                  {aiSources.map((source) => (
+                    <li key={source.uri} className="truncate">
+                      <a
+                        href={source.uri}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] text-[var(--z-text-muted)] underline decoration-dotted underline-offset-2 hover:text-[var(--z-accent-strong)]"
+                      >
+                        {source.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {galleryImages.length > 0 && (
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">

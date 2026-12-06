@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { deleteBlobImage } from "@/lib/blob-server";
 import { requireMerchant } from "@/lib/merchant-auth";
+import { parseJsonField } from "@/lib/product-json";
 
 export const dynamic = "force-dynamic";
 
@@ -133,7 +134,7 @@ export async function PUT(request: NextRequest) {
         mainImage: updateData.mainImage,
         stock: updateData.stock ? parseInt(updateData.stock) : undefined,
         sku: updateData.sku,
-        colors: updateData.colors,
+        colors: parseJsonField(updateData.colors),
         inStock: updateData.inStock,
         estimatedDays: updateData.estimatedDays
           ? parseInt(updateData.estimatedDays)

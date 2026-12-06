@@ -36,8 +36,9 @@ import {
 import { IslandNavbar } from "@/components/layout/island-navbar";
 import { RoutineBundleSection } from "@/components/store/routine-bundle-section";
 import { ProductCylinder } from "@/components/store/product-cylinder";
+import { ProductCard } from "@/components/store/product-card";
 import { AdSlot } from "@/components/store/ad-slot";
-import { Footer } from "@/components/layout/footer";
+import { MeadowFooter } from "@/components/layout/meadow-footer";
 import { AuthModals } from "@/components/auth/auth-modals";
 import { CartPanel } from "@/components/cart/cart-panel";
 import { CheckoutDialog } from "@/components/checkout/checkout-dialog";
@@ -114,7 +115,11 @@ export default function ProductDetailPage() {
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedColor, setSelectedColor] = useState<string | null>(null); // أضف هذا السطر
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [user, setUser] = useState<UserData | null>(null);
+  const [user, setUser] = useState<UserData | null>(() => {
+    if (typeof window === "undefined") return null;
+    const savedUser = localStorage.getItem("user");
+    return savedUser ? (JSON.parse(savedUser) as UserData) : null;
+  });
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -149,19 +154,6 @@ export default function ProductDetailPage() {
     return () => window.removeEventListener(STORE_UPDATED_EVENT, handler);
   }, [productId]);
 
-
-  useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
-  }, []);
-
-
-  useEffect(() => {
-    fetchProduct();
-    fetchReviews();
-  }, [productId]);
 
   const fetchProduct = async () => {
     setIsLoading(true);
@@ -202,6 +194,13 @@ export default function ProductDetailPage() {
       console.error("Error fetching reviews:", error);
     }
   };
+
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      fetchProduct();
+      fetchReviews();
+    });
+  }, [productId]);
 
   const handleSubmitReview = async () => {
     if (!user) {
@@ -1208,50 +1207,33 @@ export default function ProductDetailPage() {
                 layout="focused"
               >
                 {relatedProducts.map((item) => (
-                  <Link
+                  <ProductCard
                     key={item.id}
-                    href={`/products/${item.id}`}
-                    className="block h-full"
-                  >
-                    <Card className="overflow-hidden border-0 shadow-[0_16px_40px_-24px_rgba(30,30,30,0.45)] hover:shadow-[0_24px_56px_-26px_rgba(30,30,30,0.6)] transition-all cursor-pointer bg-[#FFF7F0] rounded-2xl">
-                      <div className="relative aspect-square overflow-hidden">
-                        <OptimizedImage
-                          src={item.mainImage}
-                          alt={item.nameAr}
-                          fill
-                          sizes="(max-width: 767px) 100vw, 33vw"
-                          className="object-cover hover:scale-110 transition-transform duration-500"
-                        />
-                        {item.isFeatured && (
-                          <Badge className="absolute top-2 right-2 bg-gradient-to-r from-[#C9A962] to-[#B8956E] text-white">
-                            مميز
-                          </Badge>
-                        )}
-                      </div>
-                      <CardContent className="p-4">
-                        <p className="text-xs text-[#8B7355]">
-                          {item.category?.nameAr}
-                        </p>
-                        <h3 className="font-semibold text-sm text-[#3D3021] line-clamp-1">
-                          {item.nameAr}
-                        </h3>
-                        <div className="mt-1 flex items-center justify-between gap-2">
-                          <p className="font-bold text-[#8B7355]">
-                            {formatPrice(item.price)}
-                          </p>
-                          <button
-                            type="button"
-                            aria-label={`إضافة ${item.nameAr} إلى السلة`}
-                            disabled={item.stock <= 0}
-                            onClick={(event) => handleQuickAddRelated(item, event)}
-                            className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#F1D89C]/60 bg-gradient-to-br from-[#D9BB76] via-[#C9A962] to-[#A98245] text-[#FFF9EC] shadow-[0_5px_14px_rgba(91,67,25,0.25)] transition-all hover:scale-110 hover:shadow-[0_8px_20px_rgba(91,67,25,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A962] disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
+                    product={{
+                      id: item.id,
+                      name: item.name,
+                      nameAr: item.nameAr,
+                      price: item.price,
+                      originalPrice: item.originalPrice,
+                      mainImage: item.mainImage,
+                      stock: item.stock,
+                      isFeatured: item.isFeatured,
+                    }}
+                    categoryTitle={item.category?.nameAr || "منتجات مشابهة"}
+                    actions={{ wishlist: false, whatsapp: false }}
+                    onOpen={(id) => router.push(`/products/${id}`)}
+                    onAddToCart={(p, e) =>
+                      handleQuickAddRelated(
+                        p as RelatedProduct,
+                        e as MouseEvent<HTMLButtonElement>,
+                      )
+                    }
+                    onWhatsApp={() => {}}
+                    onToggleWishlist={() => {}}
+                    isInWishlist={() => false}
+                    showToast={() => {}}
+                    cartDisabled={item.stock <= 0}
+                  />
                 ))}
               </ProductCylinder>
               <div className="mt-6">
@@ -1264,7 +1246,7 @@ export default function ProductDetailPage() {
 
       
 
-      <Footer />
+      <MeadowFooter />
     </div>
   );
 }

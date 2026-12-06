@@ -50,35 +50,25 @@ export function AdsManager() {
         fetchWithAuth("/api/bundles?all=true", { cache: "no-store" }),
         fetchWithAuth("/api/news-ticker?all=true", { cache: "no-store" }),
       ]);
+      // عند فشل جلب مؤقت (429/شبكة) نبقي آخر قائمة ناجحة كما هي
+      // بدل تصفيرها — الاختفاء الكاذب أضرّ من عرض نسخة أقدم لدقائق.
       if (bannerRes.ok) {
         const data = await bannerRes.json();
         setBanners(data.banners || []);
-      } else {
-        setBanners([]);
       }
       if (promoRes.ok) {
         const data = await promoRes.json();
         setPromos(data.advertisements || []);
-      } else {
-        setPromos([]);
       }
       if (bundleRes.ok) {
         const data = await bundleRes.json();
         setBundles(data.offers || []);
-      } else {
-        setBundles([]);
       }
       if (tickerRes.ok) {
         const data = await tickerRes.json();
         setTicker(data.entries || []);
-      } else {
-        setTicker([]);
       }
     } catch {
-      setBanners([]);
-      setPromos([]);
-      setBundles([]);
-      setTicker([]);
       if (!silent) toast.error("خطأ", "تعذّر جلب بيانات واجهة المتجر");
     } finally {
       setLoading(false);

@@ -7,6 +7,28 @@
  * - أي إضافة لـ Access-Control-Allow-Origin: * مع Allow-Credentials: true
  *   تسمح لأي موقع بقراءة استجابات الـ API带着 الكوكيز (سرقة جلسة).
  */
+/**
+ * D1: نسخ الكتالوج المصادَق عليها (all=true أو كوكي جلسة أو Bearer)
+ * لا تُخزَّن عند أي وسيط؛ نسخة الزائر المجهول وحدها تُخزَّن 60 ثانية.
+ */
+const PRIVATE_NO_STORE = [{ key: "Cache-Control", value: "private, no-store" }];
+const CATALOG_CACHE = [
+    {
+        key: "Cache-Control",
+        value: "public, max-age=0, s-maxage=60, stale-while-revalidate=30",
+    },
+];
+const CATALOG_SOURCES = [
+    "/api/(products|categories|brands|banners|advertisements|search-index)/:path*",
+    "/api/storefront/new-arrivals/:path*",
+];
+const AUTH_VARIANT_CONDITIONS = [
+    { type: "query", key: "all", value: "true" },
+    { type: "cookie", key: "access_token" },
+    { type: "cookie", key: "token" },
+    { type: "header", key: "authorization" },
+];
+
 const nextConfig = {
     typescript: {
         ignoreBuildErrors: false,
@@ -46,25 +68,26 @@ const nextConfig = {
                 source: "/api/:path((?!products|categories|brands|banners|advertisements|storefront/new-arrivals|search-index).*)",
                 headers: [{ key: "Cache-Control", value: "no-store" }],
             },
+            // D1: النسخ المصادَق عليها / نسخة all=true تُوسَم private دائماً،
+            // قبل أي قاعدة كاش عامة (ترتيب القواعد: الأخص أولاً).
+            ...CATALOG_SOURCES.flatMap((source) =>
+                AUTH_VARIANT_CONDITIONS.map((has) => ({
+                    source,
+                    has: [has],
+                    headers: PRIVATE_NO_STORE,
+                })),
+            ),
             {
-                // كتالوج عام (بما فيها فهرس البحث): يُخزَّن 60 ثانية عند الوسيط (Cloudflare) فقط،
+                // كتالوج عام فقط (زائر مجهول بلا all=true): يُخزَّن 60 ثانية عند الوسيط،
                 // والمتصفح يعيد التحقق كل مرة ⇒ لا بيانات قديمة للمستخدم.
-                source: "/api/(products|categories|brands|banners|advertisements|search-index)/:path*",
-                headers: [
-                    {
-                        key: "Cache-Control",
-                        value: "public, max-age=0, s-maxage=60, stale-while-revalidate=30",
-                    },
-                ],
+                source: CATALOG_SOURCES[0],
+                missing: AUTH_VARIANT_CONDITIONS,
+                headers: CATALOG_CACHE,
             },
             {
-                source: "/api/storefront/new-arrivals/:path*",
-                headers: [
-                    {
-                        key: "Cache-Control",
-                        value: "public, max-age=0, s-maxage=60, stale-while-revalidate=30",
-                    },
-                ],
+                source: CATALOG_SOURCES[1],
+                missing: AUTH_VARIANT_CONDITIONS,
+                headers: CATALOG_CACHE,
             },
         ];
     },

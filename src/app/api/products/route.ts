@@ -9,6 +9,7 @@ import { deleteBlobImage } from "@/lib/blob-server";
 import { verifyAuth } from "@/lib/auth";
 import { requirePermission } from "@/lib/admin-api";
 import { ownershipError, resolveProductWriter } from "@/lib/product-auth";
+import { parseJsonField } from "@/lib/product-json";
 
 const productSchema = z
   .strictObject({
@@ -29,8 +30,12 @@ const productSchema = z
     isFeatured: z.boolean().optional(),
     // يرسله نموذج المنتج الحالي؛ مقبول ومُهمَل كما كان سابقاً.
     isActive: z.boolean().optional(),
-    colors: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
-    sizes: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+    colors: z
+      .union([z.string(), z.array(z.unknown()), z.record(z.string(), z.unknown()), z.null()])
+      .optional(),
+    sizes: z
+      .union([z.string(), z.array(z.unknown()), z.record(z.string(), z.unknown()), z.null()])
+      .optional(),
     videoUrl: z.string().nullable().optional(),
     featuresAr: z.string().nullable().optional(),
     usageAr: z.string().nullable().optional(),
@@ -39,6 +44,7 @@ const productSchema = z
     estimatedDays: z.union([z.coerce.number().int(), z.null()]).optional(),
   });
 
+/** يُستخدم لـ images (حقل نصي) فقط — colors/sizes صارا Json عبر parseJsonField. */
 function serialize(
   value: string | string[] | Record<string, unknown> | undefined,
 ): string | undefined {
@@ -63,13 +69,11 @@ export async function GET(request: NextRequest) {
     const inStock = searchParams.get("inStock");
     const sort = searchParams.get("sort");
 
-    // H2: تقسيم اختياري متوافق للخلف — بدون limit لا يتغيّر شيء إطلاقاً.
+    // H2: تقسيم إلزامي — حد أقصى 100 وافتراضي 100 كي لا تختفي منتجات
+    // من الواجهات التي لم تضف بعد زر «الصفحة التالية».
     const limitParam = searchParams.get("limit") ?? searchParams.get("pageSize");
-    const paginate = limitParam !== null;
-    const limit = paginate
-      ? Math.min(100, Math.max(1, Number(limitParam) || 20))
-      : 0;
-    const page = paginate ? Math.max(1, Number(searchParams.get("page")) || 1) : 1;
+    const limit = Math.min(100, Math.max(1, Number(limitParam) || 100));
+    const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
     // N-1A-02: "all=true" ليس للزائر؛ الإدارة ترى الكل، والتاجر متجره فقط.
     const wantsAll = all === "true";
@@ -185,20 +189,20 @@ export async function GET(request: NextRequest) {
           },
         },
         orderBy,
-        ...(paginate ? { skip: (page - 1) * limit, take: limit } : {}),
+        skip: (page - 1) * limit,
+        take: limit,
       });
 
-    // الزائر فقط يستفيد من الكاش — المستخدم المسجّل يمرّ إلى DB كما كان.
+    // C1b: النسخة العامة (!wantsAll) لا تعتمد على المستخدم إطلاقاً ⇒
+    // كاش مشترك واحد للزائر والمسجّل. نسخة all=true تبقى بلا كاش دائماً.
     const products =
-      !authUser && !wantsAll
+      !wantsAll
         ? await cachedJson(
             `products:${request.nextUrl.search}`,
             60,
             loadProducts,
           )
         : await loadProducts();
-
-    if (!paginate) return NextResponse.json({ products });
 
     const total = await db.product.count({ where });
     return NextResponse.json({
@@ -293,8 +297,8 @@ export async function POST(request: NextRequest) {
         merchantId: writer.merchantId,
         agentId,
         isFeatured: body.isFeatured ?? false,
-        colors: serialize(body.colors),
-        sizes: serialize(body.sizes),
+        colors: parseJsonField(body.colors),
+        sizes: parseJsonField(body.sizes),
         videoUrl: body.videoUrl,
         featuresAr: body.featuresAr,
         usageAr: body.usageAr,

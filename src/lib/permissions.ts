@@ -374,8 +374,30 @@ export function serializePermissions(list: string[]): string {
   return JSON.stringify(unique);
 }
 
+/**
+ * توافق عكسي: المفتاح التفصيلي الجديد يقبل الصلاحية الأب القديمة.
+ * يمنع انقطاع عمليات الحذف لموظف يملك المفتاح القديم فقط.
+ */
+const LEGACY_PERMISSION_ALIASES: Record<string, string[]> = {
+  "ads.banners.create": ["manageBanners"],
+  "ads.banners.update": ["manageBanners"],
+  "ads.banners.delete": ["manageBanners"],
+  "ads.banners.toggle": ["manageBanners"],
+  "ads.promos.create": ["manageAds"],
+  "ads.promos.update": ["manageAds"],
+  "ads.promos.delete": ["manageAds"],
+  "ads.promos.toggle": ["manageAds"],
+  "ads.bundles.create": ["manageBundles"],
+  "ads.bundles.update": ["manageBundles"],
+  "ads.bundles.delete": ["manageBundles"],
+  "ads.bundles.toggle": ["manageBundles"],
+  "ads.bundles.archive": ["manageBundles"],
+  "storage.delete": ["manageStorage"],
+};
+
 export function hasPermission(list: string[], key: string): boolean {
-  return list.includes(key);
+  if (list.includes(key)) return true;
+  return (LEGACY_PERMISSION_ALIASES[key] ?? []).some((alias) => list.includes(alias));
 }
 
 /** يجمع الصلاحيات حسب المجموعة للعرض */

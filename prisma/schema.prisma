@@ -189,8 +189,8 @@ model Product {
   isFeatured    Boolean @default(false)
 
   // ==================== حقول الخطة الفخمة للتطوير ====================
-  colors   String? // JSON: سيحفظ الاسم وكود اللون [{name: "أحمر", hex: "#FF0000"}]
-  sizes    String? // JSON: سيحفظ المقاسات أو الأحجام ["S", "M", "L"] أو ["50ml", "100ml"]
+  colors   Json? // L3: [{name: "أحمر", hex: "#FF0000"}] — قاعدة البيانات تتحقق من الشكل
+  sizes    Json? // L3: ["S", "M", "L"] أو ["50ml", "100ml"]
   videoUrl String? // رابط فيديو ريلز انستقرام أو يوتيوب (اختياري)
 
   // حقول الأكورديون (المحتوى الفخم)
@@ -228,6 +228,10 @@ model Product {
   @@index([isFeatured, isActive])
   @@index([agentId])
   @@index([merchantId])
+  // H1: فهارس GIN للبحث النصي بـILIKE (pg_trgm)
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([nameAr(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("products")
 }
 
@@ -454,6 +458,9 @@ model Notification {
   createdAt DateTime         @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // H1: جلب إشعارات المستخدم بترتيب زمني دون فحص كامل للجدول
+  @@index([userId, createdAt])
 
   @@map("notifications")
 }
@@ -782,4 +789,25 @@ model AuditLog {
   @@index([actorId])
   @@index([action])
   @@map("audit_logs")
+}
+
+// ==================== Notification Jobs (C2: دفتر إشعارات دائم) ====================
+// كل إشعار طلب يُحفظ هنا أولاً ثم يُرسل من المعالج — إعادة تشغيل الحاوية لا تُفقده.
+// kind: "notify" (جرس + لحظي + Push لمستخدم واحد) | "email" (بريد مسؤول واحد).
+// status: PENDING | PROCESSING | DONE | FAILED. لا تُخزَّن أي أسرار هنا.
+model NotificationJob {
+  id        String   @id @default(cuid())
+  kind      String
+  orderId   String
+  userId    String?
+  payload   String // JSON: رسالة/بريد فقط — بلا توكنات أو أسرار
+  status    String   @default("PENDING")
+  attempts  Int      @default(0)
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([orderId])
+  @@map("notification_jobs")
 }

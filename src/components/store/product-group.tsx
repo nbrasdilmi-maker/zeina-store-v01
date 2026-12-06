@@ -5,7 +5,7 @@ import { Sparkles, ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 import { ProductCard } from "./product-card";
-import { ProductCylinder } from "./product-cylinder";
+import { DepthCarousel } from "./depth-carousel";
 import { CategoryBannerSlider } from "./category-banner-slider";
 
 interface Product {
@@ -129,23 +129,33 @@ export function ProductGroup({
           </Link>
         </div>
 
-        <div className="relative z-10">
-          <ProductCylinder label={`منتجات ${title}`}>
-            {shownProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                categoryTitle={title}
-                variants={variants}
-                onOpen={onOpenProduct}
-                onAddToCart={onAddToCart}
-                onWhatsApp={onWhatsApp}
-                onToggleWishlist={onToggleWishlist}
-                isInWishlist={isInWishlist}
-                showToast={showToast}
-              />
-            ))}
-          </ProductCylinder>
+        <div className="relative z-10 h-[440px] md:h-[500px]">
+          <DepthCarousel
+            items={shownProducts.map((product) => ({
+              image: product.mainImage,
+              alt: product.nameAr,
+              product,
+            }))}
+            renderItem={(item) => {
+              const product = item.product as Product;
+              return (
+                <div className="h-full w-full overflow-hidden rounded-[22px] [&>div]:!w-full">
+                  <ProductCard
+                    product={product}
+                    categoryTitle={title}
+                    variants={variants}
+                    onOpen={onOpenProduct}
+                    onAddToCart={onAddToCart}
+                    onWhatsApp={onWhatsApp}
+                    onToggleWishlist={onToggleWishlist}
+                    isInWishlist={isInWishlist}
+                    showToast={showToast}
+                  />
+                </div>
+              );
+            }}
+            label={`منتجات ${title}`}
+          />
         </div>
       </div>
 

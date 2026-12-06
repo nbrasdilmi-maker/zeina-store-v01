@@ -262,7 +262,14 @@ export function PromosPanel({
         method: "DELETE",
       });
       if (!response.ok) {
-        toast.error("تعذّر الحذف");
+        const data = await response.json().catch(() => ({}));
+        const retry = response.headers.get("Retry-After");
+        toast.error(
+          "تعذّر الحذف",
+          retry
+            ? `${data.error || "تم تجاوز حد الطلبات"} — أعد المحاولة بعد ${retry} ثانية`
+            : data.error || `الخادم أعاد ${response.status}`,
+        );
         return;
       }
       toast.success("تم", "تم حذف الإعلان");

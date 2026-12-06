@@ -96,14 +96,86 @@ void main(){
   gl_FragColor=vec4(clamp(col,0.,1.),1.);
 }`;
 
-export default function CinematicHero() {
+/**
+ * محتوى الهيرو السينمائي (inner) — يُركَّب ثابتاً فوق أي خلفية هيرو
+ * بنفس الأسلوب والمقاس والموضع، فيبقى مكانه عند تبديل الخلفية.
+ */
+export function CinematicHeroContent({
+  slide,
+  onPrev,
+  onNext,
+  onSelect,
+}: {
+  slide: number;
+  onPrev: () => void;
+  onNext: () => void;
+  onSelect: (index: number) => void;
+}) {
+  const current = SLIDES[slide % SLIDES.length];
+  return (
+    <>
+      <div className={styles.inner}>
+        <div className={styles.content}>
+          <span className={styles.chip}><i aria-hidden="true" /> جديد · عطور ومكياج فاخر</span>
+          <h1 className={styles.title}>{current.title}</h1>
+          <p className={styles.lede}>{current.description}</p>
+          <div className={styles.actions}>
+            <Link href="/products" className={styles.btn}>
+              <span aria-hidden="true">←</span>
+              <span>{current.cta}</span>
+            </Link>
+            <a className={styles.ghost} href="https://wa.me/967780655615" target="_blank" rel="noopener noreferrer"><MessageCircle size={18} aria-hidden="true" /> تواصل معنا</a>
+          </div>
+          <p className={styles.note}>{current.note}</p>
+        </div>
+        <div className={styles.heroLogoWrap}>
+          <OptimizedImage
+            src="/zeina-hero-light.png"
+            alt="زينة"
+            width={700}
+            height={350}
+            sizes="(max-width: 899px) 60vw, 34vw"
+            loading="eager"
+            className={styles.heroLogo}
+          />
+        </div>
+      </div>
+      <div className={styles.arrows}>
+        <button type="button" aria-label="السابق" onClick={onPrev}><ChevronRight size={20} /></button>
+        <button type="button" aria-label="التالي" onClick={onNext}><ChevronLeft size={20} /></button>
+      </div>
+      <div className={styles.dots}>
+        {SLIDES.map((s, i) => <button key={s.title} type="button" aria-label={s.title} className={i === slide ? styles.on : ""} onClick={() => onSelect(i)} />)}
+      </div>
+    </>
+  );
+}
+
+export default function CinematicHero({
+  slide: controlledSlide,
+  onSlideChange,
+  backgroundOnly = false,
+}: {
+  slide?: number;
+  onSlideChange?: (next: number) => void;
+  backgroundOnly?: boolean;
+} = {}) {
   const stageRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const btnRef = useRef<HTMLAnchorElement>(null);
   const wordsRef = useRef<HTMLSpanElement>(null);
   const shineRef = useRef<HTMLSpanElement>(null);
   const checkRef = useRef<SVGSVGElement>(null);
-  const [slide, setSlide] = useState(0);
+  const [internalSlide, setInternalSlide] = useState(0);
+  const slide = controlledSlide ?? internalSlide;
+  const setSlide = (updater: number | ((s: number) => number)) => {
+    const next =
+      typeof updater === "function"
+        ? (updater as (s: number) => number)(slide)
+        : updater;
+    if (onSlideChange) onSlideChange(next);
+    else setInternalSlide(next);
+  };
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -327,45 +399,17 @@ export default function CinematicHero() {
     };
   }, [slide]);
 
-  const current = SLIDES[slide];
   return (
     <section ref={stageRef} className={styles.hero} aria-label="زينة ستور">
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
-      <div className={styles.inner}>
-        <div className={styles.content}>
-          <span className={styles.chip}><i aria-hidden="true" /> جديد · عطور ومكياج فاخر</span>
-          <h1 className={styles.title}>{current.title}</h1>
-          <p className={styles.lede}>{current.description}</p>
-          <div className={styles.actions}>
-            <Link ref={btnRef} href="/products" className={styles.btn}>
-              <span ref={shineRef} className={styles.shine} aria-hidden="true" />
-              <span ref={wordsRef}>{current.cta}</span>
-              <span aria-hidden="true">←</span>
-              <svg ref={checkRef} className={styles.check} viewBox="0 0 20 20" aria-hidden="true"><path pathLength="1" d="M4 10.5l4 4 8-9" /></svg>
-            </Link>
-            <a className={styles.ghost} href="https://wa.me/967780655615" target="_blank" rel="noopener noreferrer"><MessageCircle size={18} aria-hidden="true" /> تواصل معنا</a>
-          </div>
-          <p className={styles.note}>{current.note}</p>
-        </div>
-        <div className={styles.heroLogoWrap}>
-          <OptimizedImage
-            src="/zeina-hero-light.png"
-            alt="زينة"
-            width={700}
-            height={350}
-            sizes="(max-width: 899px) 60vw, 34vw"
-            loading="eager"
-            className={styles.heroLogo}
-          />
-        </div>
-      </div>
-      <div className={styles.arrows}>
-        <button type="button" aria-label="السابق" onClick={() => setSlide((s) => (s - 1 + SLIDES.length) % SLIDES.length)}><ChevronRight size={20} /></button>
-        <button type="button" aria-label="التالي" onClick={() => setSlide((s) => (s + 1) % SLIDES.length)}><ChevronLeft size={20} /></button>
-      </div>
-      <div className={styles.dots}>
-        {SLIDES.map((s, i) => <button key={s.title} type="button" aria-label={s.title} className={i === slide ? styles.on : ""} onClick={() => setSlide(i)} />)}
-      </div>
+      {!backgroundOnly && (
+        <CinematicHeroContent
+          slide={slide}
+          onPrev={() => setSlide((s) => (s - 1 + SLIDES.length) % SLIDES.length)}
+          onNext={() => setSlide((s) => (s + 1) % SLIDES.length)}
+          onSelect={setSlide}
+        />
+      )}
     </section>
   );
 }

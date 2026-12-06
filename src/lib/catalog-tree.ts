@@ -14,21 +14,24 @@ function toLatinSlug(value: string): string {
     .slice(0, 80);
 }
 
-/** slug فريد باستعلام واحد بدل استعلام لكل محاولة. */
+/** slug فريد بفحص مرشح واحد في DB بدل تحميل كل slugs إلى الذاكرة. */
 export async function uniqueSlug(
   value: string,
   excludeId?: string,
 ): Promise<string> {
   const base = toLatinSlug(value) || `category-${Date.now().toString(36)}`;
-  const existing = await db.category.findMany({
-    where: excludeId ? { id: { not: excludeId } } : {},
-    select: { slug: true },
-  });
-  const taken = new Set(existing.map((category) => category.slug));
-
   let candidate = base;
   let counter = 2;
-  while (taken.has(candidate)) {
+
+  while (
+    await db.category.findFirst({
+      where: {
+        slug: candidate,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true },
+    })
+  ) {
     candidate = `${base}-${counter}`;
     counter += 1;
   }

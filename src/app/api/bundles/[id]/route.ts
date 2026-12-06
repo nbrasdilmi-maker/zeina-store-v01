@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/admin-api";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
+import { deleteUnusedMedia } from "@/lib/media-deletion";
 
 export const dynamic = "force-dynamic";
 
@@ -132,9 +133,30 @@ export async function DELETE(request: NextRequest, context: RouteParams) {
     if (!guard.ok) return guard.response;
 
     const { id } = await context.params;
+    const existing = await db.bundleOffer.findUnique({
+      where: { id },
+      select: { titleAr: true, image: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "العرض غير موجود" }, { status: 404 });
+    }
+
     await db.bundleOffer.delete({ where: { id } });
+    const cleanup = await deleteUnusedMedia([existing.image]);
+    await logAudit({
+      actorId: guard.user.id,
+      actorName: guard.user.name,
+      action: AUDIT_ACTIONS.BUNDLE_DELETED,
+      targetType: "BundleOffer",
+      targetId: id,
+      metadata: {
+        titleAr: existing.titleAr,
+        deletedFiles: cleanup.deleted.length,
+        skippedFiles: cleanup.skipped.length,
+      },
+    });
     void broadcastStoreUpdate({ type: "all" });
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, deletedFiles: cleanup.deleted.length });
   } catch (error) {
     console.error("Delete bundle error:", error);
     return NextResponse.json({ error: "حدث خطأ أثناء الحذف" }, { status: 500 });

@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { cachedJson } from "@/lib/cache";
 import { requirePermission } from "@/lib/admin-api";
 import { broadcastStoreUpdate } from "@/lib/realtime-server";
+import { deleteUnusedMedia } from "@/lib/media-deletion";
+import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
 
 // 1. جلب جميع البنرات (مع عزل الجلسة التجريبية)
 export async function GET(request: NextRequest) {
@@ -70,7 +72,7 @@ export async function POST(req: NextRequest) {
 // 3. حذف بنر نهائياً
 export async function DELETE(req: NextRequest) {
     try {
-        const guard = await requirePermission(req, "manageBanners");
+        const guard = await requirePermission(req, "ads.banners.delete");
         if (!guard.ok) return guard.response;
 
         const { searchParams } = new URL(req.url);
@@ -82,7 +84,11 @@ export async function DELETE(req: NextRequest) {
 
         const existing = await db.heroBanner.findUnique({
             where: { id },
-            select: {},
+            select: { titleAr: true, image: true },
+        });
+        const studioImages = await db.bannerImage.findMany({
+            where: { bannerId: id },
+            select: { url: true },
         });
 
         if (!existing) {
@@ -93,8 +99,29 @@ export async function DELETE(req: NextRequest) {
             where: { id }
         });
 
+        const cleanup = await deleteUnusedMedia([
+            existing.image,
+            ...studioImages.map((image) => image.url),
+        ]);
+        await logAudit({
+            actorId: guard.user.id,
+            actorName: guard.user.name,
+            action: AUDIT_ACTIONS.BANNER_DELETED,
+            targetType: "HeroBanner",
+            targetId: id,
+            metadata: {
+                titleAr: existing.titleAr,
+                deletedFiles: cleanup.deleted.length,
+                skippedFiles: cleanup.skipped.length,
+            },
+        });
+
         await broadcastStoreUpdate({ type: "banners" });
-        return NextResponse.json({ success: true, message: "تم حذف البنر بنجاح" });
+        return NextResponse.json({
+            success: true,
+            deletedFiles: cleanup.deleted.length,
+            message: "تم حذف البنر بنجاح",
+        });
     } catch (error) {
         console.error("Error deleting banner:", error);
         return NextResponse.json({ error: "حدث خطأ أثناء حذف البنر" }, { status: 500 });

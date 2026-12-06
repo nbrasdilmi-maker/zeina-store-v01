@@ -135,8 +135,9 @@ export function NotificationBell({ userId }: { userId: string }) {
     const onGlobalNotification = () => { void fetchNotifications(); };
     window.addEventListener("zeina:notification", onGlobalNotification);
 
-    // 3) شبكة أمان: فحص كل 15 ثانية بدل 60 لتقليل زمن التأخير إن تعذّرSocket
-    const poll = setInterval(fetchNotifications, 15_000);
+    // 3) شبكة أمان: فحص كل 60 ثانية — التحديث الفوري يأتي من Socket/الأحداث،
+    //    والفحص الأقل يمنع استنزاف حصة القراءة دون فقدان استجابة.
+    const poll = setInterval(fetchNotifications, 60_000);
 
     // 4) العودة للصفحة أو تركيز النافذة ⇒ جلب فوري بدل انتظار المؤقّت
     const onFocus = () => { void fetchNotifications(); };

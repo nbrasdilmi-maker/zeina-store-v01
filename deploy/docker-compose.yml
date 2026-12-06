@@ -257,6 +257,7 @@ services:
       - "${HTTP_HOST_PORT:-8080}:80"
       - "${HTTPS_HOST_PORT:-8443}:443"
     volumes:
+      - ./nginx/main.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx/socketio.conf:/etc/nginx/snippets/socketio.conf:ro
       - ./data/certs:/etc/nginx/certs:ro

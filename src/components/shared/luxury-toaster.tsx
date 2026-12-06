@@ -40,6 +40,7 @@ export interface ToastRecord extends ToastOptions {
   id: string;
   variant: ToastVariant;
   duration: number;
+  createdAt?: number;
   leaving?: boolean;
 }
 
@@ -71,14 +72,28 @@ function emit() {
 /** واجهة الاستخدام خارج مكوّن React */
 export const luxuryToast = {
   push(options: ToastOptions): string {
+    const now = Date.now();
+    const variant = options.variant ?? "info";
+    const signature = `${variant}|${options.title}|${options.description ?? ""}`;
+
+    // عدة طلبات API تفشل معاً (مثلاً حد الطلبات) تُنتج نفس الرسالة — نُظهر واحدة فقط.
+    const duplicate = externalToasts.find(
+      (toast) =>
+        `${toast.variant}|${toast.title}|${toast.description ?? ""}` ===
+          signature &&
+        now - (toast.createdAt ?? 0) < 3000,
+    );
+    if (duplicate) return duplicate.id;
+
     counter += 1;
-    const id = `zt-${Date.now()}-${counter}`;
+    const id = `zt-${now}-${counter}`;
     externalToasts = [
       ...externalToasts,
       {
         id,
-        variant: options.variant ?? "info",
+        variant,
         duration: options.duration ?? DEFAULT_DURATION,
+        createdAt: now,
         ...options,
       },
     ].slice(-MAX_VISIBLE);

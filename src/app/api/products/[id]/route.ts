@@ -5,6 +5,7 @@ import { broadcastStoreUpdate } from "@/lib/realtime-server";
 import { sendNotificationToAdmins } from "@/lib/notifications";
 import { ownershipError, resolveProductWriter } from "@/lib/product-auth";
 import { requirePermission } from "@/lib/admin-api";
+import { parseJsonField } from "@/lib/product-json";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -30,8 +31,12 @@ const updateSchema = z
     isFeatured: z.boolean().optional(),
     // يرسله نموذج المنتج الحالي؛ مقبول ومُهمَل كما كان سابقاً.
     isActive: z.boolean().optional(),
-    colors: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
-    sizes: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+    colors: z
+      .union([z.string(), z.array(z.unknown()), z.record(z.string(), z.unknown()), z.null()])
+      .optional(),
+    sizes: z
+      .union([z.string(), z.array(z.unknown()), z.record(z.string(), z.unknown()), z.null()])
+      .optional(),
     videoUrl: z.string().nullable().optional(),
     featuresAr: z.string().nullable().optional(),
     usageAr: z.string().nullable().optional(),
@@ -40,6 +45,7 @@ const updateSchema = z
     estimatedDays: z.union([z.coerce.number().int(), z.null()]).optional(),
   });
 
+/** يُستخدم لـ images (حقل نصي) فقط — colors/sizes صارا Json عبر parseJsonField. */
 function serialize(
   value: string | string[] | Record<string, unknown> | undefined,
 ): string | undefined {
@@ -167,8 +173,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
               : body.brandId,
         agentId,
         isFeatured: body.isFeatured ?? existing.isFeatured,
-        colors: serialize(body.colors),
-        sizes: serialize(body.sizes),
+        colors: parseJsonField(body.colors),
+        sizes: parseJsonField(body.sizes),
         videoUrl: body.videoUrl,
         featuresAr: body.featuresAr,
         usageAr: body.usageAr,

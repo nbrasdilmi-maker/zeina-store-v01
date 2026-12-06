@@ -34,6 +34,14 @@
   perspective-origin: 50% 45%;
 }
 
+/* جوال فقط: مسافات أضيق قليلاً حول البطاقات */
+@media (max-width: 639px) {
+  .track {
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+}
+
 .track::-webkit-scrollbar {
   display: none;
 }

@@ -37,6 +37,7 @@ import { usePaymentOptions } from "@/components/checkout/use-payment-options";
 import { PaymentAccountDetails, PaymentAccountGrid } from "@/components/checkout/payment-account-grid";
 import {
   clearCheckoutDraft,
+  clearOrderIdempotencyKey,
   getOrderIdempotencyKey,
   loadCheckoutDraft,
   saveCheckoutDraft,
@@ -249,7 +250,7 @@ export default function CheckoutPage() {
         },
         body: JSON.stringify({
           customerId: effectiveUserId,
-          idempotencyKey: getOrderIdempotencyKey(effectiveUserId),
+          idempotencyKey: getOrderIdempotencyKey(effectiveUserId, items),
           customerName,
           items: items.map((item) => ({
             productId: item.productId,
@@ -279,6 +280,7 @@ export default function CheckoutPage() {
 
       if (response.ok && data.order) {
         clearCheckoutDraft(effectiveUserId);
+        clearOrderIdempotencyKey(effectiveUserId);
         setDraftReady(false);
         setOrderId(data.order.id);
         setIsSuccess(true);

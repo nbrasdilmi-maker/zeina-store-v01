@@ -1,4 +1,5 @@
 "use client";
+import { fetchWithAuth } from "@/lib/api-client";
 import { getAuthToken } from "@/lib/client-session";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -77,17 +78,14 @@ export function StorageTab() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const token = getAuthToken();
-      const res = await fetch("/api/admin/storage", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetchWithAuth("/api/admin/storage");
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "تعذر تحميل بيانات التخزين");
+        throw new Error(err.error || `الخادم أعاد ${res.status}`);
       }
       setData(await res.json());
     } catch (error: any) {
-      toast.error("خطأ");
+      toast.error("تعذّر تحميل التخزين", error?.message || "حدث خطأ أثناء التحميل");
     } finally {
       setLoading(false);
     }
@@ -130,23 +128,25 @@ export function StorageTab() {
 
     try {
       setDeleting(true);
-      const token = getAuthToken();
-      const res = await fetch("/api/admin/storage", {
+      const res = await fetchWithAuth("/api/admin/storage", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ assetIds: selected, note: "حذف من لوحة التخزين" }),
       });
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.error || "تعذر الحذف");
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || `الخادم أعاد ${res.status}`);
 
-      toast.success("تم الحذف");
+      const skipped = Number(result.skippedProtected) || 0;
+      toast.success(
+        "تم الحذف",
+        skipped > 0
+          ? `تم حذف ${result.deleted ?? 0} ملف، وتخطّي ${skipped} ملفاً مرتبطاً بمنتج نشط`
+          : `تم حذف ${result.deleted ?? 0} ملف`,
+      );
       setSelected([]);
       load();
     } catch (error: any) {
-      toast.error("خطأ");
+      toast.error("تعذّر الحذف", error?.message || "حدث خطأ أثناء الحذف");
     } finally {
       setDeleting(false);
     }
