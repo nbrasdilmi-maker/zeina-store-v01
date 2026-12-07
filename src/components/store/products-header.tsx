@@ -18,8 +18,7 @@ export function ProductsHeader() {
         المنتجات حسب الأقسام
       </h2>
       <p className="text-[#8B7355] max-w-xl mx-auto text-lg">
-        كل قسم في مكان واحد — منتجات العطور في قسمها، ومنتجات التجميل
-        في قسمها، وكل فئة مرتبة بعناية
+        
       </p>
     </motion.div>
   );

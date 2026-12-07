@@ -111,7 +111,7 @@ export default function CategoryPage({
     router.push("/");
   };
 
-  const formatPrice = (price: number) => `${price.toLocaleString()} ر.ي`;
+  const formatPrice = (price: number) => `${price.toLocaleString("en-US")} ر.ي`;
 
   const openWhatsApp = (message?: string) => {
     const url = message

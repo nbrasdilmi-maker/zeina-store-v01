@@ -476,7 +476,7 @@ export function NewArrivalsPanel() {
                       ) : null}
                     </span>
                     <span className={styles.pickerPrice}>
-                      {product.price.toLocaleString()} ر.ي
+                      {product.price.toLocaleString("en-US")} ر.ي
                     </span>
                     <span
                       className={`${styles.pickerMark} ${

@@ -293,11 +293,11 @@ export default function WishlistPage() {
                           </h3>
                           <div className="flex items-center gap-2 mt-2">
                             <span className="text-lg font-bold text-[#8B7355]">
-                              {item.price.toLocaleString()} ر.ي
+                              {item.price.toLocaleString("en-US")} ر.ي
                             </span>
                             {item.originalPrice && item.originalPrice > item.price && (
                               <span className="text-sm text-[#A69B8D] line-through">
-                                {item.originalPrice.toLocaleString()}
+                                {item.originalPrice.toLocaleString("en-US")}
                               </span>
                             )}
                           </div>

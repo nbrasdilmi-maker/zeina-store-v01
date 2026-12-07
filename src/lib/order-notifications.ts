@@ -208,7 +208,7 @@ async function createOrderJobs(payload: OrderNotificationPayload): Promise<numbe
         userId: admin.id,
         type: "ORDER_NEW",
         title: "طلب جديد! 🛍️",
-        message: `تم استلام طلب جديد بقيمة ${payload.totalAmount.toLocaleString()} ر.ي من العميل: ${payload.customerName}`,
+        message: `تم استلام طلب جديد بقيمة ${payload.totalAmount.toLocaleString("en-US")} ر.ي من العميل: ${payload.customerName}`,
       }),
       status: "PENDING",
     });
@@ -251,7 +251,7 @@ async function dispatchInline(payload: OrderNotificationPayload): Promise<void> 
     sendNotificationToAdmins({
       type: "ORDER_NEW",
       title: "طلب جديد! 🛍️",
-      message: `تم استلام طلب جديد بقيمة ${payload.totalAmount.toLocaleString()} ر.ي من العميل: ${payload.customerName}`,
+      message: `تم استلام طلب جديد بقيمة ${payload.totalAmount.toLocaleString("en-US")} ر.ي من العميل: ${payload.customerName}`,
       data: { orderId: payload.orderId },
     }),
     // لا نبثّ store:updated هنا (L1): الطلب لا يغيّر الكتالوج.

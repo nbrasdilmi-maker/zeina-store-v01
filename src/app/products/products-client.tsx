@@ -921,8 +921,8 @@ function ProductsPageContent({
                   }}
                   className="flex items-center gap-1 rounded-full bg-[#C9A962]/15 px-3 py-1 text-xs font-semibold text-[#8B7355]"
                 >
-                  السعر: {hasMin ? min.toLocaleString() : "0"} -{" "}
-                  {hasMax ? max.toLocaleString() : "بلا حد"}
+                  السعر: {hasMin ? min.toLocaleString("en-US") : "0"} -{" "}
+                  {hasMax ? max.toLocaleString("en-US") : "بلا حد"}
                   <X className="h-3 w-3" />
                 </button>
               )}

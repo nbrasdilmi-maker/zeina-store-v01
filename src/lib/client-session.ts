@@ -3,6 +3,7 @@
  * بديل نظيف لطبقة "وضع التجربة": لا جلسات تجريبية ولا عزل بيانات.
  */
 import { unlinkDevicePushSubscription } from "@/lib/push-client";
+import { clearCheckoutProfile } from "@/lib/checkout-draft";
 
 export interface AuthUser {
   id: string;
@@ -71,6 +72,15 @@ export function getAuthToken(): string {
 export function clearAuthSession() {
   if (!isBrowser()) return;
   // SEC-GUIDE 1: لا يوجد توكن محلي لإرساله؛ فك ربط Push يتم عبر مسار الخادم.
+  try {
+    const rawUser = localStorage.getItem("user");
+    const userId = rawUser
+      ? (JSON.parse(rawUser)?.id as string | undefined)
+      : undefined;
+    if (userId) clearCheckoutProfile(userId);
+  } catch {
+    /* تجاهل — الأصل أن الخروج يتم حتى لو فشل التنظيف */
+  }
   localStorage.removeItem("user");
   emitAuthChanged();
 }

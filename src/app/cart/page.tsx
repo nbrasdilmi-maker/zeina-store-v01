@@ -407,13 +407,13 @@ function CartContent() {
 
                                   <div className="flex items-baseline gap-3">
                                     <span className="font-bold text-xl text-[#8B7355]">
-                                      {(item.price || 0).toLocaleString()} ر.ي
+                                      {(item.price || 0).toLocaleString("en-US")} ر.ي
                                     </span>
                                     {item.originalPrice &&
                                       item.originalPrice >
                                         (item.price || 0) && (
                                         <span className="text-base text-[#A69B8D] line-through">
-                                          {item.originalPrice.toLocaleString()}{" "}
+                                          {item.originalPrice.toLocaleString("en-US")}{" "}
                                           ر.ي
                                         </span>
                                       )}
@@ -499,7 +499,7 @@ function CartContent() {
                               المجموع الفرعي ({itemCount})
                             </span>
                             <span className="font-medium text-[#3D3021]">
-                              {total.toLocaleString()} ر.ي
+                              {total.toLocaleString("en-US")} ر.ي
                             </span>
                           </div>
 
@@ -510,7 +510,7 @@ function CartContent() {
                                 لقد وفرت
                               </span>
                               <span className="font-medium">
-                                {discount.toLocaleString()} ر.ي
+                                {discount.toLocaleString("en-US")} ر.ي
                               </span>
                             </div>
                           )}
@@ -527,7 +527,7 @@ function CartContent() {
                           <div className="flex justify-between font-bold text-xl">
                             <span className="text-[#3D3021]">الإجمالي</span>
                             <span className="text-[#8B7355]">
-                              {finalTotal.toLocaleString()} ر.ي
+                              {finalTotal.toLocaleString("en-US")} ر.ي
                             </span>
                           </div>
                           <p className="text-xs text-[#A69B8D] mt-1">

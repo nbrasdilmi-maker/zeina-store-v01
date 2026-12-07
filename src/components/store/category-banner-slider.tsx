@@ -42,7 +42,7 @@ export function CategoryBannerSlider({
         <div className="absolute inset-0 bg-gradient-to-t from-[#3D3021]/90 via-[#3D3021]/30 to-transparent" />
         {banner.price && (
           <div className="absolute right-4 top-4 rounded-full bg-[#C9A962] px-3 py-1 text-sm font-bold text-white shadow-lg">
-            {banner.price.toLocaleString()} ر.ي
+            {banner.price.toLocaleString("en-US")} ر.ي
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 p-5 text-white md:p-8">

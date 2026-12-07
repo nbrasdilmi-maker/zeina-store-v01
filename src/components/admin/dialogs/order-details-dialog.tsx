@@ -167,7 +167,7 @@ export function OrderDetailsDialog({
                       </p>
                       <p>
                         💰 <span className="font-medium">السعر:</span>{" "}
-                        {item.price.toLocaleString()} ر.ي
+                        {item.price.toLocaleString("en-US")} ر.ي
                       </p>
                       {item.color && (
                         <p>
@@ -192,7 +192,7 @@ export function OrderDetailsDialog({
                 • <span className="font-medium">قيمة المنتجات:</span>{" "}
                 {order.items
                   .reduce((sum, item) => sum + item.price * item.quantity, 0)
-                  .toLocaleString()}{" "}
+                  .toLocaleString("en-US")}{" "}
                 ر.ي
               </p>
               <p>
@@ -203,7 +203,7 @@ export function OrderDetailsDialog({
                     (sum, item) => sum + item.price * item.quantity,
                     0,
                   )
-                ).toLocaleString()}{" "}
+                ).toLocaleString("en-US")}{" "}
                 ر.ي
               </p>
               <p className="text-base mt-2 border-t border-green-200 pt-2">

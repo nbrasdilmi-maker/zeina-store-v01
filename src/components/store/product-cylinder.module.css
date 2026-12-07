@@ -40,6 +40,11 @@
     gap: 0.5rem;
     padding: 0.75rem;
   }
+
+  /* تصغير البطاقات قليلاً على الجوال — تظهر لمحة من البطاقة التالية */
+  .item {
+    width: 86%;
+  }
 }
 
 .track::-webkit-scrollbar {
@@ -77,48 +82,6 @@
 .item > *,
 .pose > * {
   width: 100%;
-}
-
-.fade {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  width: clamp(2rem, 6vw, 4rem);
-  pointer-events: none;
-  background: linear-gradient(
-    to right,
-    #1c1c1c 0%,
-    rgba(28, 28, 28, 0.72) 55%,
-    rgba(28, 28, 28, 0) 100%
-  );
-}
-
-:global([dir="ltr"]) .fade {
-  background: linear-gradient(
-    to left,
-    #1c1c1c 0%,
-    rgba(28, 28, 28, 0.72) 55%,
-    rgba(28, 28, 28, 0) 100%
-  );
-}
-
-/* Light sections (product page, products listing) — no charcoal inside the rail. */
-.stage[data-tone="light"] .fade {
-  background: linear-gradient(
-    to right,
-    #fff7f0 0%,
-    rgba(255, 247, 240, 0.7) 55%,
-    rgba(255, 247, 240, 0) 100%
-  );
-}
-
-:global([dir="ltr"]) .stage[data-tone="light"] .fade {
-  background: linear-gradient(
-    to left,
-    #fff7f0 0%,
-    rgba(255, 247, 240, 0.7) 55%,
-    rgba(255, 247, 240, 0) 100%
-  );
 }
 
 .stage[data-tone="light"] .arrow {

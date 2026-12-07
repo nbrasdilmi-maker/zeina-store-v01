@@ -192,7 +192,7 @@ export async function sendAdminOrderNotification(input: {
          <tr><td style="color:#8B7355;font-size:13px;">الجوال</td><td style="font-weight:700;color:#3D3021;" dir="ltr">${input.customerPhone}</td></tr>
          <tr><td style="color:#8B7355;font-size:13px;">عدد المنتجات</td><td style="font-weight:700;color:#3D3021;">${rows}</td></tr>
          <tr><td style="color:#8B7355;font-size:13px;">طريقة الدفع</td><td style="font-weight:700;color:#3D3021;">${input.paymentMethod || "—"}</td></tr>
-         <tr><td style="color:#8B7355;font-size:13px;">الإجمالي</td><td style="font-weight:700;color:#8B7355;">${input.total.toLocaleString()} ر.ي</td></tr>
+         <tr><td style="color:#8B7355;font-size:13px;">الإجمالي</td><td style="font-weight:700;color:#8B7355;">${input.total.toLocaleString("en-US")} ر.ي</td></tr>
        </table>`,
       "افتح لوحة الإدارة لمتابعة الطلب وتأكيده.",
     ),

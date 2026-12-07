@@ -272,7 +272,7 @@ export default function ProductDetailPage() {
     }
   };
   const formatPrice = (price: number) => {
-    return `${price.toLocaleString()} ر.ي`;
+    return `${price.toLocaleString("en-US")} ر.ي`;
   };
 
   const handleQuantityChange = (delta: number) => {

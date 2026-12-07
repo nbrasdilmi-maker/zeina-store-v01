@@ -314,12 +314,12 @@ export function ProductCard({
                     md:text-lg
                   "
                 >
-                  {product.price.toLocaleString()} ر.ي
+                  {product.price.toLocaleString("en-US")} ر.ي
                 </span>
 
                 {hasDiscount && (
                   <span className="whitespace-nowrap text-[10px] text-white/70 line-through [text-shadow:_0_1px_10px_rgba(0,0,0,0.95)] md:text-xs">
-                    {product.originalPrice!.toLocaleString()}
+                    {product.originalPrice!.toLocaleString("en-US")}
                   </span>
                 )}
               </div>

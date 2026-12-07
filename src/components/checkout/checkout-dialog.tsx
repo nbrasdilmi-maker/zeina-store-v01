@@ -44,7 +44,9 @@ import {
   clearOrderIdempotencyKey,
   getOrderIdempotencyKey,
   loadCheckoutDraft,
+  loadCheckoutProfile,
   saveCheckoutDraft,
+  saveCheckoutProfile,
 } from "@/lib/checkout-draft";
 
 const WHATSAPP_NUMBER = "967780655615";
@@ -117,6 +119,19 @@ export function CheckoutDialog({
                 }
             }
 
+            // ملف العميل الدائم (يبقى بعد نجاح الطلبات السابقة) ثم المسودة فوقه.
+            const profile = loadCheckoutProfile(userId);
+            if (profile) {
+                if (profile.customerName) setCustomerName(profile.customerName);
+                if (profile.phone) setPhone(profile.phone);
+                if (profile.address) setAddress(profile.address);
+                if (profile.governorate) setGovernorate(profile.governorate);
+                if (profile.locationLink) setLocationLink(profile.locationLink);
+                if (profile.shippingMethod) setShippingMethod(profile.shippingMethod);
+                if (profile.paymentMethod) setPaymentMethod(profile.paymentMethod);
+                if (profile.selectedAccountId) setSelectedAccountId(profile.selectedAccountId);
+            }
+
             const draft = loadCheckoutDraft(userId);
             if (draft) {
                 if (draft.step) setStep(draft.step);
@@ -156,6 +171,17 @@ export function CheckoutDialog({
             governorate,
             locationLink,
             shippingMethod,
+        });
+        // ملف العميل الدائم: نفس الحقول الآمنة فقط — بلا رقم حوالة ولا إثباتات.
+        saveCheckoutProfile(userId, {
+            customerName,
+            phone,
+            address,
+            governorate,
+            locationLink,
+            shippingMethod,
+            paymentMethod,
+            selectedAccountId,
         });
     }, [
         isOpen,
@@ -402,9 +428,9 @@ export function CheckoutDialog({
                     `📍 *الموقع:* ${locationLink || 'لم يتم مشاركة الموقع'}\n\n` +
                     `📦 *المنتجات المطلوبة:*\n${productsListStr}\n\n` +
                     `💰 *الملخص المالي:*\n` +
-                    `• قيمة المنتجات: ${currentSubtotal.toLocaleString()} ر.ي\n` +
-                    `• رسوم التوصيل: ${currentShippingFee.toLocaleString()} ر.ي\n` +
-                    `• *الإجمالي الكلي: ${currentTotal.toLocaleString()} ر.ي*\n\n` +
+                    `• قيمة المنتجات: ${currentSubtotal.toLocaleString("en-US")} ر.ي\n` +
+                    `• رسوم التوصيل: ${currentShippingFee.toLocaleString("en-US")} ر.ي\n` +
+                    `• *الإجمالي الكلي: ${currentTotal.toLocaleString("en-US")} ر.ي*\n\n` +
                     `💳 *بيانات الدفع:*\n${paymentInfoStr}\n\n` +
                     `📝 *ملاحظات:* ${notes || 'لا يوجد'}\n` +
                     `-------------------------\n` +
@@ -468,9 +494,9 @@ export function CheckoutDialog({
  ${productsList}
 
 💰 *الملخص المالي:*
-• قيمة المنتجات: ${subtotal.toLocaleString()} ر.ي
-• رسوم التوصيل: ${shippingFee.toLocaleString()} ر.ي
-• *الإجمالي الكلي: ${total.toLocaleString()} ر.ي*
+• قيمة المنتجات: ${subtotal.toLocaleString("en-US")} ر.ي
+• رسوم التوصيل: ${shippingFee.toLocaleString("en-US")} ر.ي
+• *الإجمالي الكلي: ${total.toLocaleString("en-US")} ر.ي*
 
 💳 *بيانات التحويل:*
  ${paymentInfo}
@@ -508,9 +534,9 @@ export function CheckoutDialog({
         <Dialog open={isOpen} onOpenChange={handleClose}>
             <DialogContent className="max-h-[92vh] overflow-y-auto p-0 sm:max-w-2xl lg:max-w-4xl">
                 {/* ====== رأس النافذة + مؤشر الخطوات ====== */}
-                <div className="sticky top-0 z-20 border-b border-[#EDE5DA] bg-gradient-to-l from-[#FAF7F2] via-white to-[#FAF7F2] px-4 pb-4 pt-5 sm:px-7">
+                <div className="sticky top-0 z-20 border-b border-[var(--z-border)] bg-gradient-to-l from-[var(--z-surface-muted)] via-[var(--z-surface)] to-[var(--z-surface-muted)] px-4 pb-4 pt-5 sm:px-7">
                     <DialogHeader className="p-0">
-                        <DialogTitle className="text-center text-lg font-bold text-[#3D3021] sm:text-xl">
+                        <DialogTitle className="text-center text-lg font-bold text-[var(--z-text)] sm:text-xl">
                             {step === "payment" && "اختيار طريقة الدفع"}
                             {step === "details" && "تفاصيل الطلب"}
                             {step === "success" && "تم الطلب بنجاح ✓"}
@@ -530,18 +556,18 @@ export function CheckoutDialog({
                                             className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-colors ${
                                                 isActive
                                                     ? "bg-gradient-to-br from-[#C9A962] to-[#B8956E] text-white shadow"
-                                                    : "bg-[#F1E9DC] text-[#A69B8D]"
+                                                    : "bg-[var(--z-surface-muted)] text-[var(--z-text-subtle)]"
                                             }`}
                                         >
                                             {index + 1}
                                         </span>
                                         {index === 0 && (
-                                            <span className="h-px w-10 bg-[#E4D9C8] sm:w-16" />
+                                            <span className="h-px w-10 bg-[var(--z-border-strong)] sm:w-16" />
                                         )}
                                     </div>
                                 );
                             })}
-                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F1E9DC] text-xs font-bold text-[#A69B8D]">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--z-surface-muted)] text-xs font-bold text-[var(--z-text-subtle)]">
                                 3
                             </span>
                         </div>
@@ -564,18 +590,18 @@ export function CheckoutDialog({
                                 {/* ----- العمود الرئيسي: بيانات الطلب ----- */}
                                 <div className="space-y-4">
                                     {/* 1. حقل الاسم الكامل */}
-                                    <div className="rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] p-4 shadow-sm sm:p-5">
-                                        <Label className="text-[#3D3021] font-bold">الاسم الكامل *</Label>
+                                    <div className="rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] p-4 shadow-sm sm:p-5">
+                                        <Label className="text-[var(--z-text)] font-bold">الاسم الكامل *</Label>
                                         <Input
                                             placeholder="اكتب اسم المستلم الكامل"
                                             value={customerName}
                                             onChange={(e) => setCustomerName(e.target.value)}
-                                            className="mt-2 h-12 border-[#E8E0D8] focus:border-[#C9A962]"
+                                            className="mt-2 h-12 border-[var(--z-border)] focus:border-[#C9A962]"
                                         />
                                     </div>
 
                                     {/* Shipping Details */}
-                                    <div className="space-y-4 rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] p-4 shadow-sm sm:p-5">
+                                    <div className="space-y-4 rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] p-4 shadow-sm sm:p-5">
                                         <div>
                                             <Label>رقم الهاتف *</Label>
                                             <Input
@@ -589,14 +615,14 @@ export function CheckoutDialog({
                                                     }
                                                     setPhone(val);
                                                 }}
-                                                className="mt-2 h-12 border-[#E8E0D8] focus:border-[#C9A962]"
+                                                className="mt-2 h-12 border-[var(--z-border)] focus:border-[#C9A962]"
                                                 dir="ltr"
                                             />
                                         </div>
 
                                         {/* --- قسم التوصيل المرن --- */}
-                                        <div className="space-y-4 rounded-xl border border-[#EDE5DA] bg-[#FAF7F2]/60 p-4">
-                                            <Label className="text-[#3D3021] font-bold">طريقة حساب رسوم التوصيل:</Label>
+                                        <div className="space-y-4 rounded-xl border border-[var(--z-border)] bg-[var(--z-surface-muted)] p-4">
+                                            <Label className="text-[var(--z-text)] font-bold">طريقة حساب رسوم التوصيل:</Label>
 
                                             {/* أزرار اختيار النوع */}
                                             <div className="flex flex-wrap gap-2">
@@ -619,7 +645,7 @@ export function CheckoutDialog({
                                                 <div className="space-y-2">
                                                     <Label className="text-xs">اختر المحافظة من القائمة:</Label>
                                                     <select
-                                                        className="w-full p-3 rounded-lg border border-[#E8E0D8] bg-[#FFF7F0] text-sm outline-none focus:border-[#C9A962] h-12"
+                                                        className="w-full p-3 rounded-lg border border-[var(--z-border)] bg-[var(--z-surface)] text-sm outline-none focus:border-[#C9A962] h-12"
                                                         value={governorate}
                                                         onChange={(e) => {
                                                             const gov = governoratesList.find(g => g.nameAr === e.target.value);
@@ -644,7 +670,7 @@ export function CheckoutDialog({
                                                         <Label className="text-xs">المحافظة:</Label>
                                                         <Input
                                                             placeholder="مثلاً: صنعاء" value={governorate}
-                                                            onChange={(e) => setGovernorate(e.target.value)} className="mt-1 h-11 border-[#E8E0D8] focus:border-[#C9A962]"
+                                                            onChange={(e) => setGovernorate(e.target.value)} className="mt-1 h-11 border-[var(--z-border)] focus:border-[#C9A962]"
                                                         />
                                                     </div>
                                                 </div>
@@ -661,12 +687,12 @@ export function CheckoutDialog({
                                         {/* قسم العنوان مع ميزة مشاركة الموقع الفعلي */}
                                         <div className="space-y-3">
                                             <div>
-                                                <Label className="text-[#3D3021] font-bold">العنوان التفصيلي *</Label>
+                                                <Label className="text-[var(--z-text)] font-bold">العنوان التفصيلي *</Label>
                                                 <Input
                                                     placeholder="المدينة، الحي، الشارع، قرب..."
                                                     value={address}
                                                     onChange={(e) => setAddress(e.target.value)}
-                                                    className="mt-2 h-12 border-[#E8E0D8] focus:border-[#C9A962]"
+                                                    className="mt-2 h-12 border-[var(--z-border)] focus:border-[#C9A962]"
                                                 />
                                             </div>
 
@@ -678,7 +704,7 @@ export function CheckoutDialog({
                                                     className={`h-12 w-full gap-2 transition-all duration-300 ${
                                                         locationLink
                                                             ? "bg-green-600 hover:bg-green-700 text-white border-none shadow-md"
-                                                            : "border-[#C9A962] text-[#8B7355] hover:bg-[#FDFBF7]"
+                                                            : "border-[#C9A962] text-[var(--z-text-soft)] hover:bg-[var(--z-surface)]"
                                                     }`}
                                                     onClick={handleGetLocation}
                                                 >
@@ -699,19 +725,19 @@ export function CheckoutDialog({
 
                                 {/* ----- العمود الجانبي: ملخص الطلب ----- */}
                                 <div className="lg:sticky lg:top-32">
-                                    <div className="rounded-2xl border border-[#EDE5DA] bg-gradient-to-b from-[#FAF7F2] to-white p-4 shadow-sm sm:p-5">
-                                        <p className="font-bold mb-3 text-[#3D3021]">ملخص الطلب</p>
+                                    <div className="rounded-2xl border border-[var(--z-border)] bg-gradient-to-b from-[var(--z-surface-muted)] to-[var(--z-surface)] p-4 shadow-sm sm:p-5">
+                                        <p className="font-bold mb-3 text-[var(--z-text)]">ملخص الطلب</p>
                                         <div className="space-y-2 text-sm">
                                             {/* السطر الأصلي عندك (سنبقي عليه) */}
                                             <div className="flex justify-between">
                                                 <span>المنتجات ({safeItems.length})</span>
-                                                <span>{subtotal.toLocaleString()} ر.ي</span>
+                                                <span>{subtotal.toLocaleString("en-US")} ر.ي</span>
                                             </div>
 
                                             {/* --- الإضافة الأولى: سطر صافي المنتجات (للتوضيح) --- */}
                                             <div className="flex justify-between text-xs text-gray-500 pl-2">
                                                 <span>صافي المنتجات:</span>
-                                                <span>{subtotal.toLocaleString()} ر.ي</span>
+                                                <span>{subtotal.toLocaleString("en-US")} ر.ي</span>
                                             </div>
 
                                             {/* --- الإضافة الثانية: سطر رسوم التوصيل (القلب النابض) --- */}
@@ -721,13 +747,13 @@ export function CheckoutDialog({
                                                         shippingMethod === 'manual' ? 'يدوي' :
                                                             'اتفاق في الواتساب'
                                                 }):</span>
-                                                <span>{shippingMethod === "auto" ? `${shippingFee.toLocaleString()} ر.ي` : "يُحدد لاحقاً"}</span>
+                                                <span>{shippingMethod === "auto" ? `${shippingFee.toLocaleString("en-US")} ر.ي` : "يُحدد لاحقاً"}</span>
                                             </div>
 
                                             {/* السطر الأصلي عندك (سنبقي عليه كما هو) */}
                                             <div className="flex justify-between font-bold text-lg pt-2 border-t border-gray-200">
                                                 <span>المجموع</span>
-                                                <span className="text-[var(--gold-dark)]">{total.toLocaleString()} ر.ي</span>
+                                                <span className="text-[var(--gold-dark)]">{total.toLocaleString("en-US")} ر.ي</span>
                                             </div>
                                         </div>
                                     </div>
@@ -759,12 +785,12 @@ export function CheckoutDialog({
                                 {/* ----- العمود الرئيسي: الدفع ----- */}
                                 <div className="space-y-4">
                                     {/* --- رسالة الترحيب الفخمة (إضافة جديدة) --- */}
-                                    <div className="bg-gradient-to-r from-[#FDFBF7] to-[#F9F6ED] border border-[#C9A962]/30 rounded-2xl p-4 sm:p-5 text-center shadow-sm relative overflow-hidden">
+                                    <div className="bg-gradient-to-r from-[var(--z-surface)] to-[var(--z-surface-muted)] border border-[#C9A962]/30 rounded-2xl p-4 sm:p-5 text-center shadow-sm relative overflow-hidden">
                                         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#C9A962] to-transparent opacity-70"></div>
-                                        <h3 className="text-lg font-black text-[#3D3021] mb-1 flex items-center justify-center gap-2">
+                                        <h3 className="text-lg font-black text-[var(--z-text)] mb-1 flex items-center justify-center gap-2">
                                             ✨ أهلاً بكِ في زينة ✨
                                         </h3>
-                                        <p className="text-xs sm:text-sm text-[#8B7355] font-medium leading-relaxed">
+                                        <p className="text-xs sm:text-sm text-[var(--z-text-soft)] font-medium leading-relaxed">
                                             أنتِ على بُعد خطوة واحدة من إتمام أناقتك.. <br />
                                             اختاري طريقة الدفع المناسبة وسنتكفل بالباقي.
                                         </p>
@@ -774,10 +800,10 @@ export function CheckoutDialog({
                                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <Button
                                             variant={paymentMethod === "transfer" ? "default" : "outline"}
-                                            className={`h-auto w-full justify-start gap-3 rounded-2xl border-[#EDE5DA] p-4 text-right transition-all ${
+                                            className={`h-auto w-full justify-start gap-3 rounded-2xl border-[var(--z-border)] p-4 text-right transition-all ${
                                                 paymentMethod === "transfer"
                                                     ? "border-[#C9A962] bg-gradient-to-l from-[#C9A962] to-[#B8956E] text-white shadow-md"
-                                                    : "bg-[#FFF7F0] text-[#3D3021] hover:border-[#C9A962]/60"
+                                                    : "bg-[var(--z-surface)] text-[var(--z-text)] hover:border-[#C9A962]/60"
                                             }`}
                                             onClick={() => {
                                                 void paymentOptions.ensureLoaded();
@@ -785,7 +811,7 @@ export function CheckoutDialog({
                                             }}
                                         >
                                             <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                                                paymentMethod === "transfer" ? "bg-white/20" : "bg-[#FAF7F2] text-[#C9A962]"
+                                                paymentMethod === "transfer" ? "bg-white/20" : "bg-[var(--z-surface-muted)] text-[#C9A962]"
                                             }`}>
                                                 <Banknote className="h-5 w-5" />
                                             </span>
@@ -797,10 +823,10 @@ export function CheckoutDialog({
 
                                         <Button
                                             variant={paymentMethod === "wallet" ? "default" : "outline"}
-                                            className={`h-auto w-full justify-start gap-3 rounded-2xl border-[#EDE5DA] p-4 text-right transition-all ${
+                                            className={`h-auto w-full justify-start gap-3 rounded-2xl border-[var(--z-border)] p-4 text-right transition-all ${
                                                 paymentMethod === "wallet"
                                                     ? "border-[#C9A962] bg-gradient-to-l from-[#C9A962] to-[#B8956E] text-white shadow-md"
-                                                    : "bg-[#FFF7F0] text-[#3D3021] hover:border-[#C9A962]/60"
+                                                    : "bg-[var(--z-surface)] text-[var(--z-text)] hover:border-[#C9A962]/60"
                                             }`}
                                             onClick={() => {
                                                 void paymentOptions.ensureLoaded();
@@ -808,7 +834,7 @@ export function CheckoutDialog({
                                             }}
                                         >
                                             <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                                                paymentMethod === "wallet" ? "bg-white/20" : "bg-[#FAF7F2] text-[#C9A962]"
+                                                paymentMethod === "wallet" ? "bg-white/20" : "bg-[var(--z-surface-muted)] text-[#C9A962]"
                                             }`}>
                                                 <Wallet className="h-5 w-5" />
                                             </span>
@@ -820,15 +846,15 @@ export function CheckoutDialog({
 
                                         <Button
                                             variant={paymentMethod === "cod" ? "default" : "outline"}
-                                            className={`h-auto w-full justify-start gap-3 rounded-2xl border-[#EDE5DA] p-4 text-right transition-all ${
+                                            className={`h-auto w-full justify-start gap-3 rounded-2xl border-[var(--z-border)] p-4 text-right transition-all ${
                                                 paymentMethod === "cod"
                                                     ? "border-[#C9A962] bg-gradient-to-l from-[#C9A962] to-[#B8956E] text-white shadow-md"
-                                                    : "bg-[#FFF7F0] text-[#3D3021] hover:border-[#C9A962]/60"
+                                                    : "bg-[var(--z-surface)] text-[var(--z-text)] hover:border-[#C9A962]/60"
                                             }`}
                                             onClick={() => setPaymentMethod("cod")}
                                         >
                                             <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                                                paymentMethod === "cod" ? "bg-white/20" : "bg-[#FAF7F2] text-[#C9A962]"
+                                                paymentMethod === "cod" ? "bg-white/20" : "bg-[var(--z-surface-muted)] text-[#C9A962]"
                                             }`}>
                                                 <Truck className="h-5 w-5" />
                                             </span>
@@ -844,7 +870,7 @@ export function CheckoutDialog({
                                         <motion.div
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{ opacity: 1, height: "auto" }}
-                                            className="space-y-3 rounded-2xl border border-[#EDE5DA] bg-[#FAF7F2]/60 p-4 sm:p-5"
+                                            className="space-y-3 rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface-muted)] p-4 sm:p-5"
                                         >
                                             <p className="text-sm font-medium text-gray-600">أرسل الحوالة إلى:</p>
                                             {paymentOptions.transferInfo?.name || paymentOptions.transferInfo?.phone ? (
@@ -872,7 +898,7 @@ export function CheckoutDialog({
                                                     placeholder="أدخلي رقم الحوالة"
                                                     value={transferNumber}
                                                     onChange={(e) => setTransferNumber(e.target.value)}
-                                                    className="mt-2 h-12 border-[#E8E0D8] focus:border-[#C9A962]"
+                                                    className="mt-2 h-12 border-[var(--z-border)] focus:border-[#C9A962]"
                                                 />
                                             </div>
                                             <div>
@@ -883,7 +909,7 @@ export function CheckoutDialog({
                                                     value={paymentNote}
                                                     maxLength={300}
                                                     onChange={(e) => setPaymentNote(e.target.value)}
-                                                    className="mt-2 h-12 border-[#E8E0D8] focus:border-[#C9A962]"
+                                                    className="mt-2 h-12 border-[var(--z-border)] focus:border-[#C9A962]"
                                                 />
                                             </div>
                                             <div>
@@ -898,7 +924,7 @@ export function CheckoutDialog({
                                                 <Button
                                                     type="button"
                                                     variant="outline"
-                                                    className="mt-2 h-12 w-full rounded-xl border-[#E8E0D8] text-[#8B7355] hover:border-[#C9A962] hover:bg-[#FAF7F2]"
+                                                    className="mt-2 h-12 w-full rounded-xl border-[var(--z-border)] text-[var(--z-text-soft)] hover:border-[#C9A962] hover:bg-[var(--z-surface-muted)]"
                                                     onClick={() => receiptInputRef.current?.click()}
                                                     disabled={isUploading}
                                                 >
@@ -910,7 +936,7 @@ export function CheckoutDialog({
                                                     {transferReceipt ? "تغيير سند الحوالة" : "إرفاق سند الحوالة"}
                                                 </Button>
                                                 {transferReceipt && (
-                                                    <div className="mt-3 overflow-hidden rounded-xl border border-[#EDE5DA]">
+                                                    <div className="mt-3 overflow-hidden rounded-xl border border-[var(--z-border)]">
                                                         <OptimizedImage src={transferReceipt} alt="سند الحوالة" width={800} height={400} sizes="(max-width: 767px) 100vw, 480px" className="h-40 w-full object-cover" />
                                                     </div>
                                                 )}
@@ -923,7 +949,7 @@ export function CheckoutDialog({
                                         <motion.div
                                             initial={{ opacity: 0, height: 0 }}
                                             animate={{ opacity: 1, height: "auto" }}
-                                            className="space-y-3 rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] p-4 sm:p-5"
+                                            className="space-y-3 rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] p-4 sm:p-5"
                                         >
                                             <p className="text-sm font-medium">اختر المحفظة أو البنك:</p>
                                             <PaymentAccountGrid
@@ -939,7 +965,7 @@ export function CheckoutDialog({
                                                 <motion.div
                                                     initial={{ opacity: 0 }}
                                                     animate={{ opacity: 1 }}
-                                                    className="space-y-3 rounded-xl bg-[#FAF7F2]/60 p-4"
+                                                    className="space-y-3 rounded-xl bg-[var(--z-surface-muted)] p-4"
                                                 >
                                                     <p className="text-sm font-medium text-gray-600">أرسل المبلغ إلى:</p>
                                                     <PaymentAccountDetails account={selectedAccount} />
@@ -956,7 +982,7 @@ export function CheckoutDialog({
                                                         <Button
                                                             type="button"
                                                             variant="outline"
-                                                            className="mt-2 h-12 w-full rounded-xl border-[#E8E0D8] text-[#8B7355] hover:border-[#C9A962] hover:bg-[#FAF7F2]"
+                                                            className="mt-2 h-12 w-full rounded-xl border-[var(--z-border)] text-[var(--z-text-soft)] hover:border-[#C9A962] hover:bg-[var(--z-surface-muted)]"
                                                             onClick={() => fileInputRef.current?.click()}
                                                             disabled={isUploading}
                                                         >
@@ -968,7 +994,7 @@ export function CheckoutDialog({
                                                             {paymentProof ? "تغيير الصورة" : "رفع صورة التحويل"}
                                                         </Button>
                                                         {paymentProof && (
-                                                            <div className="mt-3 overflow-hidden rounded-xl border border-[#EDE5DA]">
+                                                            <div className="mt-3 overflow-hidden rounded-xl border border-[var(--z-border)]">
                                                                 <OptimizedImage src={paymentProof} alt="إثبات الدفع" width={800} height={400} sizes="(max-width: 767px) 100vw, 480px" className="h-40 w-full object-cover" />
                                                             </div>
                                                         )}
@@ -979,19 +1005,19 @@ export function CheckoutDialog({
                                     )}
 
                                     {paymentMethod === "cod" && (
-                                        <div className="rounded-2xl border border-[#C9A962]/30 bg-[#FAF7F2]/70 p-4 text-sm leading-relaxed text-[#8B7355]">
+                                        <div className="rounded-2xl border border-[#C9A962]/30 bg-[var(--z-surface-muted)] p-4 text-sm leading-relaxed text-[var(--z-text-soft)]">
                                             لا تدفعي الآن. سيُحتسب المبلغ ويُسجَّل في النظام فقط بعد تأكيد وصول الطلب إليك.
                                         </div>
                                     )}
 
                                     {/* Notes */}
-                                    <div className="rounded-2xl border border-[#EDE5DA] bg-[#FFF7F0] p-4 sm:p-5">
+                                    <div className="rounded-2xl border border-[var(--z-border)] bg-[var(--z-surface)] p-4 sm:p-5">
                                         <Label>ملاحظات (اختياري)</Label>
                                         <Input
                                             placeholder="أي ملاحظات إضافية..."
                                             value={notes}
                                             onChange={(e) => setNotes(e.target.value)}
-                                            className="mt-2 h-12 border-[#E8E0D8] focus:border-[#C9A962]"
+                                            className="mt-2 h-12 border-[var(--z-border)] focus:border-[#C9A962]"
                                         />
                                     </div>
                                 </div>
@@ -999,17 +1025,17 @@ export function CheckoutDialog({
                                 {/* ----- العمود الجانبي: ملخص الدفع ----- */}
                                 <div className="space-y-4 lg:sticky lg:top-32">
                                     {/* ملخص الطلب (نفس البيانات) */}
-                                    <div className="rounded-2xl border border-[#EDE5DA] bg-gradient-to-b from-[#FAF7F2] to-white p-4 shadow-sm sm:p-5">
-                                        <p className="font-bold mb-3 text-[#3D3021]">ملخص الطلب</p>
+                                    <div className="rounded-2xl border border-[var(--z-border)] bg-gradient-to-b from-[var(--z-surface-muted)] to-[var(--z-surface)] p-4 shadow-sm sm:p-5">
+                                        <p className="font-bold mb-3 text-[var(--z-text)]">ملخص الطلب</p>
                                         <div className="space-y-2 text-sm">
                                             <div className="flex justify-between">
                                                 <span>المنتجات ({safeItems.length})</span>
-                                                <span>{subtotal.toLocaleString()} ر.ي</span>
+                                                <span>{subtotal.toLocaleString("en-US")} ر.ي</span>
                                             </div>
 
                                             <div className="flex justify-between text-xs text-gray-500 pl-2">
                                                 <span>صافي المنتجات:</span>
-                                                <span>{subtotal.toLocaleString()} ر.ي</span>
+                                                <span>{subtotal.toLocaleString("en-US")} ر.ي</span>
                                             </div>
 
                                             <div className="flex justify-between text-blue-600 font-medium pb-2">
@@ -1018,12 +1044,12 @@ export function CheckoutDialog({
                                                         shippingMethod === 'manual' ? 'يدوي' :
                                                             'اتفاق في الواتساب'
                                                 }):</span>
-                                                <span>{shippingMethod === "auto" ? `${shippingFee.toLocaleString()} ر.ي` : "يُحدد لاحقاً"}</span>
+                                                <span>{shippingMethod === "auto" ? `${shippingFee.toLocaleString("en-US")} ر.ي` : "يُحدد لاحقاً"}</span>
                                             </div>
 
                                             <div className="flex justify-between font-bold text-lg pt-2 border-t border-gray-200">
                                                 <span>المجموع</span>
-                                                <span className="text-[var(--gold-dark)]">{total.toLocaleString()} ر.ي</span>
+                                                <span className="text-[var(--gold-dark)]">{total.toLocaleString("en-US")} ر.ي</span>
                                             </div>
                                         </div>
                                     </div>
@@ -1056,7 +1082,7 @@ export function CheckoutDialog({
 
                                     <Button
                                         variant="ghost"
-                                        className="h-11 w-full rounded-xl text-[#8B7355] hover:bg-[#FAF7F2]"
+                                        className="h-11 w-full rounded-xl text-[var(--z-text-soft)] hover:bg-[var(--z-surface-muted)]"
                                         onClick={() => setStep("details")}
                                     >
                                         العودة

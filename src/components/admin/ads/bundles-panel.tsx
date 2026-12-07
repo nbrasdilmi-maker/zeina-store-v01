@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
   ImagePlus,
   Loader2,
   Pencil,
+  RefreshCw,
+  Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   Dialog,
@@ -45,6 +48,46 @@ export interface BundleItem {
     isPrimary?: boolean;
     product: { id: string; nameAr: string; mainImage: string; price: number };
   }>;
+}
+
+interface SuggestionProductLight {
+  id: string;
+  nameAr: string;
+  price: number;
+  mainImage: string;
+  stock: number;
+  soldQty: number;
+}
+
+interface BundleSuggestionItem {
+  key: string;
+  anchor: SuggestionProductLight & {
+    costPrice: number | null;
+    daysStagnant: number;
+    neverSold: boolean;
+    stockValue: number | null;
+  };
+  companions: SuggestionProductLight[];
+  productIds: string[];
+  mainProductId: string;
+  totalOriginalPrice: number;
+  suggestedTitleAr: string;
+  suggestedDiscountPercent: number;
+  reasons: string[];
+}
+
+const REJECTED_KEY = "zeina_rejected_bundle_suggestions_v1";
+const REJECTED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function loadRejected(): Record<string, number> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(REJECTED_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
 type Form = {
@@ -94,6 +137,44 @@ export function BundlesPanel({
   >([]);
   const [query, setQuery] = useState("");
   const [mainQuery, setMainQuery] = useState("");
+  const [subView, setSubView] = useState<"offers" | "suggestions">("offers");
+  const [suggestions, setSuggestions] = useState<BundleSuggestionItem[]>([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionsError, setSuggestionsError] = useState<string | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [continueQueue, setContinueQueue] = useState<BundleSuggestionItem[]>([]);
+  const [rejected, setRejected] = useState<Record<string, number>>(loadRejected);
+
+  const visibleSuggestions = useMemo(
+    () =>
+      suggestions.filter((s) => {
+        const at = rejected[s.key];
+        return !(at && Date.now() - at < REJECTED_TTL_MS);
+      }),
+    [suggestions, rejected],
+  );
+
+  const loadSuggestions = useCallback(async () => {
+    setSuggestionsLoading(true);
+    setSuggestionsError(null);
+    try {
+      const response = await fetchWithAuth(
+        "/api/admin/bundles/suggestions?days=90&size=4&limit=12",
+        { cache: "no-store" },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "تعذّر جلب الاقتراحات");
+      const list: BundleSuggestionItem[] = data.suggestions || [];
+      setSuggestions(list);
+      setSelectedKeys((prev) => prev.filter((k) => list.some((s) => s.key === k)));
+    } catch (error) {
+      setSuggestionsError(
+        error instanceof Error ? error.message : "تعذّر جلب اقتراحات الأتمتة",
+      );
+    } finally {
+      setSuggestionsLoading(false);
+    }
+  }, []);
 
   const visible = useMemo(
     () => offers.filter((offer) => offer.archived === archivedView),
@@ -161,6 +242,75 @@ export function BundlesPanel({
     setMainQuery("");
     setDialogOpen(true);
     void ensureProducts();
+  };
+
+  useEffect(() => {
+    if (subView === "suggestions")
+      void Promise.resolve().then(() => void loadSuggestions());
+  }, [subView, loadSuggestions]);
+
+  const toggleSuggestion = (key: string) => {
+    setSelectedKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+  };
+
+  const rejectSuggestion = (suggestion: BundleSuggestionItem) => {
+    const next = { ...rejected, [suggestion.key]: Date.now() };
+    setRejected(next);
+    try {
+      window.localStorage.setItem(REJECTED_KEY, JSON.stringify(next));
+    } catch {
+      /* التخزين ممتلئ — الرفض يبقى لهذه الجلسة فقط */
+    }
+    setSuggestions((prev) => prev.filter((s) => s.key !== suggestion.key));
+    setSelectedKeys((prev) => prev.filter((k) => k !== suggestion.key));
+    setContinueQueue((prev) => prev.filter((s) => s.key !== suggestion.key));
+  };
+
+  const openForSuggestion = async (suggestion: BundleSuggestionItem) => {
+    setEditing(null);
+    setForm({
+      ...EMPTY,
+      titleAr: suggestion.suggestedTitleAr,
+      mainProductId: suggestion.mainProductId,
+      productIds: suggestion.productIds,
+      discountPercent: String(suggestion.suggestedDiscountPercent),
+    });
+    setQuery("");
+    setMainQuery("");
+    setDialogOpen(true);
+    void ensureProducts();
+  };
+
+  const openNextInQueue = (queue: BundleSuggestionItem[]) => {
+    const [next, ...rest] = queue;
+    if (!next) return;
+    setContinueQueue(rest);
+    setSelectedKeys((prev) => prev.filter((k) => k !== next.key));
+    void openForSuggestion(next);
+  };
+
+  const handleContinue = () => {
+    const selected = visibleSuggestions.filter((s) => selectedKeys.includes(s.key));
+    if (!selected.length) return;
+    const [first, ...rest] = selected;
+    setContinueQueue(rest);
+    setSelectedKeys((prev) => prev.filter((k) => k !== first.key));
+    void openForSuggestion(first);
+  };
+
+  const handleDialogOpenChange = (open: boolean) => {
+    if (open) {
+      setDialogOpen(true);
+      return;
+    }
+    // إغلاق دون حفظ = تخطٍّ للاقتراح الحالي والمتابعة للتالي في القائمة.
+    if (continueQueue.length > 0) {
+      openNextInQueue(continueQueue);
+      return;
+    }
+    setDialogOpen(false);
   };
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -246,8 +396,13 @@ export function BundlesPanel({
         return;
       }
       toast.success("تم", editing ? "تم تحديث العرض" : "تم إنشاء العرض الجماعي");
-      setDialogOpen(false);
       void onRefresh();
+      // أكمل بقية اقتراحات الأتمتة المختارة تباعاً في نفس النافذة.
+      if (continueQueue.length > 0) {
+        openNextInQueue(continueQueue);
+        return;
+      }
+      setDialogOpen(false);
     } catch {
       toast.error("خطأ", "حدث خطأ في الاتصال");
     } finally {
@@ -313,6 +468,23 @@ export function BundlesPanel({
         <div className={styles.heroMeta}>
           <button
             type="button"
+            className={`${styles.slotButton} ${subView === "offers" ? styles.slotButtonActive : ""}`}
+            onClick={() => setSubView("offers")}
+            aria-pressed={subView === "offers"}
+          >
+            العروض الحالية
+          </button>
+          <button
+            type="button"
+            className={`${styles.slotButton} ${subView === "suggestions" ? styles.slotButtonActive : ""}`}
+            onClick={() => setSubView("suggestions")}
+            aria-pressed={subView === "suggestions"}
+          >
+            <Sparkles className="ml-1 h-4 w-4" />
+            اقتراحات الأتمتة
+          </button>
+          <button
+            type="button"
             className={`${styles.slotButton} ${!archivedView ? styles.slotButtonActive : ""}`}
             onClick={() => setArchivedView(false)}
           >
@@ -325,13 +497,117 @@ export function BundlesPanel({
           >
             المحفوظات
           </button>
-          <Button className={styles.primaryBtn} onClick={() => void openDialog(null)}>
-            عرض جديد
-          </Button>
+          {subView === "offers" && (
+            <Button className={styles.primaryBtn} onClick={() => void openDialog(null)}>
+              عرض جديد
+            </Button>
+          )}
         </div>
       </div>
 
-      {visible.length === 0 ? (
+      {subView === "suggestions" ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-[var(--z-text-muted)]">
+              منتجات راكدة بلا بيع منذ ٩٠ يوماً — مقترنة برفقاء الأعلى مبيعاً في فئتها.
+            </p>
+            <button
+              type="button"
+              className={styles.slotButton}
+              onClick={() => void loadSuggestions()}
+              disabled={suggestionsLoading}
+              aria-label="إعادة توليد الاقتراحات"
+            >
+              <RefreshCw className={`ml-1 h-4 w-4 ${suggestionsLoading ? "animate-spin" : ""}`} />
+              إعادة التوليد
+            </button>
+          </div>
+
+          {suggestionsLoading && visibleSuggestions.length === 0 ? (
+            <div className={styles.empty}>جارٍ توليد الاقتراحات…</div>
+          ) : suggestionsError ? (
+            <div className={styles.empty}>
+              {suggestionsError}{" "}
+              <button type="button" className={styles.slotButton} onClick={() => void loadSuggestions()}>
+                حاول مجدداً
+              </button>
+            </div>
+          ) : visibleSuggestions.length === 0 ? (
+            <div className={styles.empty}>لا توجد منتجات راكدة حالياً — كل منتجاتك تتحرك.</div>
+          ) : (
+            <>
+              <div className={styles.grid}>
+                {visibleSuggestions.map((suggestion) => (
+                  <article key={suggestion.key} className={styles.card}>
+                    <div className={styles.cardMedia}>
+                      {suggestion.anchor.mainImage ? (
+                        <OptimizedImage src={suggestion.anchor.mainImage} alt={suggestion.anchor.nameAr} fill sizes="(max-width: 640px) 100vw, 33vw" />
+                      ) : (
+                        <div className={styles.empty}>لا توجد صورة</div>
+                      )}
+                    </div>
+                    <div className={styles.cardBody}>
+                      <h3 className={styles.cardTitle}>{suggestion.anchor.nameAr}</h3>
+                      <p className={styles.cardMeta}>
+                        <span className="tabular-nums">
+                          {suggestion.anchor.neverSold
+                            ? "بلا أي بيع من قبل"
+                            : `بلا بيع منذ ${suggestion.anchor.daysStagnant} يوم`}
+                        </span>
+                        {" · "}المخزون <span className="tabular-nums">{suggestion.anchor.stock}</span>
+                        {suggestion.anchor.stockValue != null && (
+                          <>
+                            {" · "}قيمة المخزون{" "}
+                            <span className="tabular-nums">
+                              {suggestion.anchor.stockValue.toLocaleString("ar-YE")}
+                            </span>{" "}
+                            ر.ي
+                          </>
+                        )}
+                      </p>
+                      <p className={styles.cardMeta}>
+                        الروتين الكامل: {suggestion.companions.map((c) => c.nameAr).join(" + ")}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={selectedKeys.includes(suggestion.key)}
+                            onChange={() => toggleSuggestion(suggestion.key)}
+                            className="h-5 w-5 accent-[#3D3021]"
+                          />
+                          اختيار للمتابعة
+                        </label>
+                        <button
+                          type="button"
+                          className={styles.iconBtn}
+                          onClick={() => rejectSuggestion(suggestion)}
+                          aria-label="رفض الاقتراح"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm tabular-nums">
+                  تم اختيار {selectedKeys.length} اقتراح
+                </span>
+                <Button
+                  className={styles.primaryBtn}
+                  onClick={handleContinue}
+                  disabled={selectedKeys.length === 0 || suggestionsLoading}
+                >
+                  <Sparkles className="ml-2 h-4 w-4" />
+                  متابعة ({selectedKeys.length})
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      ) : visible.length === 0 ? (
         <div className={styles.empty}>{archivedView ? "المحفوظات فارغة." : "لا توجد عروض جماعية بعد."}</div>
       ) : (
         <div className={styles.grid}>
@@ -372,7 +648,7 @@ export function BundlesPanel({
         </div>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={(open) => !open && setDialogOpen(false)}>
+      <Dialog open={dialogOpen} onOpenChange={handleDialogOpenChange}>
         <DialogContent className={styles.dialog}>
           <DialogHeader>
             <DialogTitle className={styles.panelTitle}>{editing ? "تعديل العرض الجماعي" : "عرض جماعي جديد"}</DialogTitle>

@@ -191,12 +191,12 @@ export function CartPanel({
                       {/* Prices */}
                       <div className="flex items-baseline gap-3">
                         <span className="font-bold text-xl text-[#8B7355]">
-                          {item.price.toLocaleString()} ر.ي
+                          {item.price.toLocaleString("en-US")} ر.ي
                         </span>
                         {item.originalPrice &&
                           item.originalPrice > item.price && (
                             <span className="text-base text-[#A69B8D] line-through">
-                              {item.originalPrice.toLocaleString()} ر.ي
+                              {item.originalPrice.toLocaleString("en-US")} ر.ي
                             </span>
                           )}
                       </div>
@@ -263,7 +263,7 @@ export function CartPanel({
                   <div className="flex justify-between items-center">
                     <span className="text-[#5D5D5D]">المجموع الفرعي</span>
                     <span className="font-medium text-[#3D3021]">
-                      {state.cart.total.toLocaleString()} ر.ي
+                      {state.cart.total.toLocaleString("en-US")} ر.ي
                     </span>
                   </div>
 
@@ -275,7 +275,7 @@ export function CartPanel({
                         لقد وفرت
                       </span>
                       <span className="font-medium">
-                        {state.cart.discount.toLocaleString()} ر.ي
+                        {state.cart.discount.toLocaleString("en-US")} ر.ي
                       </span>
                     </div>
                   )}
@@ -287,7 +287,7 @@ export function CartPanel({
                       الإجمالي النهائي
                     </span>
                     <span className="text-xl font-bold text-[#8B7355]">
-                      {state.cart.total.toLocaleString()} ر.ي
+                      {state.cart.total.toLocaleString("en-US")} ر.ي
                     </span>
                   </div>
                   <p className="text-xs text-[#A69B8D] -mt-2">

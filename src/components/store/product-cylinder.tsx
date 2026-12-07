@@ -5,10 +5,15 @@ import {
   isValidElement,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+
+/** Layout effect على العميل فقط — يطبّق الوضعية قبل أول رسم فلا وميض، وبلا تحذير SSR. */
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import styles from "./product-cylinder.module.css";
 
@@ -144,12 +149,13 @@ export function ProductCylinder({
     frameRef.current = window.requestAnimationFrame(apply);
   }, [apply]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const track = trackRef.current;
     if (!track) return;
 
     readMetrics();
-    schedule();
+    // تطبيق فوري قبل أول رسم — البطاقات تولد بوضعيتها الصحيحة بلا وميض مسطّح.
+    apply();
 
     const onScroll = () => schedule();
     track.addEventListener("scroll", onScroll, { passive: true });
@@ -180,7 +186,7 @@ export function ProductCylinder({
         frameRef.current = null;
       }
     };
-  }, [itemCount, readMetrics, schedule]);
+  }, [itemCount, readMetrics, schedule, apply]);
 
   const nudge = (direction: 1 | -1) => {
     const track = trackRef.current;
@@ -250,8 +256,6 @@ export function ProductCylinder({
             </div>
           ))}
         </div>
-
-        <div className={styles.fade} aria-hidden="true" />
       </div>
 
       <div className={styles.controls}>

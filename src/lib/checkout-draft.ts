@@ -90,6 +90,59 @@ export function clearCheckoutDraft(userId: string): void {
   }
 }
 
+/**
+ * ملف عميل دائم (منفصل عن المسودة): يبقى بعد نجاح الطلب لتسريع تكرار الشراء.
+ * يحفظ الاسم/الهاتف/العنوان/المحافظة وطريقة الدفع وحساب المحفظة فقط —
+ * عمداً بلا رقم حوالة ولا صور إثبات ولا أي بيانات دفع حساسة.
+ */
+export interface CheckoutProfile {
+  customerName?: string;
+  phone?: string;
+  address?: string;
+  governorate?: string;
+  locationLink?: string;
+  shippingMethod?: CheckoutDraft["shippingMethod"];
+  paymentMethod?: CheckoutDraft["paymentMethod"];
+  selectedAccountId?: string;
+}
+
+function profileKey(userId: string): string {
+  return `zeina_checkout_profile_${userId}`;
+}
+
+export function loadCheckoutProfile(userId: string): CheckoutProfile | null {
+  if (typeof window === "undefined" || !userId) return null;
+  try {
+    const raw = window.localStorage.getItem(profileKey(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CheckoutProfile | null;
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCheckoutProfile(userId: string, profile: CheckoutProfile): void {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    window.localStorage.setItem(
+      profileKey(userId),
+      JSON.stringify({ ...profile, savedAt: Date.now() }),
+    );
+  } catch {
+    /* التخزين قد يكون ممتلئاً — لا نُفشل الدفع بسبب الملف المحلي */
+  }
+}
+
+export function clearCheckoutProfile(userId: string): void {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    window.localStorage.removeItem(profileKey(userId));
+  } catch {
+    /* تجاهل */
+  }
+}
+
 /** يُستدعى مع تفريغ السلة لتنظيف أي مفتاح قديم محفوظ من إصدار سابق فقط. */
 export function clearOrderIdempotencyKey(userId: string): void {
   if (typeof window === "undefined" || !userId) return;

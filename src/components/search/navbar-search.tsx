@@ -433,7 +433,7 @@ export function NavbarSearch({ triggerClassName, label }: NavbarSearchProps) {
                             </span>
                           </span>
                           <span className={styles.price}>
-                            {entry.item.price.toLocaleString()} ر.ي
+                            {entry.item.price.toLocaleString("en-US")} ر.ي
                           </span>
                         </div>
                       </li>

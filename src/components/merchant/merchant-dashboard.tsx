@@ -1116,12 +1116,12 @@ export function MerchantDashboard({
                             <div className="flex items-center justify-between mt-2">
                               <div className="flex items-center gap-2">
                                 <span className="font-bold text-[var(--gold-dark)]">
-                                  {product.price.toLocaleString()} ر.ي
+                                  {product.price.toLocaleString("en-US")} ر.ي
                                 </span>
                                 {product.originalPrice &&
                                   product.originalPrice > product.price && (
                                     <span className="text-xs text-gray-400 line-through">
-                                      {product.originalPrice.toLocaleString()}
+                                      {product.originalPrice.toLocaleString("en-US")}
                                     </span>
                                   )}
                               </div>

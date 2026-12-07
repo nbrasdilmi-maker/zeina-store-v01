@@ -171,7 +171,7 @@ async function loadProducts(): Promise<TargetOption[]> {
       image: product.mainImage,
       badge:
         typeof product.price === "number"
-          ? `${product.price.toLocaleString()} ر.ي`
+          ? `${product.price.toLocaleString("en-US")} ر.ي`
           : undefined,
     };
   });

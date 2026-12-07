@@ -318,7 +318,7 @@ export default function CheckoutPage() {
 ${productsList}
 
 رقم الطلب: #${orderId.slice(-8)}
-المجموع: ${finalTotal.toLocaleString()} ر.ي
+المجموع: ${finalTotal.toLocaleString("en-US")} ر.ي
 
 ${paymentInfo}
 
@@ -393,7 +393,7 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="bg-[#FFF7F0]/95 backdrop-blur-md border-b sticky top-0 z-50">
-        <div className="container mx-auto px-4">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <Sheet>
               <SheetTrigger asChild>
@@ -432,15 +432,15 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
       <AdSlot slot={1} />
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold mb-6">إتمام الشراء</h1>
+      <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-36 sm:px-6 sm:pt-8 lg:px-8 lg:pb-10">
+        <h1 className="text-2xl font-bold mb-5 text-balance sm:text-3xl sm:mb-6">إتمام الشراء</h1>
 
-        <div className="grid lg:grid-cols-3 gap-8">
+        <div className="grid items-start gap-5 sm:gap-6 lg:grid-cols-3 lg:gap-8">
           {/* Checkout Form */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="order-2 min-w-0 space-y-4 sm:space-y-6 lg:order-1 lg:col-span-2">
             {/* Payment Method */}
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <h2 className="font-bold text-lg mb-4">طريقة الدفع</h2>
 
                 <div className="space-y-3">
@@ -528,7 +528,7 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                         placeholder="أدخل رقم الحوالة"
                         value={transferNumber}
                         onChange={(e) => setTransferNumber(e.target.value)}
-                        className="mt-1"
+                        className="mt-1 min-h-12"
                       />
                     </div>
                     <div>
@@ -539,7 +539,7 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                         value={paymentNote}
                         maxLength={300}
                         onChange={(e) => setPaymentNote(e.target.value)}
-                        className="mt-1"
+                        className="mt-1 min-h-12"
                       />
                     </div>
                     <div>
@@ -649,7 +649,7 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                     placeholder="أي ملاحظات إضافية..."
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    className="mt-1"
+                    className="mt-1 min-h-12"
                   />
                 </div>
               </CardContent>
@@ -657,29 +657,31 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
 
             {/* Shipping Details */}
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-4 sm:p-6">
                 <h2 className="font-bold text-lg mb-4">معلومات التوصيل</h2>
 
                 <div className="space-y-4">
-                  <div>
-                    <Label>الاسم الكامل *</Label>
-                    <Input
-                      placeholder="اكتب اسمك الكامل"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      className="mt-1"
-                    />
-                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <Label>الاسم الكامل *</Label>
+                      <Input
+                        placeholder="اكتب اسمك الكامل"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        className="mt-1 min-h-12"
+                      />
+                    </div>
 
-                  <div>
-                    <Label>رقم الهاتف *</Label>
-                    <Input
-                      placeholder="+967XXXXXXXXX"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="mt-1"
-                      dir="ltr"
-                    />
+                    <div className="min-w-0">
+                      <Label>رقم الهاتف *</Label>
+                      <Input
+                        placeholder="+967XXXXXXXXX"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="mt-1 min-h-12"
+                        dir="ltr"
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -688,7 +690,7 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                       placeholder="صنعاء، عدن، تعز..."
                       value={governorate}
                       onChange={(e) => setGovernorate(e.target.value)}
-                      className="mt-1"
+                      className="mt-1 min-h-12"
                     />
                   </div>
 
@@ -698,7 +700,7 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                       placeholder="المدينة، الحي، الشارع، قرب..."
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      className="mt-1"
+                      className="mt-1 min-h-12"
                     />
                   </div>
                 </div>
@@ -707,9 +709,9 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
           </div>
 
           {/* Order Summary */}
-          <div>
-            <Card className="sticky top-24">
-              <CardContent className="p-6">
+          <div className="order-1 min-w-0 lg:order-2">
+            <Card className="lg:sticky lg:top-24">
+              <CardContent className="p-4 sm:p-6">
                 <h2 className="font-bold text-lg mb-4">ملخص الطلب</h2>
 
                 <div className="space-y-3 mb-4">
@@ -723,10 +725,10 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                         sizes="48px"
                         className="w-12 h-12 object-cover rounded"
                       />
-                      <div className="flex-1">
-                        <p className="text-sm font-medium line-clamp-1">{item.nameAr}</p>
-                        <p className="text-xs text-gray-500">
-                          {item.quantity} × {item.price.toLocaleString()} ر.ي
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{item.nameAr}</p>
+                        <p className="text-xs tabular-nums text-gray-500">
+                          {item.quantity} × {item.price.toLocaleString("en-US")} ر.ي
                         </p>
                       </div>
                     </div>
@@ -736,22 +738,22 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
                 <div className="border-t pt-4 space-y-2">
                   <div className="flex justify-between">
                     <span className="text-gray-500">المنتجات ({itemCount})</span>
-                    <span>{total.toLocaleString()} ر.ي</span>
+                    <span className="tabular-nums">{total.toLocaleString("en-US")} ر.ي</span>
                   </div>
                   {discount > 0 && (
                     <div className="flex justify-between text-green-600">
                       <span>الوفر مقارنة بالسعر الأصلي</span>
-                      <span>{discount.toLocaleString()} ر.ي</span>
+                      <span className="tabular-nums">{discount.toLocaleString("en-US")} ر.ي</span>
                     </div>
                   )}
                   <div className="flex justify-between font-bold text-lg pt-2 border-t">
                     <span>المجموع</span>
-                    <span className="text-[var(--gold-dark)]">{finalTotal.toLocaleString()} ر.ي</span>
+                    <span className="tabular-nums text-[var(--gold-dark)]">{finalTotal.toLocaleString("en-US")} ر.ي</span>
                   </div>
                 </div>
 
                 <Button
-                  className="w-full bg-[var(--gold)] hover:bg-[var(--gold-dark)] mt-6"
+                  className="mt-6 hidden min-h-12 w-full bg-[var(--gold)] hover:bg-[var(--gold-dark)] lg:inline-flex"
                   size="lg"
                   onClick={handleSubmitOrder}
                   disabled={isProcessing}
@@ -770,6 +772,31 @@ ${notes ? `ملاحظات: ${notes}` : ""}`;
           </div>
         </div>
       </main>
+
+      {/* شريط تأكيد سفلي للجوال — فوق شريط التنقل العام، ويختفي على الشاشات الكبيرة */}
+      <div className="fixed inset-x-0 bottom-[calc(4rem_+_env(safe-area-inset-bottom))] z-40 border-t border-[var(--z-border)] bg-[var(--z-surface)]/95 backdrop-blur lg:hidden">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+          <div className="min-w-0">
+            <p className="text-[11px] leading-tight text-gray-500">المجموع</p>
+            <p className="truncate font-bold tabular-nums">{finalTotal.toLocaleString("en-US")} ر.ي</p>
+          </div>
+          <Button
+            className="min-h-12 flex-1 bg-[var(--gold)] hover:bg-[var(--gold-dark)]"
+            size="lg"
+            onClick={handleSubmitOrder}
+            disabled={isProcessing}
+          >
+            {isProcessing ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <>
+                تأكيد الطلب
+                <ArrowRight className="mr-2 h-4 w-4" />
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -49,7 +49,7 @@ export function PromoAdsStrip({
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent opacity-90" />
                 {ad.price && (
                   <div className="absolute top-4 right-4 bg-[var(--gold)] text-white px-3 py-1 rounded-full font-bold text-sm shadow-lg z-10">
-                    {ad.price.toLocaleString()} ر.ي
+                    {ad.price.toLocaleString("en-US")} ر.ي
                   </div>
                 )}
                 <div className="absolute bottom-0 left-0 right-0 p-5 md:p-8 text-white transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
