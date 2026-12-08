@@ -43,9 +43,10 @@ function getTransporter(): Transporter {
       : {}),
     pool: true,
     maxConnections: 3,
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 20_000,
+    connectionTimeout: 8_000,
+    greetingTimeout: 8_000,
+    socketTimeout: 15_000,
+    requireTLS: !SMTP_SECURE && SMTP_PORT === 587,
   });
 
   return transporter;
@@ -69,6 +70,16 @@ export async function sendEmail(options: EmailOptions): Promise<SendResult> {
       error: error?.message || "تعذر الاتصال بخدمة البريد",
     };
   }
+}
+
+/** ZS-20: تهريب قيم المستخدم عند الإخراج في HTML فقط (التخزين كما هو — لا تغيير بيانات قائمة) */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 /** قالب فاخر موحّد لرسائل زينة */
@@ -106,7 +117,7 @@ export async function sendVerificationEmail(
     subject: `زينة — كود التحقق: ${code}`,
     html: emailShell(
       "تأكيد حسابك",
-      `<p style="margin:0 0 14px;">مرحباً <strong>${name}</strong> 👋</p>
+      `<p style="margin:0 0 14px;">مرحباً <strong>${escapeHtml(name)}</strong> 👋</p>
        <p style="margin:0 0 10px;">إليك كود التحقق الخاص بك:</p>
        <div style="direction:ltr;text-align:center;background:#FAF7F2;border:2px solid #C9A962;border-radius:16px;padding:16px;font-size:30px;letter-spacing:.35em;color:#3D3021;font-weight:700;">${code}</div>
        <p style="margin:14px 0 0;font-size:13px;color:#A69B8D;">الكود صالح لمدة 5 دقائق. إذا لم تطلبه أنت فتجاهل هذه الرسالة.</p>`,
@@ -125,7 +136,7 @@ export async function sendPasswordResetEmail(
     subject: "زينة — إعادة تعيين كلمة المرور",
     html: emailShell(
       "إعادة تعيين كلمة المرور",
-      `<p style="margin:0 0 14px;">مرحباً <strong>${name}</strong>،</p>
+      `<p style="margin:0 0 14px;">مرحباً <strong>${escapeHtml(name)}</strong>،</p>
        <p style="margin:0 0 10px;">استلمنا طلب إعادة تعيين كلمة المرور. استخدم الكود التالي:</p>
        <div style="direction:ltr;text-align:center;background:#FAF7F2;border:2px solid #C9A962;border-radius:16px;padding:16px;font-size:30px;letter-spacing:.35em;color:#3D3021;font-weight:700;">${code}</div>
        <p style="margin:14px 0 0;font-size:13px;color:#A69B8D;">إذا لم تطلب ذلك، تجاهل الرسالة وستبقى كلمة مرورك كما هي.</p>`,
@@ -145,7 +156,7 @@ export async function sendPasswordResetTokenEmail(
     subject: "زينة — كود إعادة تعيين كلمة المرور",
     html: emailShell(
       "إعادة تعيين كلمة المرور",
-      `<p style="margin:0 0 14px;">مرحباً <strong>${name}</strong>،</p>
+      `<p style="margin:0 0 14px;">مرحباً <strong>${escapeHtml(name)}</strong>،</p>
        <p style="margin:0 0 10px;">استلمنا طلب إعادة تعيين كلمة المرور لحسابك. انسخ الكود التالي والصقه في نافذة الاستعادة:</p>
        <div dir="ltr" style="text-align:center;background:#FAF7F2;border:2px solid #C9A962;border-radius:16px;padding:18px;font-size:26px;letter-spacing:.18em;color:#3D3021;font-weight:700;font-family:monospace;">${token}</div>
        <p style="margin:14px 0 0;font-size:13px;color:#A69B8D;">الكود صالح لمدة 30 دقيقة واستخدام واحد فقط. إذا لم تطلب ذلك، تجاهل هذه الرسالة وستبقى كلمة مرورك كما هي.</p>`,
@@ -163,7 +174,7 @@ export async function sendWelcomeEmail(
     subject: "أهلاً بكِ في زينة ستور ✨",
     html: emailShell(
       "أهلاً بكِ في زينة",
-      `<p style="margin:0 0 12px;">تم تفعيل حسابك بنجاح يا <strong>${name}</strong> ✨</p>
+      `<p style="margin:0 0 12px;">تم تفعيل حسابك بنجاح يا <strong>${escapeHtml(name)}</strong> ✨</p>
        <p style="margin:0;">اكتشفي تشكيلتنا من العطور والمكياج ومنتجات العناية، واطلبي مباشرةً عبر واتساب.</p>`,
     ),
     text: `أهلاً بكِ ${name} في زينة ستور`,
@@ -188,10 +199,10 @@ export async function sendAdminOrderNotification(input: {
       "طلب جديد في متجرك",
       `<table role="presentation" width="100%" cellpadding="8" cellspacing="0" style="background:#FAF7F2;border-radius:16px;">
          <tr><td style="color:#8B7355;font-size:13px;">رقم الطلب</td><td style="font-weight:700;color:#3D3021;" dir="ltr">#${input.orderId}</td></tr>
-         <tr><td style="color:#8B7355;font-size:13px;">اسم العميل</td><td style="font-weight:700;color:#3D3021;">${input.customerName}</td></tr>
-         <tr><td style="color:#8B7355;font-size:13px;">الجوال</td><td style="font-weight:700;color:#3D3021;" dir="ltr">${input.customerPhone}</td></tr>
+         <tr><td style="color:#8B7355;font-size:13px;">اسم العميل</td><td style="font-weight:700;color:#3D3021;">${escapeHtml(input.customerName)}</td></tr>
+         <tr><td style="color:#8B7355;font-size:13px;">الجوال</td><td style="font-weight:700;color:#3D3021;" dir="ltr">${escapeHtml(input.customerPhone)}</td></tr>
          <tr><td style="color:#8B7355;font-size:13px;">عدد المنتجات</td><td style="font-weight:700;color:#3D3021;">${rows}</td></tr>
-         <tr><td style="color:#8B7355;font-size:13px;">طريقة الدفع</td><td style="font-weight:700;color:#3D3021;">${input.paymentMethod || "—"}</td></tr>
+         <tr><td style="color:#8B7355;font-size:13px;">طريقة الدفع</td><td style="font-weight:700;color:#3D3021;">${escapeHtml(input.paymentMethod || "—")}</td></tr>
          <tr><td style="color:#8B7355;font-size:13px;">الإجمالي</td><td style="font-weight:700;color:#8B7355;">${input.total.toLocaleString("en-US")} ر.ي</td></tr>
        </table>`,
       "افتح لوحة الإدارة لمتابعة الطلب وتأكيده.",

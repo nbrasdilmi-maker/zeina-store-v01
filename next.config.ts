@@ -52,6 +52,15 @@ const nextConfig = {
     },
     // SEC-029: نطاقات التطوير المحلية فقط — أُزيلت العناوين القديمة المؤقتة.
     allowedDevOrigins: ["localhost"],
+    // ZS-03: إثباتات الدفع تمر بمسار متحقق الهوية بدل الخدمة العامة من القرص
+    async rewrites() {
+        return [
+            {
+                source: "/uploads/Payment_Proofs/:path*",
+                destination: "/api/private-media/Payment_Proofs/:path*",
+            },
+        ];
+    },
     async headers() {
         return [
             {

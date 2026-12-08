@@ -91,8 +91,17 @@ export async function POST(request: NextRequest) {
 
         const body = await request.json();
 
-        // Sanitize input object
-        const sanitizedBody = sanitizeObject(body);
+        // ZS-04: كلمتا المرور لا تُهرَّبان أبداً — بقية الحقول كما هي
+        const {
+            password: rawPassword,
+            confirmPassword: rawConfirmPassword,
+            ...restBody
+        } = (body ?? {}) as Record<string, unknown>;
+        const sanitizedBody = {
+            ...sanitizeObject(restBody),
+            password: rawPassword,
+            confirmPassword: rawConfirmPassword,
+        };
 
         // Validate input
         const validatedData = merchantRegisterSchema.parse(sanitizedBody);

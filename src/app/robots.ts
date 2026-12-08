@@ -20,7 +20,6 @@ export default function robots(): MetadataRoute.Robots {
           "/cart",
           "/checkout",
           "/dashboard",
-          "/download",
           "/reset-password",
           "/wishlist",
         ],

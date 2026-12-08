@@ -35,6 +35,15 @@ export async function GET(request: NextRequest) {
         );
     }
 
+    // ZS-05: مطابقة state مع الكوكي قبل أي شيء — بدونها توجد ثغرة Login CSRF
+    const cookieState = request.cookies.get("g_oauth_state")?.value;
+    const urlState = searchParams.get("state");
+    if (!cookieState || !urlState || cookieState !== urlState) {
+        return NextResponse.redirect(
+            new URL("/?auth=error&message=" + encodeURIComponent("فشل التحقق الأمني، حاول مجددًا"), request.url)
+        );
+    }
+
     try {
         const clientId = process.env.GOOGLE_CLIENT_ID;
         const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -76,7 +85,14 @@ export async function GET(request: NextRequest) {
         }
 
         const googleUser = await userResponse.json();
-        const { email, name, id: googleId } = googleUser;
+        const { email, name, id: googleId, verified_email: verifiedEmail } = googleUser;
+
+        // ZS-05: لا دمج/تفعيل حساب ببريد غير موثّق من Google
+        if (verifiedEmail !== true) {
+            return NextResponse.redirect(
+                new URL("/?auth=error&message=" + encodeURIComponent("بريد Google غير موثّق"), request.url)
+            );
+        }
 
         if (!email) {
             return NextResponse.redirect(
@@ -152,14 +168,12 @@ export async function GET(request: NextRequest) {
         // Generate tokens
         const tokens = await generateAuthTokens(user);
 
-        // Create redirect URL with tokens
-        const redirectUrl = new URL("/", request.url);
-        redirectUrl.searchParams.set("auth", "success");
-        redirectUrl.searchParams.set("token", tokens.accessToken);
-        redirectUrl.searchParams.set("userId", user.id);
-        redirectUrl.searchParams.set("userName", encodeURIComponent(user.name));
-        redirectUrl.searchParams.set("userEmail", user.email);
-        redirectUrl.searchParams.set("userRole", user.role);
+        // الجلسة الفعلية في كوكي HttpOnly — الرابط يحمل علامة نجاح فقط،
+        // بلا توكن أو بيانات شخصية تسجل في سجلات الخادم والمتصفح
+        const redirectUrl = new URL(
+            "/?auth=success&token=1",
+            process.env.NEXT_PUBLIC_SITE_URL || request.url,
+        );
 
         const redirectResponse = NextResponse.redirect(redirectUrl.toString());
         redirectResponse.cookies.set("access_token", tokens.accessToken, {
@@ -176,6 +190,7 @@ export async function GET(request: NextRequest) {
           path: "/",
           maxAge: getAbsoluteTtlSeconds(user.role),
         });
+        redirectResponse.cookies.delete("g_oauth_state");
         return redirectResponse;
     } catch (error) {
         console.error("Google OAuth callback error:", error);

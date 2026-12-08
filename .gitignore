@@ -41,27 +41,16 @@ prompt
 *.swp
 
 # assets and binaries (not source code)
-/public/
+/public/uploads/
+/public/products/
+/public/*.zip
 /branding-assets/
-*.png
-*.jpg
-*.jpeg
-*.gif
-*.webp
-*.avif
-*.svg
-*.ico
 *.mp4
 *.webm
 *.mov
 *.pdf
 *.zip
 *.tar.gz
-*.woff
-*.woff2
-*.ttf
-*.otf
-*.eot
 *.mp3
 *.wav
 

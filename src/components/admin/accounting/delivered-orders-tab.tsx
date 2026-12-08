@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   Download,
@@ -59,16 +59,35 @@ export function DeliveredOrdersTab() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [expanded, setExpanded] = useState("");
+  const [downloadingId, setDownloadingId] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const lastDebouncedRef = useRef("");
+
+  // تأخير قصير قبل البحث حتى لا يرسل كل حرف طلباً منفصلاً
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = query.trim();
+      if (next !== lastDebouncedRef.current) {
+        lastDebouncedRef.current = next;
+        setSearching(true);
+        setDebouncedQuery(next);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     const params = new URLSearchParams();
-    if (query) params.set("q", query);
+    if (debouncedQuery) params.set("q", debouncedQuery);
     if (from) params.set("from", from);
     if (to) params.set("to", to);
 
     let active = true;
+    const controller = new AbortController();
     fetchWithAuth(`/api/admin/accounting/delivered-orders?${params.toString()}`, {
       cache: "no-store",
+      signal: controller.signal,
     })
       .then(async (response) => {
         if (!active) return;
@@ -81,13 +100,55 @@ export function DeliveredOrdersTab() {
         if (active) setError("تعذّر تحميل الطلبات المسلَّمة. أعد المحاولة.");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setSearching(false);
+        }
       });
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [query, from, to]);
+  }, [debouncedQuery, from, to]);
+
+  async function downloadInvoice(order: DeliveredOrder) {
+    if (downloadingId) return;
+    setDownloadingId(order.id);
+    setError("");
+    try {
+      const response = await fetchWithAuth(
+        `/api/admin/accounting/invoices/${order.id}/pdf`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(
+          typeof data.error === "string" && data.error
+            ? data.error
+            : "تعذّر تحميل الفاتورة. أعد المحاولة.",
+        );
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      const safeCustomerName = order.customer.name
+        .trim()
+        .replace(/[\\/:*?"<>|]/g, "-")
+        .replace(/\s+/g, " ")
+        .trim();
+      link.download = `فاتورة ${safeCustomerName || order.id.slice(-8)}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذّر تحميل الفاتورة. أعد المحاولة.");
+    } finally {
+      setDownloadingId("");
+    }
+  }
 
   const total = orders.reduce((sum, order) => sum + order.totalAmount, 0);
 
@@ -135,7 +196,10 @@ export function DeliveredOrdersTab() {
             type="date"
             className={styles.input}
             value={from}
-            onChange={(event) => setFrom(event.target.value)}
+            onChange={(event) => {
+              setFrom(event.target.value);
+              setSearching(true);
+            }}
           />
         </div>
         <div className={styles.field}>
@@ -145,12 +209,21 @@ export function DeliveredOrdersTab() {
             type="date"
             className={styles.input}
             value={to}
-            onChange={(event) => setTo(event.target.value)}
+            onChange={(event) => {
+              setTo(event.target.value);
+              setSearching(true);
+            }}
           />
         </div>
       </div>
 
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
+
+      {searching && !loading ? (
+        <p className={styles.hint} role="status">
+          جارٍ البحث…
+        </p>
+      ) : null}
 
       {loading ? (
         <div className={styles.loading} role="status">
@@ -187,16 +260,20 @@ export function DeliveredOrdersTab() {
                     {order.totalAmount.toLocaleString("ar-YE")} ر.ي
                   </strong>
                   <div className={styles.cardActions}>
-                    <Button asChild className={styles.pdfBtn} variant="outline">
-                      <a
-                        href={`/api/admin/accounting/invoices/${order.id}/pdf`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`تحميل فاتورة الطلب ${order.id.slice(-8)}`}
-                      >
+                    <Button
+                      type="button"
+                      className={styles.pdfBtn}
+                      variant="outline"
+                      onClick={() => void downloadInvoice(order)}
+                      disabled={downloadingId === order.id}
+                      aria-label={`تحميل فاتورة الطلب ${order.id.slice(-8)}`}
+                    >
+                      {downloadingId === order.id ? (
+                        <Loader2 className="ml-1 h-4 w-4 animate-spin" aria-hidden="true" />
+                      ) : (
                         <Download className="ml-1 h-4 w-4" aria-hidden="true" />
-                        فاتورة PDF
-                      </a>
+                      )}
+                      فاتورة PDF
                     </Button>
                     <button
                       type="button"

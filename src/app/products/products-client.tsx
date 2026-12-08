@@ -44,6 +44,7 @@ import { MeadowFooter } from "@/components/layout/meadow-footer";
 import { AdSlot } from "@/components/store/ad-slot";
 import { ProductCylinder } from "@/components/store/product-cylinder";
 import { ProductCard } from "@/components/store/product-card";
+import { StoreLoading } from "@/components/store/store-loading";
 import { useCart } from "@/contexts/cart-context";
 import { isGuestCheckoutEnabled } from "@/lib/client-session";
 import { useWishlist } from "@/contexts/wishlist-context";
@@ -988,19 +989,7 @@ function ProductsPageContent({
 
               {/* Products Grid */}
               {isLoading ? (
-                <div className="flex flex-col items-center justify-center py-20">
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{
-                      duration: 1.5,
-                      repeat: Infinity,
-                      ease: "linear",
-                    }}
-                  >
-                    <Sparkles className="h-12 w-12 text-[#C9A962]" />
-                  </motion.div>
-                  <p className="text-[#8B7355] mt-4">جاري التحميل...</p>
-                </div>
+                <StoreLoading variant="inline" />
               ) : filteredProducts.length === 0 ? (
                 <div className="text-center py-20">
                   <div className="w-24 h-24 rounded-full bg-[#FAF7F2] flex items-center justify-center mx-auto mb-6">

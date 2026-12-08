@@ -6,6 +6,7 @@ import { currentSessionId, isStepUpFresh } from "@/lib/session";
 import { checkRateLimit, logSecurityEvent } from "@/lib/security";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
 
+/** مسار المرتجع الواحد: GET/PATCH /api/admin/accounting/returns/:id */
 export const dynamic = "force-dynamic";
 
 interface RouteParams {

@@ -20,6 +20,7 @@ import { AuthModals } from "@/components/auth/auth-modals";
 import { IslandNavbar } from "@/components/layout/island-navbar";
 import { MeadowFooter } from "@/components/layout/meadow-footer";
 import { AdSlot } from "@/components/store/ad-slot";
+import { StoreLoading } from "@/components/store/store-loading";
 import { useCart } from "@/contexts/cart-context";
 import { isGuestCheckoutEnabled } from "@/lib/client-session";
 import { useWishlist } from "@/contexts/wishlist-context";
@@ -289,15 +290,7 @@ export default function CategoriesPage({
           </motion.div>
 
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-20">
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
-              >
-                <Sparkles className="h-12 w-12 text-[#C9A962]" />
-              </motion.div>
-              <p className="text-[#8B7355] mt-4">جاري التحميل...</p>
-            </div>
+            <StoreLoading variant="inline" />
           ) : selectedCategory && activeNode ? (
             /* Products inside the selected section / subcategory */
             <div>

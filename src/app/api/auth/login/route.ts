@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import {
   verifyPassword,
+  hashPassword,
+  sanitizeString,
   checkRateLimit,
   recordFailedAttempt,
   clearRateLimit,
@@ -43,7 +45,7 @@ export async function POST(request: NextRequest) {
     const sanitizedEmail = sanitizeInput(validatedData.email.toLowerCase());
 
     // Check rate limit by IP and email
-    const ipRateLimit = await checkRateLimit(ip);
+    const ipRateLimit = await checkRateLimit(ip, 40);
     const emailRateLimit = await checkRateLimit(sanitizedEmail);
 
     if (!ipRateLimit.allowed) {
@@ -86,7 +88,7 @@ export async function POST(request: NextRequest) {
 
     // قفل المحاولات الفاشلة: لا نتحقق من كلمة المرور أصلاً أثناء القفل.
     const [ipState, emailState] = await Promise.all([
-      getFailedAttemptState(ip),
+      getFailedAttemptState(ip, 40),
       getFailedAttemptState(sanitizedEmail),
     ]);
     if (ipState.locked || emailState.locked) {
@@ -120,7 +122,7 @@ export async function POST(request: NextRequest) {
     const genericError = "البريد الإلكتروني أو كلمة المرور غير صحيحة";
 
     if (!user) {
-      await recordFailedAttempt(ip);
+      await recordFailedAttempt(ip, 40);
       await recordFailedAttempt(sanitizedEmail);
 
       logSecurityEvent({
@@ -153,13 +155,29 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify password using bcrypt
-    const isValidPassword = await verifyPassword(
+    let isValidPassword = await verifyPassword(
       validatedData.password,
       user.password,
     );
 
+    // ZS-04 توافق خلفي: حسابات سُجّلت وكلمة مرورها مهرّبة بالخطأ قبل الإصلاح —
+    // عند فشل التحقق الأول فقط جرّب الصيغة المهرّبة مرة واحدة ثم رقِّ التجزئة.
     if (!isValidPassword) {
-      await recordFailedAttempt(ip);
+      const legacyPassword = sanitizeString(validatedData.password);
+      if (
+        legacyPassword !== validatedData.password &&
+        (await verifyPassword(legacyPassword, user.password))
+      ) {
+        isValidPassword = true;
+        await db.user.update({
+          where: { id: user.id },
+          data: { password: await hashPassword(validatedData.password) },
+        });
+      }
+    }
+
+    if (!isValidPassword) {
+      await recordFailedAttempt(ip, 40);
       await recordFailedAttempt(sanitizedEmail);
 
       logSecurityEvent({

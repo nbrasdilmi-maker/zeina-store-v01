@@ -190,7 +190,17 @@ export function MeadowFooter() {
               زينة
             </span>
             <span className={styles.copy}>© {year} زينة. جميع الحقوق محفوظة.</span>
-            <span className={styles.developer}>تطوير: محمد ابراهيم الديلمي</span>
+            <span className={styles.developer}>
+              تطوير:{" "}
+              <a
+                href="https://wa.me/967776668662"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="التواصل مع المطور محمد ابراهيم الديلمي عبر واتساب"
+              >
+                محمد ابراهيم الديلمي
+              </a>
+            </span>
           </div>
           <nav className={styles.small} aria-label="روابط قانونية">
             {LEGAL_LINKS.map((l) => (

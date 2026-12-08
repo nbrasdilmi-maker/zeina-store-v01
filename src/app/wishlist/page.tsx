@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { IslandNavbar } from "@/components/layout/island-navbar";
 import { AdSlot } from "@/components/store/ad-slot";
+import { StoreLoading } from "@/components/store/store-loading";
 import { AuthModals } from "@/components/auth/auth-modals";
 import { CartPanel } from "@/components/cart/cart-panel";
 import { CheckoutDialog } from "@/components/checkout/checkout-dialog";
@@ -103,20 +104,7 @@ export default function WishlistPage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6]">
-        <div className="text-center">
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
-            className="w-16 h-16 mx-auto mb-4"
-          >
-            <Sparkles className="w-full h-full text-[#C9A962]" />
-          </motion.div>
-          <p className="text-[#8B7355]">جاري التحميل...</p>
-        </div>
-      </div>
-    );
+    return <StoreLoading />;
   }
 
   return (

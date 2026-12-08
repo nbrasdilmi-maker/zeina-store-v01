@@ -12,12 +12,11 @@ RUN apk add --no-cache openssl libc6-compat tzdata curl
 WORKDIR /app
 
 # ---------- 1) التبعيات ----------
-# ملاحظة: npm ci يفشل لأن package-lock.json غير متزامن مع package.json،
-# لذلك نستخدم npm install مع كاش دائم (يبقى بين Builds) و--prefer-offline.
+# ملاحظة: قفل الحزم مُزامَن مع package.json — npm ci يضمن نسخاً ثابتة قابلة للتكرار (ZS-10)
 FROM base AS deps
 COPY package.json package-lock.json* ./
 RUN --mount=type=cache,target=/root/.npm \
-    npm install --no-audit --no-fund --prefer-offline --fetch-retries=5 \
+    npm ci --no-audit --no-fund --prefer-offline --fetch-retries=5 \
     && npm cache verify
 
 # ---------- 2) البناء ----------
@@ -26,8 +25,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # NEXT_PUBLIC_* تُدمج في حزمة المتصفح وقت next build — تُمرَّر كـ build arg.
 ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY=""
 ENV NEXT_PUBLIC_VAPID_PUBLIC_KEY=$NEXT_PUBLIC_VAPID_PUBLIC_KEY
+ARG NEXT_PUBLIC_SITE_URL=""
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# ضمان وجود مجلدي public حتى لو كانا فارغين في المستودع (ZS-07)
+RUN mkdir -p /app/public /app/public/products
 # رابط وهمية للبناء فقط (المigrations والبذور تعمل وقت التشغيل)
 ENV DATABASE_URL="postgresql://build:build@db:5432/build?schema=public"
 RUN npx prisma generate && npx next build

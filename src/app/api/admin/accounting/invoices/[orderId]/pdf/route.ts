@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import PDFDocument from "pdfkit";
 import { db } from "@/lib/db";
+import { decryptData } from "@/lib/security";
+import { unsealPaymentValue } from "@/lib/payment-accounts";
 import { requirePermission } from "@/lib/admin-api";
 import { AUDIT_ACTIONS, logAudit } from "@/lib/audit-log";
 import { renderInvoicePdf } from "@/lib/invoice-pdf";
@@ -19,7 +21,8 @@ const PAYMENT_STATUS_AR: Record<string, string> = {
   PARTIAL: "جزئي",
 };
 
-/** فاتورة PDF عربية للطلبات المسلَّمة فقط — للإدارة المصرَّح لها. */
+/** فاتورة PDF عربية للطلبات المسلَّمة فقط — للإدارة المصرَّح لها.
+ *  GET /api/admin/accounting/invoices/:orderId/pdf */
 export async function GET(request: NextRequest, context: RouteParams) {
   const guard = await requirePermission(request, "manageInvoices");
   if (!guard.ok) return guard.response;
@@ -38,6 +41,18 @@ export async function GET(request: NextRequest, context: RouteParams) {
       deliveryStatus: true,
       paymentMethod: true,
       paymentStatus: true,
+      paymentDetails: true,
+      paymentAccount: {
+        select: {
+          title: true,
+          type: true,
+          accountNumber: true,
+          accountName: true,
+          bankName: true,
+          recipientName: true,
+          phone: true,
+        },
+      },
       customer: { select: { name: true, phone: true, email: true } },
       items: {
         select: {
@@ -66,6 +81,32 @@ export async function GET(request: NextRequest, context: RouteParams) {
   );
   const invoiceNumber = order.invoice?.number || `INV-${order.id.slice(-8).toUpperCase()}`;
 
+  // paymentDetails مخزّنة مشفّرة — نفكّها ونقرأ حقول الدفع الحقيقية دون اختراع.
+  let rawDetails: Record<string, unknown> = {};
+  if (order.paymentDetails) {
+    try {
+      const parsed = JSON.parse(decryptData(order.paymentDetails));
+      if (parsed && typeof parsed === "object") rawDetails = parsed as Record<string, unknown>;
+    } catch {
+      rawDetails = {};
+    }
+  }
+  const asText = (value: unknown) =>
+    typeof value === "string" || typeof value === "number" ? String(value) : "";
+
+  const account = order.paymentAccount;
+  // حقول حساب الدفع مخزّنة مشفّرة (enc:v1:) — نفكّها قبل الطباعة في الفاتورة فقط
+  const unsealed = (v: string | null | undefined) => unsealPaymentValue(v) ?? "";
+  const paymentInfo = {
+    accountTitle: unsealed(account?.title) || asText(rawDetails.accountTitle),
+    accountNumber: unsealed(account?.accountNumber) || asText(rawDetails.accountNumber),
+    accountName: unsealed(account?.accountName) || asText(rawDetails.accountName),
+    bankName: unsealed(account?.bankName) || asText(rawDetails.bankName),
+    transferNumber: asText(rawDetails.transferNumber),
+    recipientName: unsealed(account?.recipientName) || asText(rawDetails.recipientName),
+    recipientPhone: unsealed(account?.phone) || asText(rawDetails.phone),
+  };
+
   renderInvoicePdf(doc, {
     invoiceNumber,
     issuedAt: order.invoice?.issuedAt ?? null,
@@ -84,6 +125,7 @@ export async function GET(request: NextRequest, context: RouteParams) {
     total: order.totalAmount,
     paymentMethod: order.paymentMethod,
     paymentStatus: PAYMENT_STATUS_AR[String(order.paymentStatus)] || String(order.paymentStatus),
+    paymentInfo,
   });
 
   doc.end();

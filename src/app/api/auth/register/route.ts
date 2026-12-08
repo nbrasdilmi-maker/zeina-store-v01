@@ -77,14 +77,15 @@ export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
 
-        // Sanitize input object
-        const sanitizedBody = sanitizeObject(body);
+        // ZS-04: كلمة المرور لا تُهرَّب أبداً (التهريب كان يكسر الدخول لاحقاً) — بقية الحقول كما هي
+        const { password: rawPassword, ...restBody } = (body ?? {}) as Record<string, unknown>;
+        const sanitizedBody = { ...sanitizeObject(restBody), password: rawPassword };
 
         // Validate input
         const validatedData = registerSchema.parse(sanitizedBody);
 
         // Check rate limit for registration
-        const rateLimitResult = await checkRateLimit(`register_${ip}`);
+        const rateLimitResult = await checkRateLimit(`register_${ip}`, 15);
         if (!rateLimitResult.allowed) {
             logSecurityEvent({
                 action: "REGISTER_BLOCKED",

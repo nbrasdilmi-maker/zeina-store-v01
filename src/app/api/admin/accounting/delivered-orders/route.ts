@@ -20,6 +20,7 @@ export async function GET(request: NextRequest) {
 
   const params = request.nextUrl.searchParams;
   const query = (params.get("q") || "").trim().slice(0, 120);
+  const digitsQuery = query.replace(/\D/g, "");
   const from = validDay(params.get("from"));
   const toRaw = validDay(params.get("to"));
   const to = toRaw ? new Date(toRaw.getTime() + 86_400_000 - 1) : undefined;
@@ -42,6 +43,19 @@ export async function GET(request: NextRequest) {
               { id: { contains: query, mode: "insensitive" as const } },
               { customer: { name: { contains: query, mode: "insensitive" as const } } },
               { customer: { phone: { contains: query, mode: "insensitive" as const } } },
+              { invoice: { number: { contains: query, mode: "insensitive" as const } } },
+              ...(digitsQuery
+                ? [{ customer: { phone: { contains: digitsQuery, mode: "insensitive" as const } } }]
+                : []),
+              ...(digitsQuery.length > 9
+                ? [
+                    {
+                      customer: {
+                        phone: { contains: digitsQuery.slice(-9), mode: "insensitive" as const },
+                      },
+                    },
+                  ]
+                : []),
             ],
           }
         : {}),

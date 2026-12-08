@@ -51,7 +51,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import CinematicHero, { CinematicHeroContent } from "@/components/shared/cinematic-hero";
 import GridMotionHero from "@/components/shared/grid-motion-hero";
 import type { GridMotionItem } from "@/components/shared/grid-motion";
-import { ElegantLoading } from "@/components/store/elegant-loading";
+import { StoreLoading } from "@/components/store/store-loading";
 import { FeaturesStrip } from "@/components/store/features-strip";
 import { ReviewsMarquee } from "@/components/store/reviews-marquee";
 import { PromoAdsStrip } from "@/components/store/promo-ads-strip";
@@ -587,7 +587,7 @@ function HomeContent(initial: HomeInitialData = {}) {
 
   // Show loading
   if (isLoading) {
-    return <ElegantLoading />;
+    return <StoreLoading />;
   }
 
   // For logged in users - show dashboard or store based on viewMode
@@ -963,7 +963,7 @@ function HomeContent(initial: HomeInitialData = {}) {
 // هذا هو المكون الذي يتم تصديره بشكل افتراضي، ويقوم بتغليف المحتوى بـ Suspense
 export default function HomePage(initial?: HomeInitialData) {
   return (
-    <Suspense fallback={<ElegantLoading />}>
+    <Suspense fallback={<StoreLoading />}>
       <HomeContent {...initial} />
     </Suspense>
   );

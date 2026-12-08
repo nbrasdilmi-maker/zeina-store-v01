@@ -66,6 +66,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // ZS-18: عدّاد لكل مستخدم بغض النظر عن الـIP — تبديل العناوين لا يصفّر العدّاد
+    const userAttempts = await getFailedAttemptState(`verify_user_${sanitizedUserId}`, 8);
+    if (userAttempts.locked) {
+      return NextResponse.json(
+        { error: "محاولات فاشلة كثيرة. حاولي بعد قليل" },
+        { status: 429 }
+      );
+    }
+
     const isValid = await verifyCode(
       sanitizedUserId,
       sanitizedCode,
@@ -74,6 +83,7 @@ export async function POST(request: NextRequest) {
 
     if (!isValid) {
       await recordFailedAttempt(`verify_${sanitizedUserId}_${ip}`);
+      await recordFailedAttempt(`verify_user_${sanitizedUserId}`, 8, 900000);
       
       logSecurityEvent({
         action: "VERIFY_FAILED",
@@ -91,6 +101,7 @@ export async function POST(request: NextRequest) {
     }
 
     await clearFailedAttempt(`verify_${sanitizedUserId}_${ip}`);
+    await clearFailedAttempt(`verify_user_${sanitizedUserId}`);
 
     return NextResponse.json({
       success: true,
@@ -122,6 +133,8 @@ export async function PUT(request: NextRequest) {
   try {
     const body = await request.json();
     const { userId, type = "EMAIL_VERIFICATION" } = body;
+    // ZS-18: تحقق صارم من نوع الكود في إعادة الإرسال (قائمة مغلقة)
+    const safeType = type === "PASSWORD_RESET" ? "PASSWORD_RESET" : "EMAIL_VERIFICATION";
     
     const sanitizedUserId = sanitizeInput(userId);
     if (!sanitizedUserId) {
@@ -158,8 +171,14 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    // ZS-17: سقف إعادة إرسال لكل بريد (منع استنزاف حصة البريد) — رد موحّد فلا كشف
+    const resendCap = await checkRateLimit(`resend_mail_${user.email}`, 5, 3600_000);
+    if (!resendCap.allowed) {
+      return NextResponse.json({ success: true, message: unifiedMessage });
+    }
+
     // Create new verification code
-    const code = await createVerificationCode(sanitizedUserId, type);
+    const code = await createVerificationCode(sanitizedUserId, safeType);
 
     logSecurityEvent({
       action: "VERIFY_CODE_RESENT",
@@ -168,12 +187,12 @@ export async function PUT(request: NextRequest) {
       ip,
       userAgent,
       status: "SUCCESS",
-      details: type,
+      details: safeType,
     });
 
     // SEC-GUIDE 5: إرسال الكود فعلياً (SEC-038) — لا يكفي إنشاؤه في DB.
     const mail =
-      type === "PASSWORD_RESET"
+      safeType === "PASSWORD_RESET"
         ? await sendPasswordResetEmail(user.email, code, user.name)
         : await sendVerificationEmail(user.email, code, user.name);
     if (!mail.success) {

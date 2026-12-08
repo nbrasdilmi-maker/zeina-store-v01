@@ -15,13 +15,13 @@ const securityConfig = {
   // حدود منفصلة حسب الغرض — لا يستهلك استطلاع الكتالوج حصة تسجيل الدخول
   // ولا تُحجب بطاقات لوحة الأدمن بسبب كثرة الطلبات من نفس العنوان.
   rateLimits: {
-    general: 100,
-    auth: 10,
-    refresh: 60,
-    upload: 5,
+    general: 300,
+    auth: 40,
+    refresh: 120,
+    upload: 20,
     ai: 10,
     ordersWrite: 30,
-    read: 300,
+    read: 900,
     // عمليات الكتابة من جلسة أدمن مسجّلة — لا تُجوع بسبب كثرة التحديثات
     adminWrite: 300,
   },
@@ -187,13 +187,22 @@ export default async function proxy(req: NextRequest) {
     return res;
   }
 
-  // OPTIONS preflight
+  // OPTIONS preflight — ZS-19: لا نعكس أي Origin؛ المسموح فقط ضمن القائمة
   if (req.method === "OPTIONS") {
     const res = new NextResponse(null, { status: 204 });
-    res.headers.set(
-      "Access-Control-Allow-Origin",
-      req.headers.get("origin") || securityConfig.allowedOrigins[0],
-    );
+    const origin = req.headers.get("origin");
+    const allowedOrigin = origin
+      ? securityConfig.allowedOrigins.find((o) => {
+          try {
+            return new URL(o.trim()).origin === new URL(origin).origin;
+          } catch {
+            return o.trim() === origin;
+          }
+        })
+      : undefined;
+    if (allowedOrigin) {
+      res.headers.set("Access-Control-Allow-Origin", allowedOrigin.trim());
+    }
     res.headers.set(
       "Access-Control-Allow-Methods",
       "GET,POST,PUT,DELETE,OPTIONS",
@@ -223,8 +232,18 @@ export default async function proxy(req: NextRequest) {
       logSec("SUSPICIOUS", ip, req);
       return new NextResponse("Bad Request", { status: 400 });
     }
-    if (path.startsWith("/api/") && /\b(?:SELECT|UNION|DROP)\b|--/i.test(query)) {
-      blockedIPs.set(ip, Date.now() + BLOCK_TTL_MS);
+    // ZS-13: صيغة دقيقة لا تحجب كلمات عادية (بحث عن منتج اسمه Drop مثلاً)،
+    // وبلا حظر IP هنا — الشبكات اليمنية CGNAT تشارك عناوين كثيرة خلف IP واحد.
+    let decodedQuery = query;
+    try {
+      decodedQuery = decodeURIComponent(query);
+    } catch {
+      /* نبقي النص كما هو */
+    }
+    if (
+      path.startsWith("/api/") &&
+      /\bUNION\s+(?:ALL\s+)?SELECT\b|\bDROP\s+TABLE\b|;\s*--/i.test(decodedQuery)
+    ) {
       logSec("SUSPICIOUS_QUERY", ip, req);
       return new NextResponse("Bad Request", { status: 400 });
     }

@@ -1,5 +1,6 @@
 ﻿
 import { NextResponse } from "next/server";
+import { randomBytes } from "node:crypto";
 
 /**
  * GET /api/auth/google
@@ -26,7 +27,18 @@ export async function GET() {
     googleAuthUrl.searchParams.set("scope", "openid email profile");
     googleAuthUrl.searchParams.set("access_type", "offline");
     googleAuthUrl.searchParams.set("prompt", "select_account");
+    // ZS-05: state عشوائي ضد Login CSRF — يُخزّن في كوكي HttpOnly ويُطابَق عند العودة
+    const state = randomBytes(24).toString("hex");
+    googleAuthUrl.searchParams.set("state", state);
 
     // Redirect to Google
-    return NextResponse.redirect(googleAuthUrl.toString());
+    const res = NextResponse.redirect(googleAuthUrl.toString());
+    res.cookies.set("g_oauth_state", state, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/api/auth/google",
+        maxAge: 600,
+    });
+    return res;
 }

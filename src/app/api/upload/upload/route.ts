@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile, mkdir } from "node:fs/promises";
+import { writeFile, mkdir, statfs } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { verifyAuth } from "@/lib/auth";
@@ -89,6 +89,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // ZS-21: التاجر غير المعتمد لا يرفع شيئاً
+    if (user.role === "MERCHANT") {
+      const merchant = await db.merchant.findUnique({
+        where: { userId: user.id },
+        select: { isApproved: true },
+      });
+      if (!merchant?.isApproved) {
+        return NextResponse.json(
+          { error: "حساب التاجر غير معتمد بعد" },
+          { status: 403 },
+        );
+      }
+    }
+
     // SEC-GUIDE 3: حد رفع لكل الأدوار (منع استنزاف المساحة/DoS).
     const isCustomer = user.role === "CUSTOMER";
     const limit = await checkRateLimit(
@@ -114,6 +128,14 @@ export async function POST(request: NextRequest) {
     const folderPath = isCustomer
       ? `/Payment_Proofs/User_${user.id}`
       : requestedFolder;
+
+    // ZS-21: مجلد التاجر مقصور على منتجاته
+    if (user.role === "MERCHANT" && !folderPath.startsWith("/products/")) {
+      return NextResponse.json(
+        { error: "مجلد الرفع للتاجر مقصور على منتجاته" },
+        { status: 403 },
+      );
+    }
 
     if (!file) {
       return NextResponse.json({ error: "لم يتم إرفاق ملف" }, { status: 400 });
@@ -160,6 +182,18 @@ export async function POST(request: NextRequest) {
     const targetDir = path.join(UPLOAD_ROOT, relativeDir.replace(/^\/+/, ""));
     await mkdir(targetDir, { recursive: true });
 
+    // ZS-12: حماية القرص — رفض الرفع قبل الامتلاء (يحمي قاعدة البيانات من التوقف)
+    const fsInfo = await statfs(targetDir).catch(() => null);
+    if (fsInfo) {
+      const freeGB = (Number(fsInfo.bavail) * Number(fsInfo.bsize)) / 1024 ** 3;
+      if (freeGB < 5) {
+        return NextResponse.json(
+          { error: "مساحة التخزين شبه ممتلئة، تواصل مع الإدارة" },
+          { status: 507 },
+        );
+      }
+    }
+
     const fileName = safeFileName(file.name || "file");
     const buffer = Buffer.from(await file.arrayBuffer());
 
@@ -179,7 +213,7 @@ export async function POST(request: NextRequest) {
     let storedFileName: string = fileName;
     if (isImage) {
       try {
-        const converted = await sharp(buffer).rotate().webp({ quality: 80 }).toBuffer();
+        const converted = await sharp(buffer, { limitInputPixels: 40_000_000 }).rotate().webp({ quality: 80 }).toBuffer();
         storedBuffer = converted;
         storedMime = "image/webp";
         storedFileName = /\.webp$/i.test(fileName)

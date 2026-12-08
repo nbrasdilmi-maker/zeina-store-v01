@@ -28,9 +28,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-zeina}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zeina_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
       POSTGRES_DB: ${POSTGRES_DB:-zeina}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in deploy/.env}
       TZ: UTC
     # H5: ذاكرة Postgres مناسبة لمتجر صغير على سيرفر 8GB+
     command:
@@ -96,6 +97,9 @@ services:
     # P2-EXEC: صورة مُثبَّتة من الحاوية التي تحمل realtime-server.mjs المحدّث،
     # لتفادي بناء الصورة المشتركة الثقيل. web يبقى على zeina-store-web:latest.
     image: zeina-realtime-clean:latest
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.realtime
     container_name: zeina-realtime
     restart: unless-stopped
     # entrypoint صريح — لأن صورة المتجر لها ENTRYPOINT خاص بها
@@ -110,7 +114,7 @@ services:
       REALTIME_PORT: "3001"
       REDIS_URL: "redis://redis:6379"
       # يجب أن يطابق DATABASE_URL الخاص بـ web — وإلا تفشل مصادقة الجلسة في Socket.io.
-      DATABASE_URL: "postgresql://${POSTGRES_APP_USER:-zeina_app}:${POSTGRES_APP_PASSWORD:-zeina_dev_password}@db:5432/${POSTGRES_DB:-zeina}?schema=public"
+      DATABASE_URL: "postgresql://${POSTGRES_APP_USER:-zeina_app}:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in deploy/.env}@db:5432/${POSTGRES_DB:-zeina}?schema=public"
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
     # P2-EXEC: لا نشر للمنفذ 3001 — اللحظية تمرّ عبر nginx /socket.io/ فقط.
     # healthcheck والوصول الداخلي (realtime:3001) يعملان داخل شبكة Docker.
@@ -178,6 +182,20 @@ services:
     logging: *default-logging
     networks: [zeina]
 
+  # ---------- ترحيلات قاعدة البيانات (عند النشر فقط — يحمل بيانات المالك) ----------
+  migrate:
+    image: zeina-store-web:latest
+    profiles: ["tools"]
+    entrypoint: ["npx", "prisma", "migrate", "deploy"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-zeina}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}@db:5432/${POSTGRES_DB:-zeina}?schema=public"
+      DIRECT_URL: "postgresql://${POSTGRES_USER:-zeina}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}@db:5432/${POSTGRES_DB:-zeina}?schema=public"
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [zeina]
+
   # ---------- المتجر (Next.js + PM2) ----------
   web:
     image: zeina-store-web:latest
@@ -187,6 +205,7 @@ services:
       args:
         NEXT_TELEMETRY_DISABLED: "1"
         NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
     container_name: zeina-web
     restart: unless-stopped
     depends_on:
@@ -200,9 +219,10 @@ services:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
-      DATABASE_URL: "postgresql://${POSTGRES_APP_USER:-zeina_app}:${POSTGRES_APP_PASSWORD:-zeina_dev_password}@db:5432/${POSTGRES_DB:-zeina}?schema=public"
+      DATABASE_URL: "postgresql://${POSTGRES_APP_USER:-zeina_app}:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in deploy/.env}@db:5432/${POSTGRES_DB:-zeina}?schema=public"
       # Prisma Migrate يستخدم directUrl — يجب أن يشير لنفس قاعدة البيانات
-      DIRECT_URL: "postgresql://${POSTGRES_USER:-zeina}:${POSTGRES_PASSWORD:-zeina_dev_password}@db:5432/${POSTGRES_DB:-zeina}?schema=public"
+      # ZS-06: التطبيق لا يحمل بيانات المالك — DIRECT_URL بدور zeina_app نفسه (لا ترحيلات من حاوية web)
+      DIRECT_URL: "postgresql://${POSTGRES_APP_USER:-zeina_app}:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in deploy/.env}@db:5432/${POSTGRES_DB:-zeina}?schema=public"
       REDIS_URL: "redis://redis:6379"
       NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${NEXT_PUBLIC_VAPID_PUBLIC_KEY:-}
       SMTP_HOST: ${SMTP_HOST:-mailpit}

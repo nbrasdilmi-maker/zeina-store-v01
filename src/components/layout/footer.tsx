@@ -197,7 +197,16 @@ export function Footer() {
               © {currentYear} زينة. جميع الحقوق محفوظة.
             </p>
             <p className="text-white/60 text-sm flex items-center gap-1">
-              تطوير : محمد ابراهيم الديلمي
+              تطوير :{" "}
+              <a
+                href="https://wa.me/967776668662"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="التواصل مع المطور محمد ابراهيم الديلمي عبر واتساب"
+                className="transition-colors hover:text-white"
+              >
+                محمد ابراهيم الديلمي
+              </a>
             </p>
           </div>
         </div>

@@ -16,8 +16,9 @@ if [ -d "/opt/seed-media/products" ]; then
   fi
 fi
 
-echo "==> [2/6] تطبيق مخططات قاعدة البيانات (prisma migrate deploy)"
-npx prisma migrate deploy
+echo "==> [2/6] الترحيلات تتم عبر خدمة migrate المنفصلة عند النشر (ZS-06) — تُتخطى هنا عمداً"
+# كانت هنا: npx prisma migrate deploy (ببيانات المالك) — أُزيلت لفصل الصلاحيات.
+# النشر: docker compose --profile tools run --rm migrate ثم up -d
 
 echo "==> [3/6] البذر الأساسي (اختياري — يتطلب RUN_SEED=true)"
 if [ "$RUN_SEED" = "true" ]; then

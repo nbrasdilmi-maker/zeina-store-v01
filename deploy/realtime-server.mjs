@@ -155,11 +155,21 @@ io.use(async (socket, next) => {
         return next(new Error("server_misconfigured"));
       }
       try {
-        const session = await db.session.findUnique({
-          where: { sessionId: payload.sessionId },
-        });
-        if (!session || session.revokedAt || session.expiresAt <= new Date()) {
-          return next(new Error("session_revoked"));
+        // ZS-14: كاش نتيجة الجلسة 30 ثانية في Redis لتخفيف ضغط القاعدة
+        // عند عودة آلاف الاتصالات معاً. الإبطال يسري خلال 30 ثانية كحد أقصى.
+        const cacheKey = "rt:sess:" + payload.sessionId;
+        const cached = await Promise.race([
+          pubClient.get(cacheKey).catch(() => null),
+          new Promise((resolve) => setTimeout(() => resolve(null), 250)),
+        ]);
+        if (!cached) {
+          const session = await db.session.findUnique({
+            where: { sessionId: payload.sessionId },
+          });
+          if (!session || session.revokedAt || session.expiresAt <= new Date()) {
+            return next(new Error("session_revoked"));
+          }
+          await pubClient.set(cacheKey, "1", "EX", 30).catch(() => undefined);
         }
       } catch (error) {
         console.error("[realtime] فشل التحقق من الجلسة:", error?.message || error);
