@@ -190,6 +190,39 @@ export interface HomeInitialData {
 }
 
 // تم تغيير اسم الدالة من export default إلى دالة عادية
+/**
+ * يقرأ الهوية الحالية من جلسة الكوكي HttpOnly عبر /api/auth/session.
+ * يعيد المحاولة 3 مرات قصيرة (بعد عودة OAuth قد تتأخر الجلسة لحظة).
+ */
+async function loadSessionUser(): Promise<UserData | null> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch("/api/auth/session", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        const u = data?.user;
+        if (u?.id) {
+          return {
+            id: u.id,
+            name: u.name || "",
+            email: u.email || "",
+            phone: u.phone || "",
+            role: u.role || "CUSTOMER",
+            isVerified: u.isVerified !== false,
+          };
+        }
+      }
+    } catch {
+      /* نجرب مرة أخرى */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  return null;
+}
+
 function HomeContent(initial: HomeInitialData = {}) {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [activeHero, setActiveHero] = useState(0);
@@ -328,11 +361,6 @@ function HomeContent(initial: HomeInitialData = {}) {
   // Handle Google OAuth callback
   useEffect(() => {
     const auth = searchParams.get("auth");
-    const token = searchParams.get("token");
-    const userId = searchParams.get("userId");
-    const userName = searchParams.get("userName");
-    const userEmail = searchParams.get("userEmail");
-    const userRole = searchParams.get("userRole");
     const errorMessage = searchParams.get("message");
 
     // Handle OAuth error
@@ -346,44 +374,34 @@ function HomeContent(initial: HomeInitialData = {}) {
       return;
     }
 
-    // Handle OAuth success
-    if (
-      auth === "success" &&
-      token &&
-      userId &&
-      userName &&
-      userEmail &&
-      userRole
-    ) {
-      const userData: UserData = {
-        id: userId,
-        name: decodeURIComponent(userName),
-        email: userEmail,
-        phone: "",
-        role: userRole,
-        isVerified: true,
-      };
-
-      // A regular OAuth login replaces any active demo identity.
-      // AUD-1A-04: نفكّ ربط إشعارات الجهاز عن الحساب السابق قبل تثبيت
-      // الهوية الجديدة، ثم نكمل تسجيل الدخول.
-      void detachPushFromCurrentSession()
-        .catch(() => undefined)
-        .finally(() => {
-          clearAuthSession();
-
-          localStorage.setItem("user", JSON.stringify(userData));
-          emitAuthChanged();
-          // SEC-GUIDE 1: التوكن في كوكي HttpOnly أعده خادم Google callback.
-          setUser(userData);
-
+    // Handle OAuth success: الهوية تُقرأ من جلسة الكوكي HttpOnly لا من الرابط
+    if (auth === "success") {
+      void (async () => {
+        const userData = await loadSessionUser();
+        router.replace("/");
+        if (!userData) {
           toast({
-            title: "مرحباً بك",
-            description: `تم تسجيل الدخول بنجاح - ${userData.name}`,
+            title: "تعذّر إكمال تسجيل الدخول",
+            description: "حدّث الصفحة وحاول مجدداً",
+            variant: "destructive",
           });
+          return;
+        }
 
-          router.replace("/");
+        // A regular OAuth login replaces any active demo identity.
+        // AUD-1A-04: نفكّ ربط إشعارات الجهاز عن الحساب السابق أولاً.
+        await detachPushFromCurrentSession().catch(() => undefined);
+        clearAuthSession();
+        // ذاكرة توافقية للمكوّنات القديمة — المصدر الفعلي يبقى كوكي الجلسة.
+        localStorage.setItem("user", JSON.stringify(userData));
+        emitAuthChanged();
+        setUser(userData);
+
+        toast({
+          title: "مرحباً بك",
+          description: `تم تسجيل الدخول بنجاح - ${userData.name}`,
         });
+      })();
     }
   }, [searchParams, router]);
 
@@ -405,6 +423,26 @@ function HomeContent(initial: HomeInitialData = {}) {
         if (stored.isGuest) setViewMode("store");
       }
       setIsLoading(false);
+
+      // مصدر الحقيقة: جلسة الكوكي HttpOnly من الخادم تتقدّم على localStorage.
+      // localStorage يبقى ذاكرة توافقية فقط للمكوّنات القديمة والزوار.
+      void fetch("/api/auth/session", { credentials: "include", cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const u = data?.user;
+          if (!u?.id) return;
+          const sessionUser: UserData = {
+            id: u.id,
+            name: u.name || "",
+            email: u.email || "",
+            phone: u.phone || "",
+            role: u.role || "CUSTOMER",
+            isVerified: u.isVerified !== false,
+          };
+          localStorage.setItem("user", JSON.stringify(sessionUser));
+          setUser(sessionUser);
+        })
+        .catch(() => undefined);
     }, 0);
 
     return () => clearTimeout(timeout);
