@@ -1,11 +1,11 @@
 /* بانر إعلان عريض بهوية زينة — يعرض بكامل عرض الحاوية دون لمس الهيرو */
 .section {
-  padding: 0.75rem 1rem 0.5rem;
+  padding: 0.5rem 0.75rem 0.35rem;
 }
 
 @media (min-width: 1024px) {
   .section {
-    padding: 1rem 1.5rem 0.75rem;
+    padding: 0.7rem 1.25rem 0.5rem;
   }
 }
 
@@ -43,12 +43,14 @@
 
 .frame {
   position: relative;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 2 / 1;
+  max-height: 220px;
 }
 
 @media (min-width: 768px) {
   .frame {
-    aspect-ratio: 8 / 3;
+    aspect-ratio: 18 / 5;
+    max-height: 420px;
   }
 }
 
@@ -84,13 +86,13 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem;
+  padding: 0.8rem;
   color: #FFF9EF;
 }
 
 @media (min-width: 768px) {
   .content {
-    padding: 1.5rem 2rem;
+    padding: 1.1rem 1.6rem;
   }
 }
 
@@ -113,7 +115,7 @@
 
 .title {
   margin-top: 0.4rem;
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 900;
   line-height: 1.35;
   text-wrap: balance;
@@ -122,7 +124,7 @@
 
 @media (min-width: 768px) {
   .title {
-    font-size: 1.5rem;
+    font-size: 1.3rem;
   }
 }
 

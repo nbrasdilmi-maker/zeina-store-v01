@@ -130,6 +130,7 @@
   .wide{justify-content:space-between}
 }
 @media (max-width:640px){
+  .authText{display:none}
   .openPanel{padding:1.2rem 1.3rem;gap:.9rem}
   .openGrid{gap:.7rem 1rem}
   .openLink{font-size:.86rem}

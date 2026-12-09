@@ -519,7 +519,6 @@ export default function ProductDetailPage() {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#FAF7F2] to-[#F5EFE6]">
       <IslandNavbar />
-      <AdSlot slot={1} />
 
       <AuthModals
         isOpen={isAuthOpen}
@@ -550,9 +549,9 @@ export default function ProductDetailPage() {
       />
 
       {/* Breadcrumb */}
-      <main className="flex-1 pt-28 md:pt-32">
+      <main className="flex-1 pt-24 md:pt-28">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-2 text-sm text-[#8B7355]">
+          <div className="flex items-center gap-2 text-sm text-[#6E5A3F]">
             <Link href="/" className="hover:text-[#C9A962] transition-colors">
               الرئيسية
             </Link>
@@ -568,7 +567,7 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        <div className="container mx-auto px-4 py-8">
+        <div className="container mx-auto px-4 py-6">
           <div className="grid lg:grid-cols-2 gap-8">
             {/* Product Images */}
             <motion.div
@@ -645,7 +644,7 @@ export default function ProductDetailPage() {
             <motion.div
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
-              className="space-y-6"
+              className="space-y-6 min-w-0"
             >
               {/* Category */}
               {product.category && (
@@ -666,8 +665,8 @@ export default function ProductDetailPage() {
               </div>
 
               {/* Price */}
-              <div className="flex items-center gap-4">
-                <span className="text-4xl font-bold text-[#8B7355]">
+              <div className="flex items-center gap-5">
+                <span className="text-4xl font-extrabold text-[#6E5324]">
                   {formatPrice(product.price)}
                 </span>
                 {product.originalPrice &&
@@ -788,7 +787,7 @@ export default function ProductDetailPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-10 w-10 p-0 border-[#C9A962]"
+                      className="h-11 w-11 p-0 border-[#C9A962]"
                       onClick={() => handleQuantityChange(-1)}
                       disabled={quantity <= 1}
                     >
@@ -800,7 +799,7 @@ export default function ProductDetailPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-10 w-10 p-0 border-[#C9A962]"
+                      className="h-11 w-11 p-0 border-[#C9A962]"
                       onClick={() => handleQuantityChange(1)}
                       disabled={quantity >= product.stock}
                     >
@@ -847,11 +846,11 @@ export default function ProductDetailPage() {
                   استفسر عن هذا المنتج
                 </Button>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-4 min-w-0">
                   <Button
                     variant="outline"
                     size="lg"
-                    className={`py-5 rounded-full ${isInWishlist(product.id) ? "border-rose-400 text-rose-500" : "border-[#C9A962] text-[#8B7355]"}`}
+                    className={`py-6 min-w-0 whitespace-normal rounded-full ${isInWishlist(product.id) ? "border-rose-400 text-rose-500" : "border-[#C9A962] text-[#8B7355]"}`}
                     onClick={handleToggleWishlist}
                   >
                     <Heart
@@ -862,7 +861,7 @@ export default function ProductDetailPage() {
                   <Button
                     variant="outline"
                     size="lg"
-                    className="py-5 rounded-full border-[#C9A962] text-[#8B7355]"
+                    className="py-6 min-w-0 whitespace-normal rounded-full border-[#C9A962] text-[#8B7355]"
                     onClick={handleShare}
                   >
                     <Share2 className="h-5 w-5 ml-2" />
@@ -1101,7 +1100,7 @@ export default function ProductDetailPage() {
                       <p className="text-sm font-medium text-[#3D3021]">
                         كيف تقيم تجربتك؟
                       </p>
-                      <div className="flex gap-3 bg-[#FFF7F0] p-3 rounded-2xl shadow-sm border border-[#E8E0D8]">
+                      <div className="flex gap-4 bg-[#FFF7F0] p-3 rounded-2xl shadow-sm border border-[#E8E0D8]">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <button
                             key={star}
@@ -1110,7 +1109,7 @@ export default function ProductDetailPage() {
                             className="focus:outline-none transition-all hover:scale-125 active:scale-95"
                           >
                             <Star
-                              className={`h-8 w-8 transition-colors ${
+                              className={`h-11 w-11 transition-colors ${
                                 userRating >= star
                                   ? "fill-yellow-400 text-yellow-400 shadow-yellow-200"
                                   : "text-gray-300"
@@ -1186,6 +1185,9 @@ export default function ProductDetailPage() {
               </div>
             </motion.div>
           </div>
+
+          {/* الإعلان بعد كتلة المنتج — ترتيب بصري فقط */}
+          <AdSlot slot={1} />
 
           {/* Routine Bundle — قبل المنتجات المشابهة مباشرة */}
           <RoutineBundleSection productId={product.id} />
