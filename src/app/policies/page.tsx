@@ -61,11 +61,11 @@ function PoliciesContent() {
   const { state: cartState, clearCart } = useCart();
 
   useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
-    setIsLoading(false);
+    void Promise.resolve().then(() => {
+      const savedUser = localStorage.getItem("user");
+      if (savedUser) setUser(JSON.parse(savedUser));
+      setIsLoading(false);
+    });
   }, []);
 
   const handleLogout = () => {
@@ -174,15 +174,15 @@ function PoliciesContent() {
             transition={{ delay: 0.2 }}
           >
             <Tabs defaultValue={tabFromUrl} className="w-full">
-              <TabsList className="bg-[#FFF7F0]/80 backdrop-blur-sm border border-[#E8E0D8] p-2 mb-8 flex-wrap h-auto gap-2 justify-center rounded-2xl">
+              <TabsList className="mb-8 flex h-auto w-full snap-x gap-2 overflow-x-auto rounded-2xl border border-[#E8E0D8] bg-[#FFF7F0]/80 p-2 backdrop-blur-sm [scrollbar-width:none] md:flex-wrap md:justify-center md:overflow-visible [&::-webkit-scrollbar]:hidden">
                 {policyTabs.map((tab) => (
                   <TabsTrigger
                     key={tab.id}
                     value={tab.id}
-                    className="gap-2 px-6 py-3 rounded-xl data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#C9A962] data-[state=active]:to-[#B8956E] data-[state=active]:text-white text-[#3D3021]"
+                    className="shrink-0 snap-start gap-2 rounded-xl px-5 py-3 text-[#3D3021] data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#C9A962] data-[state=active]:to-[#B8956E] data-[state=active]:text-white"
                   >
-                    <tab.icon className="h-4 w-4" />
-                    <span className="hidden sm:inline">{tab.label}</span>
+                    <tab.icon className="h-4 w-4 shrink-0" />
+                    <span className="whitespace-nowrap text-xs font-semibold md:text-sm">{tab.label}</span>
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -193,7 +193,7 @@ function PoliciesContent() {
                     initial={{ opacity: 0, x: 20 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ duration: 0.3 }}
-                    dir="ltr"
+                    dir="rtl"
                   >
                     {tab.content}
                   </motion.div>
@@ -208,11 +208,11 @@ function PoliciesContent() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
             className="mt-16"
-            dir="ltr"
+            dir="rtl"
           >
             <Card className="border-0 shadow-xl bg-gradient-to-r from-[#3D3021] to-[#4A3D2E] text-white">
               <CardContent className="p-8 md:p-12">
-                <div className="text-center mb-8" dir="ltr">
+                <div className="text-center mb-8" dir="rtl">
                   <h3 className="text-2xl md:text-3xl font-bold mb-3">
                     هل لديكِ أي استفسار؟
                   </h3>
@@ -282,7 +282,7 @@ function ShippingPolicy() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            dir="ltr"
+            dir="rtl"
           >
             <Card className="h-full border-0 shadow-lg hover:shadow-xl transition-shadow bg-[#FFF7F0]">
               <CardContent className="p-6 text-center">
@@ -307,7 +307,7 @@ function ShippingPolicy() {
           </CardTitle>
         </CardHeader>
         <CardContent className="prose prose-lg max-w-none text-[#5D5D5D]">
-          <div className="space-y-6" dir="ltr">
+          <div className="space-y-6" dir="rtl">
             <div>
               <h4 className="font-bold text-[#3D3021] mb-2">أوقات التوصيل</h4>
               <p>
@@ -361,7 +361,7 @@ function ReturnsPolicy() {
   ];
 
   return (
-    <div className="space-y-8" dir="ltr">
+    <div className="space-y-8" dir="rtl">
       {/* Return Period Banner */}
       <Card className="border-0 shadow-lg bg-gradient-to-r from-[#C9A962]/10 to-[#C9A962]/5">
         <CardContent className="p-8 text-center">
@@ -385,7 +385,7 @@ function ReturnsPolicy() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-3" dir="ltr">
+          <div className="grid gap-3" dir="rtl">
             {conditions.map((condition, index) => (
               <div
                 key={index}
@@ -419,7 +419,7 @@ function ReturnsPolicy() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-4" dir="ltr">
+          <div className="space-y-4" dir="rtl">
             {[
               {
                 step: 1,
@@ -450,7 +450,7 @@ function ReturnsPolicy() {
               <div key={index} className="flex items-start gap-4">
                 <div
                   className="w-10 h-10 rounded-full bg-gradient-to-br from-[#C9A962] to-[#B8956E] flex items-center justify-center shrink-0 text-white font-bold"
-                  dir="ltr"
+                  dir="rtl"
                 >
                   {item.step}
                 </div>
@@ -467,7 +467,7 @@ function ReturnsPolicy() {
       {/* Notes */}
       <div
         className="bg-yellow-50 border border-yellow-200 rounded-xl p-6"
-        dir="ltr"
+        dir="rtl"
       >
         <h4 className="font-bold text-yellow-800 mb-2">ملاحظات هامة</h4>
         <ul className="text-yellow-700 text-sm space-y-2 list-disc list-inside">
@@ -528,7 +528,7 @@ function FAQPolicy() {
   ];
 
   return (
-    <div className="space-y-6" dir="ltr">
+    <div className="space-y-6" dir="rtl">
       <Card className="border-0 shadow-lg bg-[#FFF7F0]">
         <CardContent className="p-6">
           <Accordion type="single" collapsible className="w-full space-y-3">
@@ -591,7 +591,7 @@ function TermsPolicy() {
     <div className="space-y-6">
       <Card className="border-0 shadow-lg bg-[#FFF7F0]">
         <CardContent className="p-8 prose prose-lg max-w-none text-[#5D5D5D]">
-          <div className="space-y-6" dir="ltr">
+          <div className="space-y-6" dir="rtl">
             <section>
               <h3 className="text-xl font-bold text-[#3D3021] mb-3">
                 1. قبول الشروط
@@ -690,7 +690,7 @@ function PrivacyPolicy() {
     <div className="space-y-6">
       <Card className="border-0 shadow-lg bg-[#FFF7F0]">
         <CardContent className="p-8 prose prose-lg max-w-none text-[#5D5D5D]">
-          <div className="space-y-6" dir="ltr">
+          <div className="space-y-6" dir="rtl">
             <section>
               <h3 className="text-xl font-bold text-[#3D3021] mb-3 flex items-center gap-2">
                 <Shield className="h-5 w-5 text-[#C9A962]" />

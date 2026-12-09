@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
+import { Sparkles, ShieldCheck, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { OptimizedImage } from "@/components/ui/optimized-image";
@@ -104,14 +105,18 @@ export default function AboutPage() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}
             >
-              <OptimizedImage
-                src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800"
-                alt="قصتنا"
-                width={800}
-                height={533}
-                sizes="(max-width: 767px) 100vw, 50vw"
-                className="h-auto w-full rounded-2xl shadow-lg"
-              />
+              <div className="relative flex min-h-[320px] items-center justify-center overflow-hidden rounded-[22px] border border-[#C9A962]/35 bg-gradient-to-br from-[#FFFDF8] to-[#F8F2E8] p-8 shadow-[0_20px_55px_-30px_rgba(28,28,28,0.35)] md:min-h-[420px]">
+                <span className="pointer-events-none absolute inset-2 rounded-[17px] border border-[#C9A962]/20" />
+                <span className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#D6B36A]/10 blur-3xl" />
+                <OptimizedImage
+                  src="/zeina-hero-light.png"
+                  alt="شعار زينة للعطور والتجميل"
+                  width={520}
+                  height={420}
+                  sizes="(max-width: 767px) 100vw, 50vw"
+                  className="relative z-10 h-auto max-h-[340px] w-full max-w-md object-contain drop-shadow-[0_8px_24px_rgba(28,28,28,0.12)]"
+                />
+              </div>
             </motion.div>
             <motion.div
               initial={{ opacity: 0, x: 20 }}
@@ -140,21 +145,27 @@ export default function AboutPage() {
             <div className="grid md:grid-cols-3 gap-6">
               <Card className="text-center p-6">
                 <CardContent className="pt-6">
-                  <div className="text-4xl mb-4">✨</div>
+                  <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 text-[#C9A962]">
+                    <Sparkles className="h-6 w-6" />
+                  </span>
                   <h3 className="text-xl font-bold mb-2">الجودة</h3>
                   <p className="text-gray-600">نختار فقط المنتجات الأصلية وعالية الجودة</p>
                 </CardContent>
               </Card>
               <Card className="text-center p-6">
                 <CardContent className="pt-6">
-                  <div className="text-4xl mb-4">💜</div>
+                  <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 text-[#C9A962]">
+                    <ShieldCheck className="h-6 w-6" />
+                  </span>
                   <h3 className="text-xl font-bold mb-2">الثقة</h3>
                   <p className="text-gray-600">نبني علاقات طويلة الأمد مع عملائنا</p>
                 </CardContent>
               </Card>
               <Card className="text-center p-6">
                 <CardContent className="pt-6">
-                  <div className="text-4xl mb-4">🌟</div>
+                  <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 text-[#C9A962]">
+                    <Award className="h-6 w-6" />
+                  </span>
                   <h3 className="text-xl font-bold mb-2">التميز</h3>
                   <p className="text-gray-600">نسعى دائماً لتقديم الأفضل</p>
                 </CardContent>

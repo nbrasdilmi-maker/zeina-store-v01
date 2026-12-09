@@ -2,7 +2,7 @@
   "name": "zeina-store",
   "version": "0.2.1-secured",
   "private": true,
-  "description": "متجر زينة - Zeina Store Yemeni E-commerce Platform (Demo Mode)",
+  "description": "متجر زينة - Zeina Store Yemeni E-commerce Platform",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "npx prisma generate && npx prisma migrate deploy && next build",

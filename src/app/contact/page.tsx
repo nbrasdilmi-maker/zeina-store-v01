@@ -124,6 +124,7 @@ ${formData.message}`;
             animate={{ opacity: 1, y: 0 }}
             className="text-center mb-12"
           >
+            <span className="mb-4 block text-sm tracking-[0.3em] text-[#C9A962]">زينة ستور</span>
             <h1 className="text-4xl md:text-5xl font-bold mb-4">تواصل معنا</h1>
             <p className="text-xl text-[var(--muted-foreground)]">
               نحن هنا لمساعدتك! تواصل معنا بأي طريقة تناسبك
@@ -138,11 +139,11 @@ ${formData.message}`;
               transition={{ delay: 0.2 }}
               className="space-y-6"
             >
-              <Card className="p-6">
+              <Card className="rounded-[22px] border border-[#C9A962]/25 bg-[#FFFDF8] p-6 shadow-[0_20px_55px_-34px_rgba(28,28,28,0.4)]">
                 <CardContent className="p-0 space-y-6">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
-                      <MessageCircle className="h-6 w-6 text-green-600" />
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10">
+                      <MessageCircle className="h-6 w-6 text-[#C9A962]" />
                     </div>
                     <div>
                       <p className="font-bold">واتساب</p>
@@ -153,22 +154,22 @@ ${formData.message}`;
                   </div>
 
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
-                      <Phone className="h-6 w-6 text-blue-600" />
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10">
+                      <Phone className="h-6 w-6 text-[#C9A962]" />
                     </div>
                     <div>
                       <p className="font-bold">هاتف</p>
-                      <p className="text-gray-600">+967 780 655 615</p>
+                      <p className="text-[#8B7355]">+967 780 655 615</p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center">
-                      <Mail className="h-6 w-6 text-purple-600" />
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10">
+                      <Mail className="h-6 w-6 text-[#C9A962]" />
                     </div>
                     <div>
                       <p className="font-bold">البريد الإلكتروني</p>
-                      <p className="text-gray-600">zeinabeautyco@gmail.com</p>
+                      <p className="text-[#8B7355]">zeinabeautyco@gmail.com</p>
                     </div>
                   </div>
 
@@ -178,7 +179,8 @@ ${formData.message}`;
                     </div>
                     <div>
                       <p className="font-bold">العنوان</p>
-                      <p className="text-gray-600">صنعاء، اليمن</p>
+                      <p className="text-[#8B7355]">صنعاء — باب السلام الرئيسي — جوار الأكوج للصرافة
+                      </p>
                     </div>
                   </div>
 
@@ -189,7 +191,7 @@ ${formData.message}`;
                         href="https://www.instagram.com/zeinabeautyco"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-10 h-10 rounded-full bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 flex items-center justify-center text-white hover:scale-110 transition-transform"
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 text-[#C9A962] transition-transform hover:scale-110"
                         aria-label="تابعنا على انستغرام"
                       >
                         <Instagram className="h-5 w-5" />
@@ -198,7 +200,7 @@ ${formData.message}`;
                         href="https://www.tiktok.com/@zeinabeautyco"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-10 h-10 rounded-full bg-black flex items-center justify-center text-white hover:scale-110 transition-transform"
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 text-[#C9A962] transition-transform hover:scale-110"
                         aria-label="تابعنا على تيك توك"
                       >
                         <TikTokIcon className="h-5 w-5" />
@@ -207,7 +209,7 @@ ${formData.message}`;
                         href="https://www.facebook.com/zeinabeautyco"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-10 h-10 rounded-full bg-[#1877F2] flex items-center justify-center text-white hover:scale-110 transition-transform"
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-[#C9A962]/35 bg-[#C9A962]/10 text-[#C9A962] transition-transform hover:scale-110"
                         aria-label="تابعنا على فيسبوك"
                       >
                         <Facebook className="h-5 w-5" />
@@ -224,7 +226,7 @@ ${formData.message}`;
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.3 }}
             >
-              <Card className="p-6">
+              <Card className="rounded-[22px] border border-[#C9A962]/25 bg-[#FFFDF8] p-6 shadow-[0_20px_55px_-34px_rgba(28,28,28,0.4)]">
                 <CardContent className="p-0">
                   <h2 className="text-xl font-bold mb-4">أرسل رسالة</h2>
                   <form onSubmit={handleSubmit} className="space-y-4">
@@ -269,7 +271,7 @@ ${formData.message}`;
                     </div>
                     <Button
                       type="submit"
-                      className="w-full bg-green-600 hover:bg-green-700"
+                      className="w-full bg-gradient-to-l from-[#C9A962] to-[#B8956E] hover:from-[#B8956E] hover:to-[#9A7B4F]"
                       size="lg"
                     >
                       <Send className="h-4 w-4 ml-2" />

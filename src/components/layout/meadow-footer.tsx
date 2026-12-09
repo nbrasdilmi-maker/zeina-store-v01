@@ -175,7 +175,8 @@ export function MeadowFooter() {
                   </span>
                   <span>
                     <span className={styles.contactLabel}>العنوان</span>
-                    <span className={styles.contactValue}>صنعاء، اليمن</span>
+                    <span className={styles.contactValue}>صنعاء — باب السلام الرئيسي — جوار الأكوج للصرافة
+                    </span>
                   </span>
                 </li>
               </ul>

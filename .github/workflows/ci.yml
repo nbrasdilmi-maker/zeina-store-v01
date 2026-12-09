@@ -1,0 +1,19 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx tsc -p tsconfig.check.json --noEmit
+      # eslint يعرض ملاحظات قديمة قائمة في الملفات القديمة — غير مانع في البداية
+      # (يُشدَّد لاحقاً بعد تنظيفها تدريجياً كما في تقرير الفحص).
+      - run: npm run lint
+        continue-on-error: true
+      - run: npm test
