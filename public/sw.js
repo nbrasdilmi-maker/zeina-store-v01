@@ -1,4 +1,4 @@
-/* eslint-disable no-undef */
+ 
 /**
  * زينة ستور — Service Worker
  * - استقبال إشعارات Web Push وعرضها

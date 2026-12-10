@@ -151,7 +151,7 @@ export function Navbar({
     window.addEventListener("zeina:open-categories", openCategories);
     return () =>
       window.removeEventListener("zeina:open-categories", openCategories);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   const navLinks = [

@@ -102,7 +102,7 @@ export default function CategoryPage({
     // C1: البيانات الأولى وصلت من الخادم — لا جلب مكرر عند أول تحميل لنفس القسم.
     if (hasInitial && categoryId === initialCategoryId) return;
     void Promise.resolve().then(() => fetchProducts());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [categoryId]);
 
   const handleLogout = () => {
