@@ -167,11 +167,11 @@ export function Footer() {
                 <div>
                   <p className="text-white/60 text-sm">البريد الإلكتروني</p>
                   <a
-                    href="mailto:zeinabeautyco@gmail.com"
+                    href="mailto:zeinastoreye@gmail.com"
                     className="text-white hover:text-[#C9A962] transition-colors"
                     dir="ltr"
                   >
-                    zeinabeautyco@gmail.com
+                    zeinastoreye@gmail.com
                   </a>
                 </div>
               </li>

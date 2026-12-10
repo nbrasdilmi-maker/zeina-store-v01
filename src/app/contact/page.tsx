@@ -169,7 +169,7 @@ ${formData.message}`;
                     </div>
                     <div>
                       <p className="font-bold">البريد الإلكتروني</p>
-                      <p className="text-[#8B7355]">zeinabeautyco@gmail.com</p>
+                      <p className="text-[#8B7355]">zeinastoreye@gmail.com</p>
                     </div>
                   </div>
 

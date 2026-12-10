@@ -166,7 +166,7 @@ export function MeadowFooter() {
                   </span>
                   <span>
                     <span className={styles.contactLabel}>البريد الإلكتروني</span>
-                    <a className={styles.contactValue} href="mailto:zeinabeautyco@gmail.com" dir="ltr">zeinabeautyco@gmail.com</a>
+                    <a className={styles.contactValue} href="mailto:zeinastoreye@gmail.com" dir="ltr">zeinastoreye@gmail.com</a>
                   </span>
                 </li>
                 <li className={styles.contactItem}>

@@ -106,6 +106,7 @@ export function ProductCard({
       <Card
         className="
           relative
+          p-0
           overflow-hidden
           rounded-[22px]
           border
@@ -190,8 +191,8 @@ export function ProductCard({
             )}
           </div>
 
-          {/* أزرار الاستفسار والمفضلة — فوق الصورة */}
-          {(showWhatsApp || showWishlist) && (
+          {/* أزرار الاستفسار والسلة والمفضلة — فوق الصورة */}
+          {(showWhatsApp || showWishlist || showCart) && (
             <div className="absolute left-3 top-3 z-30 flex gap-2">
               {showWhatsApp && (
                 <button
@@ -226,6 +227,45 @@ export function ProductCard({
               "
             >
               <MessageCircle className="h-4 w-4" />
+                </button>
+              )}
+
+              {showCart && (
+                <button
+                  type="button"
+                  aria-label={`إضافة ${product.nameAr} إلى السلة`}
+                  disabled={cartDisabled}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAddToCart(product, e);
+                  }}
+                  className="
+                 flex
+                 h-9
+                 w-9
+                 items-center
+                 justify-center
+                 rounded-full
+                 border
+                 border-[#D6B36A]/40
+                 bg-[#171512]/85
+                 text-[#E7C982]
+                 shadow-[0_4px_14px_rgba(0,0,0,0.35)]
+                 backdrop-blur-md
+                 transition-transform
+                 duration-300
+                 hover:scale-110
+                 hover:border-[#F5DFAB]
+                 hover:bg-[#25221E]
+                 active:scale-[0.96]
+                 focus-visible:outline-none
+                 focus-visible:ring-2
+                 focus-visible:ring-[#D6B36A]
+                 disabled:cursor-not-allowed
+                 disabled:opacity-50
+               "
+                >
+                  <ShoppingCart className="h-4 w-4" />
                 </button>
               )}
 
@@ -270,98 +310,40 @@ export function ProductCard({
             </div>
           )}
 
-          {/* بيانات المنتج — مرتبة فوق إطار الصورة */}
-          <div className="absolute inset-x-0 bottom-3 z-20 p-3.5 md:bottom-4 md:p-4">
-            <div className="mb-1.5 flex items-center gap-2">
+          {/* تدرج شفاف خفيف خلف النصوص — يبرزها دون حجب صورة المنتج */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-24 rounded-b-[22px] bg-gradient-to-t from-[#071F28]/92 via-[#0A3340]/60 to-transparent" />
+
+          {/* بيانات المنتج — ارتفاع مدمج فاخر */}
+          <div className="absolute inset-x-0 bottom-0 z-20 px-2.5 pb-2 md:px-3 md:pb-2.5">
+            <div className="mb-0 flex items-center gap-2">
               <span className="h-px w-4 bg-[#C9A962]/70" />
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D6B36A] [text-shadow:_0_1px_10px_rgba(0,0,0,0.95)] md:text-[11px]">
+              <p className="text-[9px] font-semibold uppercase leading-none tracking-[0.12em] text-[#D6B36A] [text-shadow:_0_1px_8px_rgba(0,0,0,0.9)] md:text-[10px]">
                 {product.category?.nameAr || categoryTitle}
               </p>
               <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#C9A962]/40" />
             </div>
 
             <h4
-              className="
-                line-clamp-2
-                min-h-[42px]
-                text-sm
-                font-bold
-                leading-6
-                text-[#FFF9EC]
-                [text-shadow:_0_1px_12px_rgba(0,0,0,0.95)]
-                transition-colors
-                duration-300
-                group-hover:text-[#E7C982]
-                md:min-h-[48px]
-                md:text-base
-              "
+              className="line-clamp-1 text-xs font-bold leading-4 text-[#FFF9EC] [text-shadow:_0_1px_10px_rgba(0,0,0,0.95)] transition-colors duration-300 group-hover:text-[#E7C982] md:text-[13px]"
             >
               {product.nameAr}
             </h4>
 
-            <div className="my-2 h-px bg-gradient-to-r from-transparent via-[#C9A962]/40 to-transparent" />
-
             <div className="flex items-end justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-baseline gap-1.5">
                 <span
-                  className="
-                    whitespace-nowrap
-                    text-base
-                    font-bold
-                    tabular-nums
-                    tracking-tight
-                    text-[#E7C982]
-                    [text-shadow:_0_1px_12px_rgba(0,0,0,0.95)]
-                    md:text-lg
-                  "
+                  className="whitespace-nowrap text-sm font-bold tabular-nums tracking-tight text-[#E7C982] [text-shadow:_0_1px_10px_rgba(0,0,0,0.95)] md:text-base"
                 >
                   {product.price.toLocaleString("en-US")} ر.ي
                 </span>
 
                 {hasDiscount && (
-                  <span className="whitespace-nowrap text-[10px] text-white/70 line-through [text-shadow:_0_1px_10px_rgba(0,0,0,0.95)] md:text-xs">
+                  <span className="whitespace-nowrap text-[9px] text-white/70 line-through [text-shadow:_0_1px_8px_rgba(0,0,0,0.9)] md:text-[10px]">
                     {product.originalPrice!.toLocaleString("en-US")}
                   </span>
                 )}
               </div>
 
-              {/* زر السلة */}
-              {showCart && (
-                <button
-                  type="button"
-                  aria-label={`إضافة ${product.nameAr} إلى السلة`}
-                  disabled={cartDisabled}
-                  onClick={(e) => onAddToCart(product, e)}
-                  className="
-                  flex
-                  h-10
-                  w-10
-                  shrink-0
-                  items-center
-                  justify-center
-                  rounded-full
-                  border
-                  border-[#F5DFAB]/60
-                  bg-gradient-to-br
-                  from-[#D9BB76]
-                  via-[#C9A962]
-                  to-[#A98245]
-                  text-[#FFF9EC]
-                  shadow-[0_5px_16px_rgba(82,60,22,0.35)]
-                  transition-transform
-                  duration-300
-                  hover:scale-110
-                  active:scale-[0.96]
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-[#D6B36A]
-                  disabled:cursor-not-allowed
-                  disabled:opacity-50
-                "
-              >
-                <ShoppingCart className="h-4 w-4" />
-                </button>
-              )}
             </div>
           </div>
         </div>

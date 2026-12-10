@@ -231,7 +231,7 @@ function PoliciesContent() {
                     تواصل معنا عبر واتساب
                   </a>
                   <a
-                    href="mailto:zeinabeautyco@gmail.com"
+                    href="mailto:zeinastoreye@gmail.com"
                     className="flex items-center gap-3 bg-white/10 hover:bg-white/20 text-white px-8 py-4 rounded-full font-medium transition-all duration-300 hover:scale-105"
                   >
                     <Mail className="h-5 w-5" />
@@ -572,7 +572,7 @@ function FAQPolicy() {
             </a>
             <span className="text-[#C9A962]">|</span>
             <a
-              href="mailto:zeinabeautyco@gmail.com"
+              href="mailto:zeinastoreye@gmail.com"
               className="flex items-center gap-2 text-[#8B7355] hover:underline"
             >
               <Mail className="h-5 w-5" />
@@ -801,7 +801,7 @@ function PrivacyPolicy() {
               </h3>
               <p>لأي استفسارات حول الخصوصية:</p>
               <ul className="list-disc list-inside mt-2 space-y-1">
-                <li>البريد الإلكتروني: zeinabeautyco@gmail.com</li>
+                <li>البريد الإلكتروني: zeinastoreye@gmail.com</li>
                 <li>واتساب: +967 780 655 615</li>
               </ul>
             </section>
