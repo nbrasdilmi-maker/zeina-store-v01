@@ -1,5 +1,5 @@
 /**
- * 🔒 Security Utilities for Tarifa Store
+ * 🔒 Security Utilities for Zeina Store
  * ✅ SECURED VERSION v2.0 - All Critical Vulnerabilities Fixed
  */
 import jwt from "jsonwebtoken";
@@ -163,7 +163,7 @@ export async function verifyPassword(
 }
 
 // ==================== JWT TOKENS ====================
-const TOKEN_ISSUER = "tarifa-store";
+const TOKEN_ISSUER = "zeina-store";
 
 export function generateAccessToken(payload: any, expiresIn?: string): string {
   return jwt.sign(payload, getJWTSecret(), {

@@ -46,7 +46,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   // Load from localStorage
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("tarifa_wishlist");
+      const saved = localStorage.getItem("zeina_wishlist");
       if (saved) {
         const items = JSON.parse(saved);
         // Use a ref to avoid the warning, or delay the state update
@@ -61,7 +61,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
 
   // Save to localStorage
   useEffect(() => {
-    localStorage.setItem("tarifa_wishlist", JSON.stringify(state.items));
+    localStorage.setItem("zeina_wishlist", JSON.stringify(state.items));
   }, [state.items]);
 
   // Add item
@@ -110,7 +110,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   // Clear all
   const clearWishlist = useCallback(() => {
     setState({ items: [], itemCount: 0 });
-    localStorage.removeItem("tarifa_wishlist");
+    localStorage.removeItem("zeina_wishlist");
   }, []);
 
   return (

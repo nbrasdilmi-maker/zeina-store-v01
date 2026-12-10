@@ -3,7 +3,7 @@
 #  زينة ستور — صورة المتجر (Next.js + Socket.io + PM2)
 #  نفس الصورة تُبنى على جهازك وعلى سيرفر الإنتاج
 # ==========================================================
-ARG NODE_IMAGE=node:20-alpine
+ARG NODE_IMAGE=node:22-alpine
 
 FROM ${NODE_IMAGE} AS base
 ENV TZ=Asia/Aden

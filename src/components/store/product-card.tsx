@@ -8,6 +8,7 @@ import { OptimizedImage } from "@/components/ui/optimized-image";
 
 interface Product {
   id: string;
+  slug?: string | null; // ZS-23
   name: string;
   nameAr: string;
   price: number;
@@ -100,7 +101,7 @@ export function ProductCard({
       whileHover={{ y: -7 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
       className="group w-[calc(45%-6px)] shrink-0 cursor-pointer snap-start sm:w-[calc(33.333%-8.7px)] md:w-[calc(25%-9px)] lg:w-[calc(16.6667%-10px)]"
-      onClick={() => onOpen(product.id)}
+      onClick={() => onOpen(product.slug || product.id)}
     >
       <Card
         className="

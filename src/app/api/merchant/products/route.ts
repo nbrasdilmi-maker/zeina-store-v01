@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { deleteBlobImage } from "@/lib/blob-server";
 import { requireMerchant } from "@/lib/merchant-auth";
 import { parseJsonField } from "@/lib/product-json";
+import { uniqueProductSlug } from "@/lib/product-slug";
 
 export const dynamic = "force-dynamic";
 
@@ -57,10 +58,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const slug = await uniqueProductSlug(name, nameAr);
     const product = await db.product.create({
       data: {
         name,
         nameAr,
+        slug,
         description,
         descriptionAr,
         price: parseFloat(price),

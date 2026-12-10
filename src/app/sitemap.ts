@@ -62,6 +62,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         where: { isActive: true },
         select: {
           id: true,
+          slug: true,
           mainImage: true,
           updatedAt: true,
         },
@@ -76,7 +77,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ]);
 
     const productRoutes: SitemapEntry[] = products.map((product) => ({
-      url: `${siteUrl}/products/${product.id}`,
+      url: `${siteUrl}/products/${product.slug || product.id}`,
       lastModified: product.updatedAt,
       changeFrequency: "weekly",
       priority: 0.7,

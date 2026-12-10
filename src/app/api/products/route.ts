@@ -10,6 +10,7 @@ import { verifyAuth } from "@/lib/auth";
 import { requirePermission } from "@/lib/admin-api";
 import { ownershipError, resolveProductWriter } from "@/lib/product-auth";
 import { parseJsonField } from "@/lib/product-json";
+import { uniqueProductSlug } from "@/lib/product-slug";
 
 const productSchema = z
   .strictObject({
@@ -274,10 +275,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const slug = await uniqueProductSlug(body.name, body.nameAr);
     const product = await db.product.create({
       data: {
         name: body.name,
         nameAr: body.nameAr,
+        slug,
         description: body.description,
         descriptionAr: body.descriptionAr,
         price: body.price,

@@ -174,7 +174,7 @@ export function NavbarSearch({ triggerClassName, label }: NavbarSearchProps) {
       if (entry.kind === "category") {
         go(`/products?category=${encodeURIComponent(entry.item.slug)}`);
       } else {
-        go(`/products/${entry.item.id}`);
+        go(`/products/${entry.item.slug || entry.item.id}`);
       }
     },
     [items, ready, go, debounced],

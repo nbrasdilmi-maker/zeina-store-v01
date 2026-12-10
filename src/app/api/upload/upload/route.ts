@@ -206,14 +206,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // H4: تحويل الصور محلياً إلى WebP (أصغر بكثير على الجوال) مع رجوع آمن
-    // للأصل عند أي فشل في التحويل. الفيديو لا يُحوَّل.
+    // H4 + ZS-16: تصغير احترافي وضغط WebP عند الرفع — للصور الجديدة فقط
+    // (الصور القديمة لا تُعاد معالجتها). الحد الأقصى حسب نوع المحتوى:
+    // منتجات/أقسام/عام: 1600px (واضحة على البطاقات بشاشات Retina وأصغر بكثير
+    // على شبكات الجوال) · بنرات/إعلانات/هيرو: 1920px · إثباتات الدفع: بلا
+    // تصغير إطلاقاً (أدلة مالية يجب أن تبقى مقروءة) وبجودة أعلى.
+    // بلا تكبير للصور الصغيرة (withoutEnlargement) ومع رجوع آمن للأصل عند
+    // أي فشل. الفيديو لا يُحوَّل.
+    const isPaymentProof = folderPath.startsWith("/Payment_Proofs/");
+    const isLargeSurface =
+      folderPath.startsWith("/banners") ||
+      folderPath.startsWith("/advertisements") ||
+      folderPath.includes("hero");
+    const maxDimension = isPaymentProof ? undefined : isLargeSurface ? 1920 : 1600;
+    const webpQuality = isPaymentProof ? 90 : 82;
     let storedBuffer: Buffer = buffer;
     let storedMime: string = file.type;
     let storedFileName: string = fileName;
     if (isImage) {
       try {
-        const converted = await sharp(buffer, { limitInputPixels: 40_000_000 }).rotate().webp({ quality: 80 }).toBuffer();
+        let pipeline = sharp(buffer, { limitInputPixels: 40_000_000, animated: true }).rotate();
+        if (maxDimension) {
+          pipeline = pipeline.resize({
+            width: maxDimension,
+            height: maxDimension,
+            fit: "inside",
+            withoutEnlargement: true,
+          });
+        }
+        const converted = await pipeline.webp({ quality: webpQuality }).toBuffer();
         storedBuffer = converted;
         storedMime = "image/webp";
         storedFileName = /\.webp$/i.test(fileName)

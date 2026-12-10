@@ -27,6 +27,7 @@ export interface RawCategory {
 
 export interface RawProduct {
   id: string;
+  slug?: string | null; // ZS-23
   nameAr?: string | null;
   name?: string | null;
   price: number;
@@ -48,6 +49,7 @@ export interface RawProduct {
 
 export interface IndexedProduct {
   id: string;
+  slug: string | null; // ZS-23
   nameAr: string;
   name: string;
   price: number;
@@ -248,6 +250,7 @@ export function buildIndex(
     const categoryName = [cat?.nameAr, parent?.nameAr].filter(Boolean).join(" ");
     return {
       id: p.id,
+      slug: p.slug ?? null,
       nameAr: p.nameAr ?? p.name ?? "",
       name: p.name ?? p.nameAr ?? "",
       price: p.price,

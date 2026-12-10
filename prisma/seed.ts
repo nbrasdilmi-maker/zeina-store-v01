@@ -5,13 +5,13 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("🌱 Seeding database for Tarifa Yemen...");
+  console.log("🌱 Seeding database for Zeina Store...");
 
   // 1. حساب المدير — SEC-027:
   //    - لا نعيد تعيين كلمة مرور حساب موجود أبداً.
   //    - الإنشاء يتطلب SEED_ADMIN_PASSWORD (12 محرفاً على الأقل).
   //    - لا نطبع كلمة المرور أو أي بيانات اعتماد.
-  const adminEmail = (process.env.SEED_ADMIN_EMAIL || "admin@tarifa.com")
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || "admin@zeinastorey.com")
     .trim()
     .toLowerCase();
   const adminName = (process.env.SEED_ADMIN_NAME || "الإدارة").trim();

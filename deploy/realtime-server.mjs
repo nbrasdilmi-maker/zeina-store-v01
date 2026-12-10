@@ -23,6 +23,21 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:8080")
   .map((o) => o.trim())
   .filter(Boolean);
 
+// ZS-14: حدود اتصالات الزوار (بلا تسجيل دخول) — قناة store:public فقط.
+// الاتصال المجهول لا يكلف إلا ذاكرة سوكيت، فالحدود تمنع إغراق الخادم.
+const MAX_GUEST_PER_IP = 20;
+const MAX_GUEST_TOTAL = 1000;
+const guestCountByIp = new Map();
+let guestTotal = 0;
+
+function guestIpOf(socket) {
+  const fwd = socket.handshake.headers["x-forwarded-for"];
+  if (typeof fwd === "string" && fwd.trim()) return fwd.split(",")[0].trim();
+  const realIp = socket.handshake.headers["x-real-ip"];
+  if (typeof realIp === "string" && realIp.trim()) return realIp.trim();
+  return socket.handshake.address || "unknown";
+}
+
 // SEC-GUIDE 4: مصادقة المصافحة + سر داخلي مشتق من JWT_SECRET (لا متغير جديد).
 const JWT_SECRET = process.env.JWT_SECRET;
 const INTERNAL_SECRET = createHmac("sha256", JWT_SECRET || "missing-secret")
@@ -139,7 +154,22 @@ io.use(async (socket, next) => {
     const token =
       socket.handshake.auth?.token ||
       cookieValue(socket.handshake.headers.cookie, "access_token");
-    if (!token) return next(new Error("unauthorized"));
+    if (!token) {
+      // ZS-14: لا بيانات اعتماد إطلاقاً ⇒ زائر (GUEST) بقناة store:public فقط.
+      // أي توكن موجود لكنه غير صالح لا يهبط لزائر — يبقى مرفوضاً كما كان.
+      const ip = guestIpOf(socket);
+      if (
+        (guestCountByIp.get(ip) || 0) >= MAX_GUEST_PER_IP ||
+        guestTotal >= MAX_GUEST_TOTAL
+      ) {
+        return next(new Error("guest_limit"));
+      }
+      socket.data.userId = null;
+      socket.data.role = "GUEST";
+      socket.data.guest = true;
+      socket.data.guestIp = ip;
+      return next();
+    }
 
     const payload = jwt.verify(token, JWT_SECRET);
     if (!payload?.userId || !payload?.sessionId || !payload?.role) {
@@ -187,6 +217,20 @@ io.use(async (socket, next) => {
 
 // ============ الأحداث ============
 io.on("connection", (socket) => {
+  // ZS-14: حساب اتصالات الزوار الفعلية + انضمام تلقائي للقناة العامة فقط.
+  if (socket.data.guest) {
+    const ip = socket.data.guestIp;
+    if (
+      (guestCountByIp.get(ip) || 0) >= MAX_GUEST_PER_IP ||
+      guestTotal >= MAX_GUEST_TOTAL
+    ) {
+      socket.disconnect(true);
+      return;
+    }
+    guestCountByIp.set(ip, (guestCountByIp.get(ip) || 0) + 1);
+    guestTotal++;
+    socket.join("store:public");
+  }
   console.log(`[realtime] عميل متصل: ${socket.id}`);
 
   socket.on("join", (channel) => {
@@ -194,10 +238,12 @@ io.on("connection", (socket) => {
     // SEC-GUIDE 4: لا انضمام لغرفة مستخدم آخر (SEC-053).
     // SEC-053: لا توجد غرف محادثة في النظام الحالي (لا جداول ولا APIs)،
     // لذا يُمنع الانضمام إلى أي قناة conversation:* منعاً قاطعاً.
-    const allowed =
-      channel === "store:public" ||
-      channel === `user:${socket.data.userId}` ||
-      (channel === "role:ADMIN" && socket.data.role === "ADMIN");
+    // ZS-14: الزائر (GUEST) لا ينضم إلا للقناة العامة — قطعاً.
+    const allowed = socket.data.guest
+      ? channel === "store:public"
+      : channel === "store:public" ||
+        channel === `user:${socket.data.userId}` ||
+        (channel === "role:ADMIN" && socket.data.role === "ADMIN");
     if (!allowed) {
       console.warn(`[realtime] refused join ${channel} by ${socket.data.userId}`);
       return;
@@ -222,9 +268,19 @@ io.on("connection", (socket) => {
     }
   };
 
-  socket.on("client-typing", (payload) => relayToJoinedRooms("client-typing", payload));
+  socket.on("client-typing", (payload) => {
+    if (socket.data.guest) return; // ZS-14: الزوار للاستقبال فقط.
+    relayToJoinedRooms("client-typing", payload);
+  });
 
   socket.on("disconnect", (reason) => {
+    if (socket.data.guest) {
+      const ip = socket.data.guestIp;
+      const current = guestCountByIp.get(ip) || 0;
+      if (current <= 1) guestCountByIp.delete(ip);
+      else guestCountByIp.set(ip, current - 1);
+      guestTotal = Math.max(0, guestTotal - 1);
+    }
     console.log(`[realtime] عميل غادر: ${socket.id} (${reason})`);
   });
 });

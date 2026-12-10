@@ -142,7 +142,7 @@ function signRefresh(
       jti: randomBytes(16).toString("hex"),
     },
     getRefreshSecret(),
-    { expiresIn: refreshTtlSeconds, issuer: "tarifa-store" },
+    { expiresIn: refreshTtlSeconds, issuer: "zeina-store" },
   );
 }
 

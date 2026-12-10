@@ -22,6 +22,7 @@ interface Offer {
     isPrimary?: boolean;
     product: {
       id: string;
+      slug?: string | null; // ZS-23
       name: string | null;
       nameAr: string;
       mainImage: string;
@@ -133,7 +134,7 @@ export default function OfferDetailsPage() {
                         <Plus className="h-4 w-4 shrink-0 text-[#C9A962]" aria-hidden="true" />
                       ) : null}
                       <Link
-                        href={`/products/${item.product.id}`}
+                        href={`/products/${item.product.slug || item.product.id}`}
                         role="listitem"
                         className="relative w-36 shrink-0 snap-start overflow-hidden rounded-2xl border border-[#EDE5DA] bg-white p-2 transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.96] motion-reduce:transition-none motion-reduce:hover:transform-none motion-reduce:active:scale-100"
                       >

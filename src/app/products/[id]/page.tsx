@@ -10,6 +10,8 @@ import {
   serializeJsonLd,
   truncateText,
 } from "@/lib/seo";
+import { permanentRedirect } from "next/navigation";
+import { productPath } from "@/lib/product-slug";
 import ProductDetailClient from "./product-details-client";
 
 /**
@@ -23,6 +25,7 @@ type ProductPageProps = {
 
 type ProductSeo = {
   id: string;
+  slug: string | null;
   name: string;
   nameAr: string;
   description: string | null;
@@ -43,30 +46,39 @@ type ProductSeo = {
 /** نعيد بناء معلومات SEO كل 5 دقائق لتقليل الضغط مع بقاء البيانات حديثة. */
 export const revalidate = 300;
 
-const getProduct = cache(async (id: string): Promise<ProductSeo | null> => {
+const PRODUCT_SEO_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  nameAr: true,
+  description: true,
+  descriptionAr: true,
+  price: true,
+  mainImage: true,
+  images: true,
+  stock: true,
+  sku: true,
+  isActive: true,
+  inStock: true,
+  category: {
+    select: {
+      nameAr: true,
+      slug: true,
+    },
+  },
+} as const;
+
+const getProduct = cache(async (param: string): Promise<ProductSeo | null> => {
   try {
-    return await db.product.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        name: true,
-        nameAr: true,
-        description: true,
-        descriptionAr: true,
-        price: true,
-        mainImage: true,
-        images: true,
-        stock: true,
-        sku: true,
-        isActive: true,
-        inStock: true,
-        category: {
-          select: {
-            nameAr: true,
-            slug: true,
-          },
-        },
-      },
+    // ZS-23: نقبل المعرّف القديم والـslug الجديد معاً؛ التحويل الدائم يتم في الصفحة.
+    const byId = await db.product.findUnique({
+      where: { id: param },
+      select: PRODUCT_SEO_SELECT,
+    });
+    if (byId) return byId;
+    return await db.product.findFirst({
+      where: { slug: param },
+      select: PRODUCT_SEO_SELECT,
     });
   } catch (error) {
     console.error("[seo] تعذّر جلب بيانات المنتج:", error);
@@ -88,7 +100,7 @@ function parseProductImages(raw: string | null): string[] {
 }
 
 function buildProductJsonLd(product: ProductSeo) {
-  const productUrl = absoluteUrl(`/products/${product.id}`);
+  const productUrl = absoluteUrl(productPath(product));
   const gallery = parseProductImages(product.images);
   const images = Array.from(
     new Set([product.mainImage, ...gallery].filter(isUsableOgImage)),
@@ -144,7 +156,7 @@ function buildBreadcrumbJsonLd(product: ProductSeo) {
 
   items.push({
     name: product.nameAr,
-    item: absoluteUrl(`/products/${product.id}`),
+    item: absoluteUrl(productPath(product)),
   });
 
   return {
@@ -185,7 +197,7 @@ export async function generateMetadata({
   return buildPageMetadata({
     title: product.nameAr,
     description,
-    path: `/products/${product.id}`,
+    path: productPath(product),
     image: product.mainImage,
     imageAlt: product.nameAr,
     keywords: [
@@ -200,6 +212,8 @@ export async function generateMetadata({
 export default async function ProductPage({ params }: ProductPageProps) {
   const { id } = await params;
   const product = await getProduct(id);
+  // ZS-23: الرابط بالمعرّف القديم يحوّل دائماً إلى الرابط الودي (308 دائم).
+  if (product?.slug && product.slug !== id) permanentRedirect(productPath(product));
   const isAvailable = Boolean(product?.isActive);
 
   return (

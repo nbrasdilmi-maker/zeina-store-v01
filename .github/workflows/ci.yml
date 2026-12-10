@@ -12,6 +12,8 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npx tsc -p tsconfig.check.json --noEmit
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
       # eslint يعرض ملاحظات قديمة قائمة في الملفات القديمة — غير مانع في البداية
       # (يُشدَّد لاحقاً بعد تنظيفها تدريجياً كما في تقرير الفحص).
       - run: npm run lint

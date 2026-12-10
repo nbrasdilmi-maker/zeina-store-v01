@@ -1,6 +1,6 @@
 /**
  * Shopping Cart Slide-out Panel (Phase 1: Cart Review)
- * Luxury Design for Tarifa Store - Mobile Optimized
+ * Luxury Design for Zeina Store - Mobile Optimized
  */
 
 "use client";

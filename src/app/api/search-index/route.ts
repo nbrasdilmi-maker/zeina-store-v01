@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 const PRODUCT_SELECT = {
   id: true,
+  slug: true,
   nameAr: true,
   name: true,
   price: true,

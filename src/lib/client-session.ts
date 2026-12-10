@@ -16,8 +16,8 @@ export interface AuthUser {
   address?: string;
 }
 
-const CART_STORAGE_KEY = "tarifa_cart";
-const WISHLIST_STORAGE_KEY = "tarifa_wishlist";
+const CART_STORAGE_KEY = "zeina_cart";
+const WISHLIST_STORAGE_KEY = "zeina_wishlist";
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";

@@ -177,6 +177,7 @@ model Product {
   id            String  @id @default(cuid())
   name          String
   nameAr        String
+  slug          String? @unique // ZS-23: رابط ودي ثابت يُولّد عند الإنشاء
   description   String?
   descriptionAr String?
   price         Float

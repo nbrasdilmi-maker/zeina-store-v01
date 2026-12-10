@@ -43,7 +43,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /* Tarifa Brand Colors */
+  /* Zeina Brand Colors */
   --color-gold: var(--gold);
   --color-gold-light: var(--gold-light);
   --color-gold-dark: var(--gold-dark);
@@ -61,7 +61,7 @@
   color-scheme: light;
   --radius: 0.625rem;
 
-  /* Tarifa Luxury Theme */
+  /* Zeina Luxury Theme */
   --background: #fffbf7;
   --foreground: #1a1a1a;
   --card: #ffffff;

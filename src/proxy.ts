@@ -301,10 +301,16 @@ export default async function proxy(req: NextRequest) {
     }
   })();
 
+  // ZS-19: لا نسمح بـws:/wss: لأي مضيف. اللحظية تعمل على أصل المتجر نفسه
+  // افتراضياً، فنسمح لـws/wss على المضيف الحالي فقط (+ عنوان اللحظية إن حُدّد).
+  const socketHost = req.headers.get("host") || req.nextUrl.host;
+  const selfSocketOrigins = socketHost
+    ? [`ws://${socketHost}`, `wss://${socketHost}`]
+    : [];
+
   const connectSrc = [
     "'self'",
-    "ws:",
-    "wss:",
+    ...selfSocketOrigins,
     realtimeOrigin,
     ...securityConfig.allowedOrigins.map((o) => o.trim()).filter(Boolean),
   ]

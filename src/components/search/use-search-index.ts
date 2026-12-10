@@ -14,6 +14,7 @@ type Status = "idle" | "loading" | "ready" | "error";
 
 interface ServerProduct {
   id: string;
+  slug?: string | null; // ZS-23
   nameAr?: string | null;
   name?: string | null;
   price: number;
@@ -50,6 +51,7 @@ function toIndexedProduct(p: ServerProduct): IndexedProduct {
   const name = p.name ?? "";
   return {
     id: p.id,
+    slug: p.slug ?? null,
     nameAr,
     name,
     price: p.price,

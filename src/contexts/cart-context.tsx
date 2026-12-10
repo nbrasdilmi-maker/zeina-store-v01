@@ -234,9 +234,17 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+/**
+ * مفاتيح العميل (أُعيد توليدها في 10 ديسمبر 2026 بعد تفريغ القاعدة).
+ * ملاحظة أمنية: هذا تشويش للبيانات المحلية في المتصفح فقط وليس تشفيراً حقيقياً
+ * (أي مفتاح يُشحن للمتصفح يمكن قراءته)؛ المفتاح الجديد يُفصل عن بيانات النسخة القديمة.
+ */
+const CART_STORAGE_KEY = "zeina_cart";
+const CART_ENCRYPTION_KEY = "zeina-cart-v2-cb1b5428c6080c5cffea947f";
+
 function encryptData(data: string): string {
   try {
-    const key = "tarifa-cart-secret-2024";
+    const key = CART_ENCRYPTION_KEY;
     let result = "";
     const encodedData = encodeURIComponent(data);
     for (let i = 0; i < encodedData.length; i++) {
@@ -252,7 +260,7 @@ function encryptData(data: string): string {
 
 function decryptData(encrypted: string): string {
   try {
-    const key = "tarifa-cart-secret-2024";
+    const key = CART_ENCRYPTION_KEY;
     const data = atob(encrypted);
     let result = "";
     for (let i = 0; i < data.length; i++) {
@@ -273,7 +281,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   // Load cart from localStorage on mount
   useEffect(() => {
     try {
-      const encryptedCart = localStorage.getItem("tarifa_cart");
+      const encryptedCart = localStorage.getItem(CART_STORAGE_KEY);
       if (encryptedCart) {
         const decrypted = decryptData(encryptedCart);
         if (decrypted) {
@@ -294,7 +302,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (!state.isLoading && state.cart.items.length >= 0) {
       try {
         const encrypted = encryptData(JSON.stringify(state.cart));
-        localStorage.setItem("tarifa_cart", encrypted);
+        localStorage.setItem(CART_STORAGE_KEY, encrypted);
       } catch (error) {
         console.error("Error saving cart:", error);
       }
@@ -332,7 +340,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = useCallback(() => {
     dispatch({ type: "CLEAR_CART" });
-    localStorage.removeItem("tarifa_cart");
+    localStorage.removeItem(CART_STORAGE_KEY);
   }, []);
 
   const isInCart = useCallback(

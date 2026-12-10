@@ -51,6 +51,7 @@ import { useParams, useRouter } from "next/navigation";
 
 interface Product {
   id: string;
+  slug?: string | null; // ZS-23
   name: string;
   nameAr: string;
   description?: string;
@@ -82,6 +83,7 @@ interface Product {
 
 interface RelatedProduct {
   id: string;
+  slug?: string | null; // ZS-23
   name: string;
   nameAr: string;
   price: number;
@@ -162,7 +164,9 @@ export default function ProductDetailPage() {
       const data = await response.json();
       const allProducts = data.products || [];
 
-      const foundProduct = allProducts.find((p: Product) => p.id === productId);
+      const foundProduct = allProducts.find(
+        (p: Product) => p.id === productId || p.slug === productId,
+      );
       if (foundProduct) {
         setProduct(foundProduct);
         const inCategory = allProducts.filter(
@@ -177,6 +181,7 @@ export default function ProductDetailPage() {
         );
         /* بيانات حقيقية فقط — نملأ الشريط حتى 8 منتجات ليصبح التمرير فعلياً */
         setRelatedProducts([...inCategory, ...others].slice(0, 8));
+        return foundProduct.id;
       }
     } catch (error) {
       console.error("Error fetching product:", error);
@@ -185,9 +190,9 @@ export default function ProductDetailPage() {
     }
   };
 
-  const fetchReviews = async () => {
+  const fetchReviews = async (targetProductId: string) => {
     try {
-      const response = await fetch(`/api/reviews?productId=${productId}`);
+      const response = await fetch(`/api/reviews?productId=${targetProductId}`);
       const data = await response.json();
       setReviews(data.reviews || []);
     } catch (error) {
@@ -196,10 +201,10 @@ export default function ProductDetailPage() {
   };
 
   useEffect(() => {
-    void Promise.resolve().then(() => {
-      fetchProduct();
-      fetchReviews();
-    });
+    void (async () => {
+      const foundId = await fetchProduct();
+      if (foundId) await fetchReviews(foundId);
+    })();
   }, [productId]);
 
   const handleSubmitReview = async () => {
@@ -217,7 +222,7 @@ export default function ProductDetailPage() {
       const response = await fetch("/api/reviews", {
         method: "POST",
         body: JSON.stringify({
-          productId,
+          productId: product?.id || productId,
           rating: userRating,
           comment: userComment,
         }),
@@ -225,7 +230,7 @@ export default function ProductDetailPage() {
       if (response.ok) {
         toast({ title: "تم بنجاح", description: "شكراً لتقييمك الرائع!" });
         setUserComment("");
-        fetchReviews();
+        fetchReviews(product?.id || productId);
       }
     } catch (error) {
       toast({
