@@ -156,6 +156,17 @@ export default function ProductDetailPage() {
     return () => window.removeEventListener(STORE_UPDATED_EVENT, handler);
   }, [productId]);
 
+  // زر الدخول في الشريط العلوي يرسل هذا الحدث — نستمع له هنا كما في الرئيسية
+  // ونمنعه حتى لا ينتقل الشريط احتياطياً إلى الرئيسية.
+  useEffect(() => {
+    const handler = (event: Event) => {
+      event.preventDefault();
+      setIsAuthOpen(true);
+    };
+    window.addEventListener("zeina:open-auth", handler);
+    return () => window.removeEventListener("zeina:open-auth", handler);
+  }, []);
+
 
   const fetchProduct = async () => {
     setIsLoading(true);

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import Link from "next/link";
-import { readAnyUser } from "@/lib/client-session";
+import { useRouter } from "next/navigation";
+import { AUTH_CHANGED_EVENT, readAnyUser } from "@/lib/client-session";
 import { OptimizedImage } from "@/components/ui/optimized-image";
 import {
   LayoutGrid,
@@ -34,21 +35,30 @@ export function IslandNavbar() {
   const shapeRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<Mode>("wide");
   const [loggedIn, setLoggedIn] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     const syncUser = () => setLoggedIn(Boolean(readAnyUser()));
     syncUser();
     window.addEventListener("storage", syncUser);
     window.addEventListener("focus", syncUser);
+    // نفس التبويب: حدث تغيّر الهوية المحلي يزامن الزر فوراً (دخول/خروج).
+    window.addEventListener(AUTH_CHANGED_EVENT, syncUser);
     return () => {
       window.removeEventListener("storage", syncUser);
       window.removeEventListener("focus", syncUser);
+      window.removeEventListener(AUTH_CHANGED_EVENT, syncUser);
     };
   }, []);
 
   const openAuth = () => {
-    // فتح النافذة مباشرة عبر حدث محلي — بدون انتقال صفحة ولا شاشة تحميل
-    window.dispatchEvent(new Event("zeina:open-auth"));
+    // فتح النافذة مباشرة عبر حدث محلي — بدون انتقال صفحة ولا شاشة تحميل.
+    // الصفحات التي تستمع للحدث تمنعه (preventDefault)؛ وإن لم يستمع أحد
+    // (صفحات بلا نافذة دخول خاصة) ننتقل للرئيسية بطلب فتحها ?auth=login.
+    const handled = window.dispatchEvent(
+      new CustomEvent("zeina:open-auth", { cancelable: true }),
+    );
+    if (handled) router.push("/?auth=login");
   };
   const openDashboard = () => {
     window.location.href = "/?view=dashboard";

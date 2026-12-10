@@ -78,8 +78,10 @@ import {
   clearAuthSession,
   detachPushFromCurrentSession,
   emitAuthChanged,
+  endSession,
   isGuestCheckoutEnabled,
   readAnyUser,
+  refreshAccessToken,
 } from "@/lib/client-session";
 import { toPromoAds } from "@/lib/storefront-banners";
 
@@ -232,7 +234,9 @@ function HomeContent(initial: HomeInitialData = {}) {
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
   const [user, setUser] = useState<UserData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<"dashboard" | "store">("dashboard");
+  // قاعدة صاحب المشروع: التحديث وأيقونة الرئيسية يفتحان المتجر دائماً؛
+  // اللوحة تُفتح فقط بإجراء صريح (زر اللوحة أو ?view=dashboard).
+  const [viewMode, setViewMode] = useState<"dashboard" | "store">("store");
   // مندوب مخول له بالوصول للمحافظات يدخل لوحة إدارة مقيّدة بهذا القسم فقط.
 
   // Products and categories state
@@ -426,11 +430,8 @@ function HomeContent(initial: HomeInitialData = {}) {
 
       // مصدر الحقيقة: جلسة الكوكي HttpOnly من الخادم تتقدّم على localStorage.
       // localStorage يبقى ذاكرة توافقية فقط للمكوّنات القديمة والزوار.
-      void fetch("/api/auth/session", { credentials: "include", cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          const u = data?.user;
-          if (!u?.id) return;
+      void (async () => {
+        const applySessionUser = (u: any) => {
           const sessionUser: UserData = {
             id: u.id,
             name: u.name || "",
@@ -441,8 +442,38 @@ function HomeContent(initial: HomeInitialData = {}) {
           };
           localStorage.setItem("user", JSON.stringify(sessionUser));
           setUser(sessionUser);
-        })
-        .catch(() => undefined);
+        };
+        const clearIfNoSession = () => {
+          // الخادم قال لا جلسة: الهوية المحلية القديمة لا تحيي اللوحة أبداً.
+          clearAuthSession();
+          setUser(null);
+        };
+        try {
+          let res = await fetch("/api/auth/session", { credentials: "include", cache: "no-store" });
+          if (!res.ok) {
+            // Access منتهٍ مع Refresh صالح؟ جرّب التجديد مرة واحدة قبل أي مسح.
+            const refreshed = await refreshAccessToken().catch(() => null);
+            if (!refreshed) {
+              clearIfNoSession();
+              return;
+            }
+            res = await fetch("/api/auth/session", { credentials: "include", cache: "no-store" });
+            if (!res.ok) {
+              clearIfNoSession();
+              return;
+            }
+          }
+          const data = await res.json().catch(() => null);
+          const u = data?.user;
+          if (!u?.id) {
+            clearIfNoSession();
+            return;
+          }
+          applySessionUser(u);
+        } catch {
+          // خطأ شبكة عابر: أبقِ الهوية المحلية المتفائلة كما هي دون مسح.
+        }
+      })();
     }, 0);
 
     return () => clearTimeout(timeout);
@@ -480,7 +511,8 @@ function HomeContent(initial: HomeInitialData = {}) {
 
   // فتح نافذة الدخول فوراً من الهيدر بدون إعادة تحميل الصفحة ولا شاشة تحميل
   useEffect(() => {
-    const handleOpenAuth = () => {
+    const handleOpenAuth = (event: Event) => {
+      event.preventDefault(); // تعليم الشريط بأن الحدث عولج هنا (لا انتقال احتياطي)
       setAuthTab("login");
       setIsAuthOpen(true);
     };
@@ -595,9 +627,14 @@ function HomeContent(initial: HomeInitialData = {}) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = subscribeToChannel(CHANNELS.PUBLIC, "store:updated", (data: any) => {
-      void refreshStorefront(data?.type || "all");
-    });
+    const unsubscribe = subscribeToChannel(
+      CHANNELS.PUBLIC,
+      "store:updated",
+      (data: any) => {
+        void refreshStorefront(data?.type || "all");
+      },
+      { onReconnect: () => void refreshStorefront("all") },
+    );
     const onManualRefresh = () => void refreshStorefront("all");
     window.addEventListener("zeina:refresh-store", onManualRefresh);
     return () => {
@@ -606,10 +643,10 @@ function HomeContent(initial: HomeInitialData = {}) {
     };
   }, [refreshStorefront]);
 
-  const handleLogout = () => {
-    // خروج كامل: مسح الجلسة + إخفاء لوحة الإدارة + فتح نافذة تسجيل الدخول
-    // (بدون إعادة تحميل الصفحة حتى لا تُغلق نافذة الدخول)
-    clearAuthSession();
+  const handleLogout = async () => {
+    // خروج كامل: إلغاء جلسة الخادم فعلياً (وكوكيزها) ثم مسح محلي وإخفاء اللوحة
+    // وفتح نافذة تسجيل الدخول (بدون إعادة تحميل حتى لا تُغلق النافذة).
+    await endSession();
     setUser(null);
     setViewMode("store");
     setAuthTab("login");

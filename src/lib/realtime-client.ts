@@ -38,13 +38,18 @@ export function subscribeToChannel(
   channel: string,
   eventName: string,
   handler: Handler,
+  options?: { onReconnect?: () => void },
 ): () => void {
   if (typeof window === "undefined") return () => {};
 
   let socket: Socket | null = null;
+  let isFirstConnect = true;
 
   const connect = () => {
     socket = io(REALTIME_URL, {
+      // forceNew: سوكت معزول لكل اشتراك كي لا يقتل تنظيفُ اشتراكٍ واحد
+      // (removeAllListeners/disconnect) بقيةَ الاشتراكات على سوكت مشترك.
+      forceNew: true,
       // SEC-GUIDE 1/4: كوكي الجلسة يُرسل في المصافحة للمصادقة.
       withCredentials: true,
       transports: ["websocket", "polling"],
@@ -56,6 +61,16 @@ export function subscribeToChannel(
 
     socket.on("connect", () => {
       socket?.emit("join", channel);
+      // عند إعادة الاتصال فاتتنا أحداث الفترة المنقطعة (لا إعادة إرسال خادمياً):
+      // نُعلم المشترك ليعيد جلب بياناته الحالية بدل انتظار حدث تالٍ مجهول.
+      if (!isFirstConnect) {
+        try {
+          options?.onReconnect?.();
+        } catch {
+          /* تجاهل — الجلب التالي سيغطي */
+        }
+      }
+      isFirstConnect = false;
     });
 
     socket.on("connect_error", (error: Error) => {
@@ -116,6 +131,8 @@ export function emitClientEvent(
   try {
     const socket = io(REALTIME_URL, {
       // P2-A: إرسال كوكي الجلسة في مصافحة الأحداث أيضاً (مطلوب لـ io.use).
+      // forceNew: سوكت مؤقت معزول لا يشارك اتصالات الاشتراكات الأخرى.
+      forceNew: true,
       withCredentials: true,
       transports: ["websocket", "polling"],
       reconnection: true,

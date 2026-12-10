@@ -290,11 +290,15 @@ export function AdminDashboard({
 
   const fetchBrands = async () => {
     try {
-      const response = await fetch("/api/brands");
+      const response = await fetchWithAuth("/api/brands", { cache: "no-store" });
+      if (!response.ok) {
+        console.warn("[admin] تعذر جلب الماركات — الإبقاء على آخر بيانات ناجحة");
+        return;
+      }
       const data = await response.json();
       setBrands(data.brands || []);
-    } catch {
-      setBrands([]);
+    } catch (error) {
+      console.warn("[admin] خطأ جلب الماركات — الإبقاء على آخر بيانات ناجحة:", error);
     }
   };
 
@@ -440,13 +444,16 @@ export function AdminDashboard({
   };
   const fetchCategories = async () => {
     try {
-      const response = await fetch("/api/categories");
+      const response = await fetchWithAuth("/api/categories", { cache: "no-store" });
+      if (!response.ok) {
+        console.warn("[admin] تعذر جلب الأقسام — الإبقاء على آخر بيانات ناجحة");
+        return;
+      }
       const data = await response.json();
       setCategories(data.categories || []);
       setCategoryTree(data.tree || []);
-    } catch {
-      setCategories([]);
-      setCategoryTree([]);
+    } catch (error) {
+      console.warn("[admin] خطأ جلب الأقسام — الإبقاء على آخر بيانات ناجحة:", error);
     }
   };
   const fetchMerchants = async (status?: "pending" | "approved") => {
@@ -685,11 +692,17 @@ export function AdminDashboard({
     }
   };
   const fetchProducts = async () => {
-    /* ... بدون تغيير */ try {
-      const response = await fetchWithAuth("/api/products?all=true");
+    try {
+      const response = await fetchWithAuth("/api/products?all=true", { cache: "no-store" });
+      if (!response.ok) {
+        console.warn("[admin] تعذر جلب المنتجات — الإبقاء على آخر بيانات ناجحة");
+        return;
+      }
       const data = await response.json();
       setProducts(data.products || []);
-    } catch {}
+    } catch (error) {
+      console.warn("[admin] خطأ جلب المنتجات — الإبقاء على آخر بيانات ناجحة:", error);
+    }
   };
   const refreshCatalog = () => {
     void fetchProducts();
@@ -702,6 +715,8 @@ export function AdminDashboard({
       if (activeTab === "orders" && orders.length === 0) fetchOrders();
       if (activeTab === "shipping" && (isAdmin || isGovernoratesStaff))
         void fetchGovernorates();
+      // الكاتالوج يُجلب عند فتح تبويبه — لا يعتمد على نجاح جلب التحميل الأولي فقط.
+      if (activeTab === "catalog") refreshCatalog();
     });
   }, [activeTab, users.length, orders.length, isAdmin, isGovernoratesStaff]);
   useEffect(() => {
@@ -1024,6 +1039,7 @@ export function AdminDashboard({
       () => {
         refreshVisible();
       },
+      { onReconnect: () => refreshVisible() },
     );
 
     const unsubscribeUser = subscribeToChannel(
@@ -1032,6 +1048,7 @@ export function AdminDashboard({
       () => {
         refreshVisible();
       },
+      { onReconnect: () => refreshVisible() },
     );
 
     // إسناد الطلب للمساعد يُرسل "order:updated" لا "user:notification" —
@@ -1042,6 +1059,7 @@ export function AdminDashboard({
       () => {
         void fetchOrders();
       },
+      { onReconnect: () => void fetchOrders() },
     );
 
     return () => {
